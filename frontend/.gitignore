@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# SvelteKit build & internal files
+.svelte-kit/
+build/
+package/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Deployment folders
+.vercel/
+.netlify/
+
+# OS files
+.DS_Store
