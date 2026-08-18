@@ -71,6 +71,7 @@
 			photoFile && formData.append('photo', photoFile);
 			cvFile && formData.append('cv', cvFile);
 
+			const isFirstSubmission = !profile;
 			if (profile) {
 				await pb.collection('profiles').update(profile.id, formData);
 			} else {
@@ -78,7 +79,9 @@
 				await pb.collection('profiles').create(formData);
 			}
 
-			message = 'Profile saved successfully!';
+			message = isFirstSubmission
+				? 'Registration submitted! Check your email for confirmation.'
+				: 'Profile saved successfully!';
 			await loadProfile();
 		} catch (error) {
 			console.error('Error saving profile:', error);
@@ -104,7 +107,10 @@
 </script>
 
 <div>
-	<h1>Profile Editor</h1>
+	<h1>{profile ? 'Profile Editor' : 'Complete Your Registration'}</h1>
+	{#if !profile && !loading}
+		<p>Fill in the details below to finish registering. Name, university, and degree are required.</p>
+	{/if}
 
 	{#if loading}
 		<p>Loading...</p>
@@ -112,12 +118,12 @@
 		<form onsubmit={handleSubmit}>
 			<div>
 				<label for="name">Name</label>
-				<input type="text" id="name" bind:value={name} />
+				<input type="text" id="name" bind:value={name} required />
 			</div>
 
 			<div>
 				<label for="university">University</label>
-				<select id="university" bind:value={university}>
+				<select id="university" bind:value={university} required>
 					<option value="">Select university</option>
 					{#each universityOptions as option (option)}
 						<option value={option}>{option}</option>
@@ -127,7 +133,7 @@
 
 			<div>
 				<label for="degree">Degree</label>
-				<select id="degree" bind:value={degree}>
+				<select id="degree" bind:value={degree} required>
 					<option value="">Select degree</option>
 					{#each degreeOptions as option (option)}
 						<option value={option}>{option}</option>
