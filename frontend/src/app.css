@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@theme {
+	--color-surface: oklch(99% 0.003 260);
+	--color-surface-raised: oklch(100% 0 0);
+	--color-border-subtle: oklch(92% 0.006 260);
+	--color-ink: oklch(25% 0.02 260);
+	--color-ink-muted: oklch(52% 0.015 260);
+}
+
+html {
+	background-color: var(--color-surface);
+	color: var(--color-ink);
+}

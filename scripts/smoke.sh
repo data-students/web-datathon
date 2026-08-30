@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+#
+# End-to-end checks against a running stack (docker compose up, PB_DEV_SEED=true).
+#
+# These cover the rules that have to hold in the real server rather than in a
+# unit test: collection API rules, Go hooks and the custom endpoints, exercised
+# over HTTP the way the frontend calls them.
+#
+#   set -a && . ./.env && set +a && ./scripts/smoke.sh
+#
+# The seeded draft account is reset as it goes, so this can be run repeatedly.
+
+set -u
+
+PB="${PB_URL:-http://localhost:8090}"
+MAIL="${MAILPIT_URL:-http://localhost:8025}"
+SUPERUSER_EMAIL="${PB_SUPERUSER_EMAIL:?set PB_SUPERUSER_EMAIL (source your .env)}"
+SUPERUSER_PASSWORD="${PB_SUPERUSER_PASSWORD:?set PB_SUPERUSER_PASSWORD}"
+DEV_PASSWORD="${PB_DEV_PASSWORD:-datathon123}"
+# ADMIN_EMAILS may list several; the first one is the account we log in as.
+STAFF_EMAIL="$(printf '%s' "${ADMIN_EMAILS:-staff@datathon.test}" | cut -d, -f1 | tr -d '[:space:]')"
+
+pass=0
+fail=0
+
+check() { # check <label> <expected> <actual>
+	if [ "$2" = "$3" ]; then
+		echo "  PASS  $1"
+		pass=$((pass + 1))
+	else
+		echo "  FAIL  $1 (expected '$2', got '$3')"
+		fail=$((fail + 1))
+	fi
+}
+
+# code <curl args...> -> prints the HTTP status, body left in /tmp/smoke-body.json
+code() { curl -s -m 15 -o /tmp/smoke-body.json -w "%{http_code}" "$@"; }
+
+json() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
+
+authenticate() { # authenticate <collection> <identity> <password>
+	curl -s -m 15 -X POST "$PB/api/collections/$1/auth-with-password" \
+		-H 'Content-Type: application/json' \
+		-d "{\"identity\":\"$2\",\"password\":\"$3\"}"
+}
+
+SU=$(authenticate _superusers "$SUPERUSER_EMAIL" "$SUPERUSER_PASSWORD" | json 'd["token"]')
+APPLICANT=$(authenticate users "draft@datathon.test" "$DEV_PASSWORD")
+TOKEN=$(printf '%s' "$APPLICANT" | json 'd["token"]')
+USER_ID=$(printf '%s' "$APPLICANT" | json 'd["record"]["id"]')
+PROFILE_ID=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$USER_ID'" \
+	-H "Authorization: $TOKEN" | json 'd["items"][0]["id"]')
+
+# --- reset to a blank DRAFT application ------------------------------------
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"DRAFT"}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{
+		"name":"","birthdate":"","gender":"","country":"","city":"","study_level":"",
+		"email_academic":"","university":"","degree_raw":"","study_year":"","first_hackathon":"",
+		"skill_level":"","motivation":"","shirt_size":"","heard_about":"","diet":[],
+		"dietary_notes":"","accessibility_notes":"","privacy_accepted_at":"","consent_catering":false
+	}' -o /dev/null
+
+echo "REGISTRATION RULES"
+
+check "incomplete application is refused" 400 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+
+check "applicant cannot self-verify" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
+
+check "under-18 birthdate is refused" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"birthdate":"2011-05-01 00:00:00.000Z"}')"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{
+		"name":"Anna Puig","birthdate":"2002-03-14 00:00:00.000Z","gender":"WOMAN","country":"ES",
+		"city":"Barcelona","study_level":"GRAU","university":"UPC",
+		"email_academic":"anna@estudiantat.upc.edu","study_year":"3",
+		"degree_raw":"Ciencia i Enginyeria de Dades","first_hackathon":"YES",
+		"skill_level":"Intermediate","motivation":"I want to learn.","shirt_size":"M",
+		"heard_about":"UNIVERSITY","privacy_accepted_at":"2020-01-01 00:00:00.000Z"
+	}' -o /tmp/smoke-profile.json
+
+check "degree free-text is normalised on save" DATA_AI \
+	"$(json 'd["degree_field"]' < /tmp/smoke-profile.json)"
+check "privacy policy version is stamped" 1 \
+	"$(json 'd["privacy_version"]' < /tmp/smoke-profile.json)"
+check "privacy acceptance cannot be backdated" True \
+	"$(json 'not d["privacy_accepted_at"].startswith("2020")' < /tmp/smoke-profile.json)"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"diet":["VEGAN"]}' -o /dev/null
+check "dietary need without catering consent blocks submission" 400 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"consent_catering":true}' -o /dev/null
+check "a complete application submits" 200 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+
+echo "STAFF REVIEW"
+
+OTP_ID=$(curl -s -m 20 -X POST "$PB/api/collections/admins/request-otp" \
+	-H 'Content-Type: application/json' -d "{\"email\":\"$STAFF_EMAIL\"}" | json 'd["otpId"]')
+sleep 2
+MESSAGE_ID=$(curl -s -m 15 "$MAIL/api/v1/messages" | json '[m["ID"] for m in d["messages"] if "OTP" in m["Subject"]][0]')
+OTP=$(curl -s -m 15 "$MAIL/api/v1/message/$MESSAGE_ID" |
+	python3 -c 'import sys,json,re;print(re.search(r"password is: <strong>([A-Za-z0-9]+)</strong>", json.load(sys.stdin)["HTML"]).group(1))')
+STAFF=$(curl -s -m 15 -X POST "$PB/api/collections/admins/auth-with-otp" \
+	-H 'Content-Type: application/json' -d "{\"otpId\":\"$OTP_ID\",\"password\":\"$OTP\"}" | json 'd["token"]')
+
+check "staff cannot PATCH a participant directly" 404 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
+
+check "a participant cannot use the review endpoint" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+
+check "an invalid decision is refused" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"NONSENSE"}')"
+
+check "staff approve the application" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+
+check "an already decided application cannot be re-reviewed" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"REJECTED"}')"
+
+echo "ATTENDANCE"
+
+VERIFIED_RECORD=$(authenticate users "verified@datathon.test" "$DEV_PASSWORD")
+VERIFIED=$(printf '%s' "$VERIFIED_RECORD" | json 'd["token"]')
+VERIFIED_ID=$(printf '%s' "$VERIFIED_RECORD" | json 'd["record"]["id"]')
+
+# Attendance has a unique index on the participant, so an earlier run would make
+# the first scan below report "already confirmed". Clear it first.
+for record in $(curl -s -m 15 "$PB/api/collections/attendance/records?filter=uid='$VERIFIED_ID'" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/attendance/records/$record" -H "Authorization: $SU" -o /dev/null
+done
+
+QR=$(curl -s -m 15 "$PB/api/attendance/qr-token" -H "Authorization: $VERIFIED" | json 'd["token"]')
+
+check "first scan records attendance" confirmed \
+	"$(curl -s -m 15 -X POST "$PB/api/attendance/confirm/$QR" -H "Authorization: $STAFF" | json 'd["status"]')"
+check "a repeated scan is deduplicated" "already confirmed" \
+	"$(curl -s -m 15 -X POST "$PB/api/attendance/confirm/$QR" -H "Authorization: $STAFF" | json 'd["status"]')"
+check "a forged token is rejected" 403 \
+	"$(code -X POST "$PB/api/attendance/confirm/eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOiJ4In0.bogus" -H "Authorization: $STAFF")"
+
+echo
+echo "=== $pass passed, $fail failed ==="
+[ "$fail" -eq 0 ]
