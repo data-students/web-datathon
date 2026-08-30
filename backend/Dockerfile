@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM golang:1.22-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
@@ -20,6 +20,7 @@ WORKDIR /app
 
 # Copy the binary from the builder stage
 COPY --from=builder /app/pocketbase .
+COPY --from=builder /app/templates ./templates
 
 RUN chmod +x /app/pocketbase
 

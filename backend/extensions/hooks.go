@@ -13,33 +13,28 @@ import (
 )
 
 var welcomeTemplate = template.Must(template.ParseFiles("templates/welcome.html"))
+var registrationSuccessTemplate = template.Must(template.ParseFiles("templates/registration_success.html"))
 
 func Register(app *pocketbase.PocketBase) {
 	registerUserHooks(app)
+	registerProfileHooks(app)
 	registerTeamHooks(app)
 	RegisterAPIRoutes(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
-		if err := createProfile(app, e.Record); err != nil {
-			return err
+		if e.Record.GetString("status") == "" {
+			e.Record.Set("status", "PENDING")
+			if err := app.Save(e.Record); err != nil {
+				return err
+			}
 		}
 		if err := sendWelcomeEmail(app, e.Record.GetString("email")); err != nil {
 			log.Println("Failed to send welcome email:", err)
 		}
 		return nil
 	})
-}
-
-func createProfile(app *pocketbase.PocketBase, user *core.Record) error {
-	collection, err := app.FindCollectionByNameOrId("profiles")
-	if err != nil {
-		return err
-	}
-	profile := core.NewRecord(collection)
-	profile.Set("uid", user.Id)
-	return app.Save(profile)
 }
 
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
@@ -51,6 +46,39 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
 		To:      []mail.Address{{Address: email}},
 		Subject: "Welcome!",
+		HTML:    body.String(),
+	})
+}
+
+// registerProfileHooks sends the registration confirmation once a competitor
+// completes their registration form (i.e. their profile record is created).
+func registerProfileHooks(app *pocketbase.PocketBase) {
+	app.OnRecordAfterCreateSuccess("profiles").BindFunc(func(e *core.RecordEvent) error {
+		if err := sendRegistrationSuccessEmail(app, e.Record); err != nil {
+			log.Println("Failed to send registration success email:", err)
+		}
+		return nil
+	})
+}
+
+func sendRegistrationSuccessEmail(app *pocketbase.PocketBase, profile *core.Record) error {
+	user, err := app.FindRecordById("users", profile.GetString("uid"))
+	if err != nil {
+		return err
+	}
+
+	var body bytes.Buffer
+	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
+		"Name":  profile.GetString("name"),
+		"Email": user.GetString("email"),
+	}); err != nil {
+		return err
+	}
+
+	return app.NewMailClient().Send(&mailer.Message{
+		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
+		To:      []mail.Address{{Address: user.GetString("email")}},
+		Subject: "Registration Successful",
 		HTML:    body.String(),
 	})
 }
