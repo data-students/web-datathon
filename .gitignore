@@ -1,6 +1,10 @@
-.claude/
+.*/
 
 # Secrets read by docker-compose.yml
 .env
 .env.*
 !.env.example
+key.txt
+
+*.md
+!README.md
