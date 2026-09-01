@@ -1,14 +1,201 @@
 @import 'tailwindcss';
+@import '@fontsource/bai-jamjuree/400.css';
+@import '@fontsource/bai-jamjuree/500.css';
+@import '@fontsource/bai-jamjuree/600.css';
+@import '@fontsource-variable/roboto-mono';
+
+/*
+ * Two token layers live here.
+ *
+ * The `app-*` / `surface-*` / `ink-*` names are the portal's existing system and
+ * are unchanged; the landing adds its own scale beside them rather than
+ * redefining what the logged-in screens already render with.
+ *
+ * The landing's values are sampled from templates/LANDING_PAGE.png, not guessed.
+ * Two deliberate departures from those samples are marked below.
+ */
 
 @theme {
+	/* ---- portal (pre-existing, do not repurpose) ---- */
 	--color-surface: oklch(99% 0.003 260);
 	--color-surface-raised: oklch(100% 0 0);
 	--color-border-subtle: oklch(92% 0.006 260);
 	--color-ink: oklch(25% 0.02 260);
 	--color-ink-muted: oklch(52% 0.015 260);
+
+	/* ---- landing: teal ramp ----
+	 * The comp uses two teals and both are kept. 500 is the display accent it sets
+	 * headlines in; 700 is the 2025 brand teal the comp itself already uses for the
+	 * FAQ rules, and it is what carries any teal at text size, where 500's 2.36:1
+	 * on white would be too weak to read. */
+	--color-teal-300: #7fd9dd;
+	--color-teal-500: #0cbcc2;
+	--color-teal-600: #10a5ac;
+	--color-teal-700: #21918c;
+	--color-sky-300: #b1def2;
+	/* The comp's kicker cyan. Bright enough for dark grounds; on white it measures
+	 * 2.16:1, so text-sized use takes `signal-ink` instead — the same split the
+	 * teal ramp already makes. */
+	--color-signal: #00c0e8;
+	--color-signal-ink: #0a7f99;
+
+	/* ---- landing: neutrals ---- */
+	--color-night: #040a0b;
+	--color-night-raised: #10181a;
+	--color-paper: #ffffff;
+	--color-paper-sunk: #f0f0f0;
+	--color-graphite: #101828;
+	/* Comp samples body copy at #8f8f8f (3.5:1). Raised to 4.6:1 so the paragraphs
+	 * are actually readable; the hue and the softness are unchanged. */
+	--color-slate: #757575;
+	--color-slate-soft: #b9b9b9;
+
+	/* ---- landing: type ----
+	 * Bai Jamjuree is the face datathon.cat has used since the fifth edition. It
+	 * is narrower and more engineered than a neutral grotesque, which suits both
+	 * a long wordmark and a data event, and it carries full Catalan coverage
+	 * including the punt volat. Static weights only — 400/500/600 are the three
+	 * this surface uses. */
+	--font-display: 'Bai Jamjuree', system-ui, sans-serif;
+	--font-mono: 'Roboto Mono Variable', 'Roboto Mono', ui-monospace, monospace;
+
+	/* ---- landing: geometry (comp frame is 1512 wide) ---- */
+	--radius-tile: 16px;
+	--radius-card: 24px;
+	--radius-slab: 40px;
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html {
-	background-color: var(--color-surface);
-	color: var(--color-ink);
+/* The comp's grid: 1512 frame, 72 outer margin, two 662 columns, 44 gutter.
+ * Below 1512 everything scales on the same ratios instead of snapping. */
+@layer base {
+	:root {
+		--shell: 1512px;
+		--gutter: clamp(20px, 4.76vw, 72px);
+		--rhythm: clamp(72px, 9vw, 136px);
+		color-scheme: light;
+	}
+
+	html {
+		background-color: #ffffff;
+		color: #000000;
+		font-family: var(--font-display);
+		font-optical-sizing: auto;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		scroll-behavior: smooth;
+	}
+
+	/* Browser surfaces belong to the palette too. */
+	::selection {
+		background: #0cbcc2;
+		color: #04191a;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-teal-700);
+		outline-offset: 3px;
+		border-radius: 4px;
+	}
+
+	.on-night :focus-visible {
+		outline-color: var(--color-teal-500);
+	}
+
+	a {
+		text-underline-offset: 0.22em;
+		text-decoration-thickness: from-font;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
+	}
+}
+
+@layer components {
+	/*
+	 * The portal's one text control. Every field in the participant comps is the
+	 * same capsule: white, a hairline, teal when focused. Placeholder ink is
+	 * `slate` (4.6:1) rather than a browser grey, which fails to be readable.
+	 */
+	.input {
+		border-radius: 9999px;
+		border: 1px solid rgba(4, 10, 11, 0.14);
+		background: #ffffff;
+		padding: 0.6rem 1.1rem;
+		font-size: 0.9375rem;
+		line-height: 1.4;
+		color: var(--color-graphite);
+		transition: border-color 200ms var(--ease-out-expo);
+	}
+
+	.input::placeholder {
+		color: var(--color-slate);
+		opacity: 1;
+	}
+
+	.input:hover:not(:disabled) {
+		border-color: rgba(4, 10, 11, 0.28);
+	}
+
+	.input:focus-visible {
+		border-color: var(--color-teal-700);
+		outline-offset: 1px;
+	}
+
+	.input:disabled {
+		background: var(--color-paper-sunk);
+		color: var(--color-slate);
+		cursor: not-allowed;
+	}
+
+	/* A capsule cannot hold more than one line. */
+	textarea.input,
+	select.input {
+		border-radius: var(--radius-tile);
+	}
+
+	textarea.input {
+		padding: 0.75rem 1.1rem;
+		min-height: 6.5rem;
+		resize: vertical;
+	}
+}
+
+@layer utilities {
+	/* The comp's signature: a headline that cools from teal to pale sky across the
+	 * line. Pinned by the approved design. */
+	.text-cooling {
+		background-image: linear-gradient(
+			100deg,
+			var(--color-teal-500) 0%,
+			var(--color-teal-500) 42%,
+			#4fc9d8 68%,
+			var(--color-sky-300) 100%
+		);
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+	}
+
+	.shell {
+		width: 100%;
+		max-width: var(--shell);
+		margin-inline: auto;
+		padding-inline: var(--gutter);
+	}
+
+	/* Text sits in a 464/662 measure, optically centred in its grid column. */
+	.measure {
+		max-width: 30rem;
+	}
+
+	.kicker {
+		font-family: var(--font-mono);
+		font-size: clamp(0.68rem, 0.62rem + 0.25vw, 0.8rem);
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+	}
 }

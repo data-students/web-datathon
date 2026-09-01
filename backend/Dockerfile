@@ -18,9 +18,9 @@ RUN apk add --no-cache ca-certificates libc6-compat
 
 WORKDIR /app
 
-# Copy the binary from the builder stage
+# Only the binary: the email templates in extensions/templates are
+# //go:embed-ed into it, so the image needs no template directory.
 COPY --from=builder /app/pocketbase .
-COPY --from=builder /app/templates ./templates
 
 RUN chmod +x /app/pocketbase
 

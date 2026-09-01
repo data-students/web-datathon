@@ -158,6 +158,80 @@ check "a repeated scan is deduplicated" "already confirmed" \
 check "a forged token is rejected" 403 \
 	"$(code -X POST "$PB/api/attendance/confirm/eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOiJ4In0.bogus" -H "Authorization: $STAFF")"
 
+# --- teams, participation and invitations -----------------------------------
+echo "TEAMS AND PARTICIPATION"
+
+VERIFIED_PROFILE=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$VERIFIED_ID'" \
+	-H "Authorization: $VERIFIED" | json 'd["items"][0]["id"]')
+
+# A previous run leaves a team and a declaration behind; both decide what the
+# checks below are allowed to do.
+for record in $(curl -s -m 15 "$PB/api/collections/teams/records?perPage=200" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$record" -H "Authorization: $SU" -o /dev/null
+done
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"participation":"","participation_name":""}' -o /dev/null
+
+check "a solo entry needs a name to compete under" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":""}')"
+
+check "a participant may enter alone" 200 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":"Anna"}')"
+
+check "no founding a team while entered alone" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Nope\",\"leader\":\"$VERIFIED_ID\"}")"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+	-H 'Content-Type: application/json' -d '{"participation":"","participation_name":""}' -o /dev/null
+
+check "undoing the declaration frees them to found one" 200 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Els Frikis\",\"leader\":\"$VERIFIED_ID\"}")"
+TEAM_ID=$(json 'd["id"]' < /tmp/smoke-body.json)
+
+check "no entering alone while in a team" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":"Anna"}')"
+
+# A rule miss on update or delete answers 404, not 403, so that PocketBase never
+# leaks whether the record exists. What matters is that the team is untouched.
+curl -s -m 15 -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"name":"Hijacked"}' -o /dev/null
+curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" -o /dev/null
+
+check "a stranger cannot rename or delete someone else's team" "Els Frikis" \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $SU" | json 'd["name"]')"
+
+check "a team cannot be founded on someone else's behalf" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Fake\",\"leader\":\"$VERIFIED_ID\"}")"
+
+check "the leader may invite" 200 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"a@example.com\"}")"
+
+check "a non-leader cannot invite to that team" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"b@example.com\"}")"
+
+check "the same address is not invited twice" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"a@example.com\"}")"
+
+for address in c d; do
+	code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"$address@example.com\"}" > /dev/null
+done
+
+check "a team of four cannot invite a fifth" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"e@example.com\"}")"
+
+
 echo
 echo "=== $pass passed, $fail failed ==="
 [ "$fail" -eq 0 ]

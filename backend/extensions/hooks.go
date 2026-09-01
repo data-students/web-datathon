@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"bytes"
+	"embed"
 	"html/template"
 	"log"
 	"net/mail"
@@ -12,29 +13,124 @@ import (
 	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
-var welcomeTemplate = template.Must(template.ParseFiles("templates/welcome.html"))
-var registrationSuccessTemplate = template.Must(template.ParseFiles("templates/registration_success.html"))
+// Participant states. Kept here because the values are a business rule the
+// hooks enforce, not just a schema detail.
+//
+// DRAFT exists to separate "has an account, has not sent the form" from "sent
+// it, waiting on staff" — without it there is no way to tell the two apart, and
+// the review queue would be full of empty applications.
+const (
+	StatusDraft    = "DRAFT"
+	StatusPending  = "PENDING"
+	StatusVerified = "VERIFIED"
+	StatusRejected = "REJECTED"
+)
+
+//go:embed templates/*.html
+var templatesFS embed.FS
+
+// Embedded rather than read from disk so the binary never depends on its
+// working directory or on the image copying an extra folder.
+var (
+	welcomeTemplate             = template.Must(template.ParseFS(templatesFS, "templates/welcome.html"))
+	registrationSuccessTemplate = template.Must(template.ParseFS(templatesFS, "templates/registration_success.html"))
+	teamInviteTemplate          = template.Must(template.ParseFS(templatesFS, "templates/team_invite.html"))
+)
 
 func Register(app *pocketbase.PocketBase) {
+	registerBootstrap(app)
 	registerUserHooks(app)
-	registerProfileHooks(app)
+	registerApplicationHooks(app)
 	registerTeamHooks(app)
+	registerParticipationHooks(app)
 	RegisterAPIRoutes(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {
-	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
+	app.OnRecordCreate("users").BindFunc(func(e *core.RecordEvent) error {
 		if e.Record.GetString("status") == "" {
-			e.Record.Set("status", "PENDING")
-			if err := app.Save(e.Record); err != nil {
-				return err
-			}
+			e.Record.Set("status", StatusDraft)
+		}
+
+		// Staff need to see who is applying in order to review them, and
+		// PocketBase hides emails unless the record says otherwise. This
+		// exposes nothing wider: users.listRule and viewRule already restrict
+		// reads to the account's owner and to staff.
+		e.Record.Set("emailVisibility", true)
+
+		return e.Next()
+	})
+
+	// users.updateRule is "id = @request.auth.id", and `status` is an ordinary
+	// field of that collection, so without this guard any participant could
+	// PATCH their own record to VERIFIED and walk straight past staff review.
+	// PocketBase has no per-field rules, so it has to be enforced here.
+	app.OnRecordUpdateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
+		original, err := app.FindRecordById("users", e.Record.Id)
+		if err != nil {
+			return err
+		}
+
+		before, after := original.GetString("status"), e.Record.GetString("status")
+		if before == after || isStaff(e) {
+			return e.Next()
+		}
+
+		// The one transition a participant owns is submitting their own
+		// completed application. Everything else — approving, rejecting,
+		// reopening — stays with staff.
+		if before != StatusDraft || after != StatusPending {
+			return apis.NewForbiddenError("Only staff can change the verification status", nil)
+		}
+
+		if e.Auth == nil || e.Auth.Id != e.Record.Id {
+			return apis.NewForbiddenError("You can only submit your own application", nil)
+		}
+
+		if err := checkApplicationComplete(app, e.Record.Id); err != nil {
+			return err
+		}
+
+		if err := e.Next(); err != nil {
+			return err
+		}
+
+		// Sent here rather than on profile creation: the profile is created
+		// empty at signup, and the template tells the applicant their form is
+		// "pending review", which is only true once they have actually sent it.
+		if err := sendRegistrationSuccessEmail(app, e.Record); err != nil {
+			log.Println("Failed to send registration success email:", err)
+		}
+		return nil
+	})
+
+	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
+		if err := createProfile(app, e.Record); err != nil {
+			return err
 		}
 		if err := sendWelcomeEmail(app, e.Record.GetString("email")); err != nil {
 			log.Println("Failed to send welcome email:", err)
 		}
-		return nil
+		return e.Next()
 	})
+}
+
+// isStaff reports whether the request was made by an admin or a superuser.
+func isStaff(e *core.RecordRequestEvent) bool {
+	if e.HasSuperuserAuth() {
+		return true
+	}
+	return e.Auth != nil && e.Auth.Collection().Name == "admins"
+}
+
+func createProfile(app *pocketbase.PocketBase, user *core.Record) error {
+	collection, err := app.FindCollectionByNameOrId("profiles")
+	if err != nil {
+		return err
+	}
+	profile := core.NewRecord(collection)
+	profile.Set("uid", user.Id)
+	return app.Save(profile)
 }
 
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
@@ -50,26 +146,24 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 	})
 }
 
-// registerProfileHooks sends the registration confirmation once a competitor
-// completes their registration form (i.e. their profile record is created).
-func registerProfileHooks(app *pocketbase.PocketBase) {
-	app.OnRecordAfterCreateSuccess("profiles").BindFunc(func(e *core.RecordEvent) error {
-		if err := sendRegistrationSuccessEmail(app, e.Record); err != nil {
-			log.Println("Failed to send registration success email:", err)
-		}
-		return nil
-	})
-}
-
-func sendRegistrationSuccessEmail(app *pocketbase.PocketBase, profile *core.Record) error {
-	user, err := app.FindRecordById("users", profile.GetString("uid"))
+// sendRegistrationSuccessEmail confirms a submitted application. The name comes
+// from the profile because that is where the form writes it; `users` only holds
+// the login identity.
+func sendRegistrationSuccessEmail(app *pocketbase.PocketBase, user *core.Record) error {
+	profiles, err := app.FindRecordsByFilter("profiles", "uid = {:uid}", "", 1, 0,
+		map[string]any{"uid": user.Id})
 	if err != nil {
 		return err
 	}
 
+	name := ""
+	if len(profiles) > 0 {
+		name = profiles[0].GetString("name")
+	}
+
 	var body bytes.Buffer
 	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
-		"Name":  profile.GetString("name"),
+		"Name":  name,
 		"Email": user.GetString("email"),
 	}); err != nil {
 		return err

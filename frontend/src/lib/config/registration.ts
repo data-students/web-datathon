@@ -1,10 +1,16 @@
 /**
- * Single source of truth for the registration form.
+ * Single source of truth for the registration form's *shape*.
  *
  * The pages render whatever is listed here, so adding or reordering a question
  * is a change to this file alone — including when the design is rebuilt. The
  * option lists come from the generated `pocketbase-types.ts` enums rather than
  * being retyped, so they cannot drift from the schema.
+ *
+ * Words are not here. A field's label, its help text and the reading of each of
+ * its options live in `$lib/i18n` under `portal.form`, keyed by the field's
+ * `name` — this form is participant-facing, and participant-facing copy is
+ * Catalan and English, never one hardcoded language. `Dictionary` is typed off
+ * the Catalan file, so a field added here without copy fails the build.
  *
  * The rules below (`required`, `when`) exist for the form's own UX. The
  * authoritative copy lives in the backend, in `extensions/application.go`;
@@ -43,20 +49,28 @@ export type FieldKind =
 export type FormValues = Record<string, unknown>;
 
 export interface FormField {
+	/** Also the copy key: `t.portal.form.fields[name]`. */
 	name: string;
-	label: string;
 	kind: FieldKind;
 	required?: boolean;
 	options?: readonly string[];
 	maxLength?: number;
 	accept?: string;
-	help?: string;
+	/** Set when the field has help text under it in `t.portal.form.fields`. */
+	help?: boolean;
+	/**
+	 * How a `select` is drawn. The comps put the short, closed lists on radios
+	 * you can read at a glance and the long ones behind a dropdown; this is that
+	 * distinction, not a styling flag.
+	 */
+	display?: 'radio';
 	/** Shown only when this returns true; when hidden it is never required. */
 	when?: (values: FormValues) => boolean;
 }
 
 export interface FormSection {
-	title: string;
+	/** Copy key: `t.portal.form.sections[id]`. Also the wizard step's anchor. */
+	id: string;
 	fields: readonly FormField[];
 }
 
@@ -67,61 +81,59 @@ const options = (enumObject: Record<string, string>) => Object.values(enumObject
 
 export const registrationForm: readonly FormSection[] = [
 	{
-		title: 'Personal details',
+		id: 'personal',
 		fields: [
-			{ name: 'name', label: 'Full name', kind: 'text', required: true, maxLength: 150 },
+			// Not part of what makes an application complete — `application.go`
+			// never asks for it — but it is a question on this form, so it is
+			// declared here with the rest.
+			{ name: 'photo', kind: 'file', accept: 'image/png,image/jpeg', help: true },
+			{ name: 'name', kind: 'text', required: true, maxLength: 150 },
 			{
 				name: 'birthdate',
-				label: 'Date of birth',
 				kind: 'date',
 				required: true,
-				help: 'You must be 18 or over on the day of the event.'
+				help: true
 			},
 			{
 				name: 'gender',
-				label: 'Gender you identify with',
 				kind: 'select',
+				display: 'radio',
 				required: true,
 				options: options(ProfilesGenderOptions)
 			},
 			{
 				name: 'country',
-				label: 'Country',
 				kind: 'text',
 				required: true,
 				maxLength: 2,
-				help: 'Two-letter country code, e.g. ES.'
+				help: true
 			},
-			{ name: 'city', label: 'City', kind: 'text', required: true, maxLength: 100 }
+			{ name: 'city', kind: 'text', required: true, maxLength: 100 }
 		]
 	},
 	{
-		title: 'Academic background',
+		id: 'academic',
 		fields: [
 			{
 				name: 'study_level',
-				label: 'Level of study you are doing RIGHT NOW',
 				kind: 'select',
 				required: true,
 				options: options(ProfilesStudyLevelOptions)
 			},
 			{
 				name: 'email_academic',
-				label: 'University email',
 				kind: 'email',
 				required: true,
 				when: stillStudying
 			},
 			{
 				name: 'university',
-				label: 'University',
 				kind: 'select',
 				required: true,
 				options: options(ProfilesUniversityOptions)
 			},
 			{
 				name: 'university_other',
-				label: 'Which university?',
 				kind: 'text',
 				required: true,
 				maxLength: 150,
@@ -129,14 +141,12 @@ export const registrationForm: readonly FormSection[] = [
 			},
 			{
 				name: 'degree_raw',
-				label: 'Name of your degree',
 				kind: 'text',
 				required: true,
 				maxLength: 200
 			},
 			{
 				name: 'study_year',
-				label: 'Current year',
 				kind: 'select',
 				required: true,
 				options: options(ProfilesStudyYearOptions),
@@ -145,101 +155,91 @@ export const registrationForm: readonly FormSection[] = [
 		]
 	},
 	{
-		title: 'Experience and profile',
+		id: 'experience',
 		fields: [
 			{
 				name: 'first_hackathon',
-				label: 'Is this your first datathon or hackathon?',
 				kind: 'select',
+				display: 'radio',
 				required: true,
 				options: options(ProfilesFirstHackathonOptions)
 			},
 			{
 				name: 'skill_level',
-				label: 'Your programming / data science level',
 				kind: 'textarea',
 				required: true,
 				maxLength: 500
 			},
 			{
 				name: 'motivation',
-				label: 'Why should you have a place?',
 				kind: 'textarea',
 				required: true,
 				maxLength: 1000
 			},
-			{ name: 'cv', label: 'CV', kind: 'file', accept: '.pdf', help: 'PDF only.' },
-			{ name: 'linkedIn', label: 'LinkedIn', kind: 'url' },
-			{ name: 'github', label: 'GitHub', kind: 'url' },
+			{ name: 'cv', kind: 'file', accept: '.pdf', help: true },
+			{ name: 'linkedIn', kind: 'url' },
+			{ name: 'github', kind: 'url' },
 			{
 				name: 'projects',
-				label: 'Data science / AI projects',
 				kind: 'textarea',
 				maxLength: 1000,
-				help: 'A GitHub link is ideal.'
+				help: true
 			}
 		]
 	},
 	{
-		title: 'Logistics',
+		id: 'logistics',
 		fields: [
 			{
 				name: 'shirt_size',
-				label: 'T-shirt size',
 				kind: 'select',
+				display: 'radio',
 				required: true,
 				options: options(ProfilesShirtSizeOptions)
 			},
 			{
 				name: 'diet',
-				label: 'Dietary restrictions',
 				kind: 'multiselect',
 				options: options(ProfilesDietOptions)
 			},
 			{
 				name: 'dietary_notes',
-				label: 'Anything else about your diet',
 				kind: 'textarea',
 				maxLength: 500
 			},
 			{
 				name: 'accessibility_notes',
-				label: 'Accessibility needs',
 				kind: 'textarea',
 				maxLength: 500
 			},
 			{
 				name: 'heard_about',
-				label: 'How did you hear about the Datathon?',
 				kind: 'select',
 				required: true,
 				options: options(ProfilesHeardAboutOptions)
 			},
 			{
 				name: 'heard_about_other',
-				label: 'Where did you hear about it?',
 				kind: 'text',
 				required: true,
 				maxLength: 150,
 				when: (values) => values.heard_about === OPTION_OTHER
 			},
-			{ name: 'comments', label: 'Comments', kind: 'textarea', maxLength: 1000 }
+			{ name: 'comments', kind: 'textarea', maxLength: 1000 }
 		]
 	},
 	{
-		title: 'Consents',
+		id: 'consents',
 		fields: [
 			{
 				// Stored as a timestamp plus the policy version, both stamped by the
 				// server — see stampConsent in extensions/application.go.
 				name: 'privacy_accepted_at',
-				label: 'I accept the privacy policy and the terms',
 				kind: 'checkbox',
 				required: true
 			},
 			{
 				name: 'consent_catering',
-				label: 'I allow my dietary and accessibility needs to be shared with the caterer',
 				kind: 'checkbox',
 				required: true,
 				when: (values) =>
@@ -248,12 +248,10 @@ export const registrationForm: readonly FormSection[] = [
 			},
 			{
 				name: 'consent_image',
-				label: 'I allow my image to be used (event photos and video)',
 				kind: 'checkbox'
 			},
 			{
 				name: 'consent_cv_sponsors',
-				label: 'I allow my CV to be shared with the sponsors',
 				kind: 'checkbox',
 				required: true,
 				when: (values) => !!values.cv

@@ -13,6 +13,15 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { SPONSORS, ANCHORS } from '$lib/config/site';
 
+	/**
+	 * `night` is the participant dashboard, where the wall sits on the black
+	 * ground rather than on paper. Desaturated dark marks disappear there, so on
+	 * that ground they are rendered as white silhouettes — which is how the comp
+	 * draws the strip — and hover no longer restores their real colours, because
+	 * a navy wordmark on black is not reachable in any useful sense.
+	 */
+	let { tone = 'paper' }: { tone?: 'paper' | 'night' } = $props();
+
 	const t = $derived(locale.t);
 
 	// Split so the two rows carry different marks rather than the same list twice.
@@ -20,7 +29,9 @@
 </script>
 
 <section id={ANCHORS.sponsors} class="scroll-mt-28 overflow-hidden py-10 sm:py-14">
-	<h2 class="kicker shell mb-8 text-slate sm:mb-10">{t.sponsors.label}</h2>
+	<h2 class="kicker shell mb-8 sm:mb-10 {tone === 'night' ? 'text-white/70' : 'text-slate'}">
+		{t.sponsors.label}
+	</h2>
 
 	<div class="marquee flex flex-col gap-8 sm:gap-11">
 		{#each rows as row, i (i)}
@@ -35,7 +46,10 @@
 									loading="lazy"
 									decoding="async"
 									style="height: {sponsor.h}px"
-									class="w-auto max-w-[15rem] scale-[0.72] object-contain opacity-55 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0 sm:scale-100"
+									class="w-auto max-w-[15rem] scale-[0.72] object-contain transition duration-300 sm:scale-100 {tone ===
+									'night'
+										? 'opacity-60 brightness-0 invert hover:opacity-100'
+										: 'opacity-55 grayscale hover:opacity-100 hover:grayscale-0'}"
 								/>
 							</li>
 						{/each}

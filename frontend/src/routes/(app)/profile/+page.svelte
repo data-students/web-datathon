@@ -1,344 +1,252 @@
 <script lang="ts">
-	import { pb } from '$lib/utils/pocketbase';
-	import { user } from '$lib/stores/auth';
-	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
-	import { ProfilesUniversityOptions, ProfilesDegreeOptions, ProfilesDietOptions } from '$lib/utils/pocketbase-types';
+	/**
+	 * The registration form and the profile editor: the same questions, so the
+	 * same screen, in the two shapes the comps draw.
+	 *
+	 * DRAFT gets the wizard — four steps, a bar, one job, no sidebar. Everyone
+	 * else gets the editor — every section stacked, anchored from the sidebar,
+	 * one Save. The difference is presentation only: the field list, the
+	 * conditional rules and the saving all come from the same three modules, and
+	 * `extensions/application.go` remains the authority on completeness.
+	 */
+	import { goto } from '$app/navigation';
+	import { locale } from '$lib/i18n/index.svelte';
+	import { participant } from '$lib/stores/participant.svelte';
+	import {
+		emptyFileMap,
+		missingFields,
+		saveProfile,
+		submitApplication,
+		toFormValues
+	} from '$lib/application';
+	import {
+		isFieldActive,
+		registrationForm,
+		type FormSection,
+		type FormValues
+	} from '$lib/config/registration';
+	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import PortalShell from '$lib/components/portal/PortalShell.svelte';
+	import Card from '$lib/components/portal/Card.svelte';
+	import FormField from '$lib/components/FormField.svelte';
+	import Pill from '$lib/components/landing/Pill.svelte';
 
-	let profile = $state<ProfilesResponse | null>(null);
-	let loading = $state(true);
-	let saving = $state(false);
+	const t = $derived(locale.t);
+	const p = $derived(t.portal.profile);
+	const formCopy = $derived(t.portal.form);
+
+	const isDraft = $derived(participant.status === UsersStatusOptions.DRAFT);
+
+	/**
+	 * The comp's wizard runs in four steps. `consents` is not one of them — it is
+	 * the tail of the last step, which is where the comp puts the privacy tick.
+	 */
+	const steps = $derived(registrationForm.filter((section) => section.id !== 'consents'));
+	const consents = $derived(registrationForm.find((section) => section.id === 'consents'));
+
+	let values = $state<FormValues>({});
+	let files = $state(emptyFileMap());
+	let step = $state(0);
+	let busy = $state(false);
+	let notice = $state('');
 	let error = $state('');
-	let success = $state('');
-	let name = $state('');
-	let linkedIn = $state('');
-	let github = $state('');
-	let university = $state('');
-	let degree = $state('');
-	let enrollment = $state('');
-	let diet = $state<string[]>([]);
-	let photoFile = $state<File | null>(null);
-	let cvFile = $state<File | null>(null);
-	let photoPreview = $state('');
+	let showMissing = $state(false);
 
-	const universityOptions = Object.values(ProfilesUniversityOptions);
-	const degreeOptions = Object.values(ProfilesDegreeOptions);
-	const dietOptions = Object.values(ProfilesDietOptions);
-
-	const isRegistering = $derived(!profile);
-
-	function titleCase(value: string) {
-		return value
-			.toLowerCase()
-			.split(/[\s-]+/)
-			.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-			.join(value.includes('-') ? '-' : ' ');
-	}
-
+	// The profile arrives with the layout's load, which may land after this page
+	// mounts; re-seeding on identity keeps the form in step without clobbering
+	// what is being typed.
+	let seededFor = $state<string | null>(null);
 	$effect(() => {
-		loadProfile();
+		const id = participant.profile?.id ?? (participant.loading ? null : 'none');
+		if (!id || seededFor === id) return;
+		values = toFormValues(participant.profile);
+		files = emptyFileMap();
+		seededFor = id;
 	});
 
-	async function loadProfile() {
+	const missing = $derived(missingFields(values));
+	const missingNames = $derived(new Set(missing.map((field) => field.name)));
+
+	const sectionsFor = $derived(
+		registrationForm.map((section) => ({
+			id: section.id,
+			label: formCopy.sections[section.id as keyof typeof formCopy.sections]
+		}))
+	);
+
+	const visibleFields = (section: FormSection) =>
+		section.fields.filter((field) => isFieldActive(field, values));
+
+	async function persist(): Promise<boolean> {
+		busy = true;
+		error = '';
+		notice = '';
 		try {
-			loading = true;
-			const userId = $user?.id;
-			if (!userId) return;
-
-			const records = await pb.collection('profiles').getFullList<ProfilesResponse>({
-				filter: `uid="${userId}"`
-			});
-
-			if (records.length > 0) {
-				profile = records[0];
-				name = profile.name || '';
-				linkedIn = profile.linkedIn || '';
-				github = profile.github || '';
-				university = profile.university || '';
-				degree = profile.degree || '';
-				enrollment = profile.enrollment ? profile.enrollment.slice(0, 10) : '';
-				diet = profile.diet || [];
-			}
-		} catch (err) {
-			console.error('Error loading profile:', err);
-			error = 'Failed to load your registration. Please refresh the page.';
+			await saveProfile(participant.user!.id, participant.profile?.id ?? null, values, files);
+			await participant.refresh();
+			files = emptyFileMap();
+			return true;
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			return false;
 		} finally {
-			loading = false;
+			busy = false;
 		}
 	}
 
-	function onPhotoChange(e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0] || null;
-		photoFile = file;
-		photoPreview = file ? URL.createObjectURL(file) : '';
+	async function onSave() {
+		if (await persist()) notice = p.saved;
 	}
 
-	function toggleDiet(option: string, checked: boolean) {
-		diet = checked ? [...diet, option] : diet.filter((d) => d !== option);
-	}
+	async function onSubmit() {
+		showMissing = true;
+		if (missing.length) return;
+		if (!(await persist())) return;
 
-	async function handleSubmit(e: SubmitEvent) {
-		e.preventDefault();
+		busy = true;
 		try {
-			saving = true;
-			error = '';
-			success = '';
-
-			const formData = new FormData();
-			formData.append('name', name);
-			formData.append('linkedIn', linkedIn);
-			formData.append('github', github);
-			formData.append('university', university);
-			formData.append('degree', degree);
-			formData.append('enrollment', enrollment);
-			diet.forEach((d) => formData.append('diet', d));
-			photoFile && formData.append('photo', photoFile);
-			cvFile && formData.append('cv', cvFile);
-
-			const isFirstSubmission = isRegistering;
-			if (profile) {
-				await pb.collection('profiles').update(profile.id, formData);
-			} else {
-				formData.append('uid', $user?.id || '');
-				await pb.collection('profiles').create(formData);
-			}
-
-			success = isFirstSubmission
-				? "Registration submitted! We've emailed you a confirmation — you're now pending review."
-				: 'Your changes have been saved.';
-			await loadProfile();
-		} catch (err) {
-			console.error('Error saving profile:', err);
-			error = err instanceof Error ? err.message : 'Something went wrong while saving. Please try again.';
+			await submitApplication(participant.user!.id);
+			await participant.refresh();
+			await goto('/verification');
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : t.portal.common.error;
 		} finally {
-			saving = false;
+			busy = false;
 		}
 	}
 
-	async function handleDelete() {
-		if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) return;
-		try {
-			const userId = $user?.id;
-			if (!userId) return;
-			await pb.collection('users').delete(userId);
-			pb.authStore.clear();
-			window.location.href = '/';
-		} catch (err) {
-			console.error('Error deleting account:', err);
-			error = 'Failed to delete your account. Please try again.';
-		}
+	// Saving between steps means a half-filled form survives a closed tab. The
+	// server accepts an incomplete profile; only submitting is gated.
+	async function nextStep() {
+		await persist();
+		step = Math.min(step + 1, steps.length - 1);
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	function previousStep() {
+		step = Math.max(step - 1, 0);
+		window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 </script>
 
-<div class="min-h-screen bg-slate-50 px-4 py-10">
-	<div class="mx-auto max-w-2xl">
-		<div class="mb-6">
-			<h1 class="text-2xl font-semibold text-slate-900">
-				{isRegistering ? 'Complete Your Registration' : 'Your Profile'}
-			</h1>
-			<p class="mt-1 text-sm text-slate-500">
-				{isRegistering
-					? 'Fill in your details to finish registering. Fields marked with * are required.'
-					: 'Update your registration details below.'}
-			</p>
-		</div>
+<svelte:head>
+	<title>{isDraft ? p.createTitle : p.title} — Datathon FME</title>
+</svelte:head>
 
-		{#if loading}
-			<div class="flex items-center justify-center rounded-xl border border-slate-200 bg-white py-16">
+{#if isDraft}
+	<PortalShell title={p.createTitle} name={participant.fullName} sidebar={false}>
+		{#snippet lead()}
+			<p class="kicker mt-4 text-white/80">{p.stepOf(step + 1, steps.length)}</p>
+			<!-- The comp's rule under the title. It is the only progress indicator
+			     on the screen, so it is the accessible one too. -->
+			<div
+				class="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-white/30"
+				role="progressbar"
+				aria-valuenow={step + 1}
+				aria-valuemin="1"
+				aria-valuemax={steps.length}
+				aria-label={p.createTitle}
+			>
 				<div
-					class="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600"
-					aria-label="Loading"
+					class="h-full rounded-full bg-white transition-[width] duration-500 ease-out-expo"
+					style="width: {((step + 1) / steps.length) * 100}%"
 				></div>
 			</div>
-		{:else}
-			{#if error}
-				<div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-					{error}
-				</div>
-			{/if}
-			{#if success}
-				<div class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-					{success}
-				</div>
-			{/if}
+		{/snippet}
 
-			<form onsubmit={handleSubmit} class="space-y-6">
-				<section class="rounded-xl border border-slate-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-slate-900 uppercase">Personal</h2>
-					<div class="mt-4 flex items-center gap-4">
-						<div class="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200">
-							{#if photoPreview}
-								<img src={photoPreview} alt="Selected profile" class="h-full w-full object-cover" />
-							{:else}
-								<div class="flex h-full w-full items-center justify-center text-xs text-slate-400">Photo</div>
-							{/if}
-						</div>
-						<div class="flex-1">
-							<label for="photo" class="block text-sm font-medium text-slate-700">Profile photo</label>
-							<input
-								type="file"
-								id="photo"
-								accept="image/*"
-								onchange={onPhotoChange}
-								class="mt-1 block w-full text-sm text-slate-500 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
-							/>
-						</div>
-					</div>
-
-					<div class="mt-4">
-						<label for="name" class="block text-sm font-medium text-slate-700">Full name *</label>
-						<input
-							type="text"
-							id="name"
-							bind:value={name}
-							required
-							placeholder="Jane Doe"
-							class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
+		{#key step}
+			<Card title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}>
+				<div class="flex flex-col gap-7">
+					{#each visibleFields(steps[step]) as field (field.name)}
+						<FormField
+							{field}
+							bind:value={values[field.name]}
+							bind:file={files[field.name]}
+							invalid={showMissing && missingNames.has(field.name)}
+							profile={participant.profile}
 						/>
-					</div>
-				</section>
+					{/each}
 
-				<section class="rounded-xl border border-slate-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-slate-900 uppercase">Academic details</h2>
-					<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-						<div>
-							<label for="university" class="block text-sm font-medium text-slate-700">University *</label>
-							<select
-								id="university"
-								bind:value={university}
-								required
-								class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
-							>
-								<option value="">Select university</option>
-								{#each universityOptions as option (option)}
-									<option value={option}>{option}</option>
-								{/each}
-							</select>
-						</div>
-
-						<div>
-							<label for="degree" class="block text-sm font-medium text-slate-700">Degree *</label>
-							<select
-								id="degree"
-								bind:value={degree}
-								required
-								class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
-							>
-								<option value="">Select degree</option>
-								{#each degreeOptions as option (option)}
-									<option value={option}>{titleCase(option)}</option>
-								{/each}
-							</select>
-						</div>
-
-						<div class="sm:col-span-2">
-							<label for="enrollment" class="block text-sm font-medium text-slate-700">Enrollment date</label>
-							<input
-								type="date"
-								id="enrollment"
-								bind:value={enrollment}
-								class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none sm:max-w-xs"
-							/>
-						</div>
-					</div>
-				</section>
-
-				<section class="rounded-xl border border-slate-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-slate-900 uppercase">Links</h2>
-					<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-						<div>
-							<label for="linkedIn" class="block text-sm font-medium text-slate-700">LinkedIn</label>
-							<input
-								type="url"
-								id="linkedIn"
-								bind:value={linkedIn}
-								placeholder="https://linkedin.com/in/yourprofile"
-								class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
-							/>
-						</div>
-						<div>
-							<label for="github" class="block text-sm font-medium text-slate-700">GitHub</label>
-							<input
-								type="url"
-								id="github"
-								bind:value={github}
-								placeholder="https://github.com/yourusername"
-								class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
-							/>
-						</div>
-					</div>
-				</section>
-
-				<section class="rounded-xl border border-slate-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-slate-900 uppercase">Dietary restrictions</h2>
-					<div class="mt-4 flex flex-wrap gap-2">
-						{#each dietOptions as option (option)}
-							{@const checked = diet.includes(option)}
-							<label
-								class={`cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors ${
-									checked
-										? 'border-slate-900 bg-slate-900 text-white'
-										: 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'
-								}`}
-							>
-								<input
-									type="checkbox"
-									class="sr-only"
-									checked={diet.includes(option)}
-									onchange={(e) => toggleDiet(option, e.currentTarget.checked)}
+					{#if step === steps.length - 1 && consents}
+						<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
+							{#each visibleFields(consents) as field (field.name)}
+								<FormField
+									{field}
+									bind:value={values[field.name]}
+									bind:file={files[field.name]}
+									invalid={showMissing && missingNames.has(field.name)}
+									profile={participant.profile}
 								/>
-								{titleCase(option)}
-							</label>
-						{/each}
-					</div>
-				</section>
-
-				<section class="rounded-xl border border-slate-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-slate-900 uppercase">CV</h2>
-					<div class="mt-4">
-						<label for="cv" class="block text-sm font-medium text-slate-700">Upload CV (PDF or image)</label>
-						<input
-							type="file"
-							id="cv"
-							accept=".pdf,image/*"
-							onchange={(e) => (cvFile = e.currentTarget.files?.[0] || null)}
-							class="mt-1 block w-full text-sm text-slate-500 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
-						/>
-						{#if cvFile}
-							<p class="mt-2 text-sm text-slate-600">Selected: {cvFile.name}</p>
-						{:else if profile?.cv}
-							<p class="mt-2 text-sm text-slate-600">Current file on record: {profile.cv}</p>
-						{/if}
-					</div>
-				</section>
-
-				<button
-					type="submit"
-					disabled={saving}
-					class="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-				>
-					{#if saving}
-						Saving...
-					{:else if isRegistering}
-						Submit Registration
-					{:else}
-						Save Changes
+							{/each}
+						</div>
 					{/if}
-				</button>
-			</form>
-
-			{#if !isRegistering}
-				<div class="mt-8 rounded-xl border border-red-200 bg-white p-6">
-					<h2 class="text-sm font-semibold tracking-wide text-red-700 uppercase">Danger zone</h2>
-					<p class="mt-1 text-sm text-slate-500">Permanently delete your account and registration data.</p>
-					<button
-						type="button"
-						onclick={handleDelete}
-						class="mt-3 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
-					>
-						Delete Account
-					</button>
 				</div>
+
+				{#if error}
+					<p role="alert" class="mt-7 text-[0.9375rem] text-graphite">{error}</p>
+				{/if}
+
+				{#if showMissing && missing.length && step === steps.length - 1}
+					<div class="rounded-tile mt-7 bg-paper-sunk p-5">
+						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
+						<ul class="mt-2 flex list-disc flex-col gap-1 pl-5 text-[0.9375rem] text-slate">
+							{#each missing as field (field.name)}
+								<li>{formCopy.fields[field.name as keyof typeof formCopy.fields].label}</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+
+				<div class="mt-9 flex flex-wrap items-center gap-3">
+					{#if step > 0}
+						<Pill variant="outline" onclick={previousStep} disabled={busy}>{p.back}</Pill>
+					{/if}
+
+					{#if step < steps.length - 1}
+						<Pill variant="dark" onclick={nextStep} disabled={busy}>{p.next}</Pill>
+					{:else}
+						<Pill variant="dark" onclick={onSubmit} disabled={busy}>
+							{busy ? p.submitting : p.submit}
+						</Pill>
+						{#if missing.length}
+							<span class="text-[0.875rem] text-slate">{p.incomplete(missing.length)}</span>
+						{/if}
+					{/if}
+				</div>
+			</Card>
+		{/key}
+	</PortalShell>
+{:else}
+	<PortalShell title={p.title} name={participant.fullName} sections={sectionsFor}>
+		{#each registrationForm as section (section.id)}
+			<Card id={section.id} title={formCopy.sections[section.id as keyof typeof formCopy.sections]}>
+				<div class="flex flex-col gap-7">
+					{#each visibleFields(section) as field (field.name)}
+						<FormField
+							{field}
+							bind:value={values[field.name]}
+							bind:file={files[field.name]}
+							profile={participant.profile}
+						/>
+					{/each}
+				</div>
+			</Card>
+		{/each}
+
+		<!-- Sticky, because the editor is five cards long and the save must not be
+		     something you scroll to find. -->
+		<div
+			class="rounded-card sticky bottom-4 flex flex-wrap items-center gap-4 border border-black/[0.06] bg-white/90 px-6 py-4 shadow-[0_10px_30px_-18px_rgba(4,10,11,0.4)] backdrop-blur-md"
+		>
+			<Pill variant="dark" onclick={onSave} disabled={busy}>
+				{busy ? p.saving : p.save}
+			</Pill>
+			{#if notice}
+				<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
 			{/if}
-		{/if}
-	</div>
-</div>
+			{#if error}
+				<span role="alert" class="text-[0.9375rem] text-graphite">{error}</span>
+			{/if}
+		</div>
+	</PortalShell>
+{/if}
