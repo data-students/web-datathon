@@ -15,7 +15,13 @@
 			challenge = null;
 
 			try {
-				const data = await pb.collection('challenges').getOne<ChallengesResponse>(page.params.id);
+				const id = page.params.id;
+				if (!id) {
+					error = 'Invalid challenge id.';
+					return;
+				}
+
+				const data = await pb.collection('challenges').getOne<ChallengesResponse>(id);
 				challenge = data;
 
 				const match = data.link?.match(/github\.com\/([^/]+\/[^/?#]+)/);

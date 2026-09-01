@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"log"
+	"net/http"
 	"net/mail"
 
 	"github.com/pocketbase/pocketbase"
@@ -17,15 +18,15 @@ var registrationSuccessTemplate = template.Must(template.ParseFiles("templates/r
 
 func Register(app *pocketbase.PocketBase) {
 	registerUserHooks(app)
-	registerProfileHooks(app)
 	registerTeamHooks(app)
+	registerApplicationHooks(app)
 	RegisterAPIRoutes(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
 		if e.Record.GetString("status") == "" {
-			e.Record.Set("status", "PENDING")
+			e.Record.Set("status", StatusDraft)
 			if err := app.Save(e.Record); err != nil {
 				return err
 			}
@@ -50,23 +51,10 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 	})
 }
 
-// registerProfileHooks sends the registration confirmation once a competitor
-// completes their registration form (i.e. their profile record is created).
-func registerProfileHooks(app *pocketbase.PocketBase) {
-	app.OnRecordAfterCreateSuccess("profiles").BindFunc(func(e *core.RecordEvent) error {
-		if err := sendRegistrationSuccessEmail(app, e.Record); err != nil {
-			log.Println("Failed to send registration success email:", err)
-		}
-		return nil
-	})
-}
-
-func sendRegistrationSuccessEmail(app *pocketbase.PocketBase, profile *core.Record) error {
-	user, err := app.FindRecordById("users", profile.GetString("uid"))
-	if err != nil {
-		return err
-	}
-
+// sendRegistrationSuccessEmail fires once, when a participant's application
+// actually moves from DRAFT to PENDING (see submitApplication in
+// application.go) — not on every draft save.
+func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
 	var body bytes.Buffer
 	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
 		"Name":  profile.GetString("name"),
@@ -110,9 +98,52 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 		}
 		return e.Next()
 	})
+
+	registerTeamJoinAPI(app)
 }
 
-func checkUserNotInTeam(app *pocketbase.PocketBase, userID, excludeTeamID string) error {
+// registerTeamJoinAPI exposes joining a team as its own endpoint rather than
+// opening teams.updateRule to non-members. updateRule is scoped to the leader
+// and existing members (see 1786722302_fix_teams.js), which is correct for
+// editing a team but leaves no path for a newcomer to add themselves — a
+// collection rule can't tell "joining with a valid code" apart from "editing
+// someone else's team", so joining gets its own narrow route instead.
+func registerTeamJoinAPI(app *pocketbase.PocketBase) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.POST("/api/teams/join/{code}", joinTeamByCode).Bind(apis.RequireAuth("users"))
+		return e.Next()
+	})
+}
+
+// joinTeamByCode adds the authenticated user to the team with the given code,
+// applying the same membership and capacity rules a direct edit would have.
+func joinTeamByCode(re *core.RequestEvent) error {
+	code := re.Request.PathValue("code")
+
+	teams, err := re.App.FindRecordsByFilter("teams", "code = {:code}", "", 1, 0, map[string]any{"code": code})
+	if err != nil || len(teams) == 0 {
+		return re.NotFoundError("No team with that code", err)
+	}
+	team := teams[0]
+
+	if err := checkUserNotInTeam(re.App, re.Auth.Id, ""); err != nil {
+		return err
+	}
+
+	members := team.GetStringSlice("team_members")
+	if len(members) >= 3 {
+		return re.BadRequestError("Team is full", nil)
+	}
+
+	team.Set("team_members", append(members, re.Auth.Id))
+	if err := re.App.Save(team); err != nil {
+		return re.InternalServerError("Could not join team", err)
+	}
+
+	return re.JSON(http.StatusOK, team)
+}
+
+func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
 	filter := "leader = {:user} || team_members ~ {:user}"
 	params := map[string]any{"user": userID}
 

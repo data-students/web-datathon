@@ -4,7 +4,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment: 
-      - JWT_SECRET=f4a1f2cc0a88980ea7066cac984270761d75c06a.txt
+      - JWT_SECRET=f4a1f2cc0a88980ea7066cac984270761d75c06a
     container_name: pocketbase
     restart: unless-stopped
     ports:
