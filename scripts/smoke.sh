@@ -65,12 +65,18 @@ curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Au
 echo "REGISTRATION RULES"
 
 check "incomplete application is refused" 400 \
-	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
-		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 
+# Submitting has exactly one door. A participant cannot move their own status by
+# editing the record, whichever value they aim at — including PENDING, which the
+# endpoint above is the only way to reach.
 check "applicant cannot self-verify" 403 \
 	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
 		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
+
+check "applicant cannot PATCH their own status to PENDING either" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
 
 check "under-18 birthdate is refused" 400 \
 	"$(code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
@@ -96,14 +102,15 @@ check "privacy acceptance cannot be backdated" True \
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
 	-H 'Content-Type: application/json' -d '{"diet":["VEGAN"]}' -o /dev/null
 check "dietary need without catering consent blocks submission" 400 \
-	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
-		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
 	-H 'Content-Type: application/json' -d '{"consent_catering":true}' -o /dev/null
 check "a complete application submits" 200 \
-	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
-		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+check "an application cannot be submitted twice" 400 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 
 echo "STAFF REVIEW"
 
@@ -191,7 +198,8 @@ curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" 
 check "undoing the declaration frees them to found one" 200 \
 	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d "{\"name\":\"Els Frikis\",\"leader\":\"$VERIFIED_ID\"}")"
-TEAM_ID=$(json 'd["id"]' < /tmp/smoke-body.json)
+cp /tmp/smoke-body.json /tmp/smoke-team.json
+TEAM_ID=$(json 'd["id"]' < /tmp/smoke-team.json)
 
 check "no entering alone while in a team" 400 \
 	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
@@ -226,6 +234,22 @@ for address in c d; do
 	code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"$address@example.com\"}" > /dev/null
 done
+
+# The whole point of POST /api/teams/join/{code}: teams.updateRule is scoped to
+# the leader and existing members, so a newcomer editing the record directly is
+# refused, and the endpoint is the only way in.
+check "a newcomer cannot PATCH themselves into a team" 404 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\"]}")"
+
+check "a newcomer joins with the code" 200 \
+	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $TOKEN")"
+
+check "joining twice is refused" 400 \
+	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $TOKEN")"
+
+check "an unknown code is not found" 404 \
+	"$(code -X POST "$PB/api/teams/join/zzzzz" -H "Authorization: $TOKEN")"
 
 check "a team of four cannot invite a fifth" 400 \
 	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \

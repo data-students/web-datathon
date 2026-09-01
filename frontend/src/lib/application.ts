@@ -107,11 +107,16 @@ export async function saveProfile(
 }
 
 /**
- * Hands the application to the reviewers. The server re-checks completeness and
- * refuses anything else, so this can only ever move DRAFT to PENDING.
+ * Hands the application to the reviewers.
+ *
+ * Its own endpoint rather than a PATCH on `users.status`: the hook in
+ * `extensions/hooks.go` refuses *every* status change a participant makes, so
+ * that a field the collection rule cannot protect has exactly one door. The
+ * server re-checks completeness behind it, so this can only ever move DRAFT to
+ * PENDING.
  */
-export async function submitApplication(userId: string): Promise<void> {
-	await pb.collection('users').update(userId, { status: UsersStatusOptions.PENDING });
+export async function submitApplication(): Promise<void> {
+	await pb.send('/api/applications/submit', { method: 'POST' });
 }
 
 /**

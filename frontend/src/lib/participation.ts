@@ -53,21 +53,29 @@ export async function createTeam(userId: string, name: string): Promise<void> {
 
 export class JoinError extends Error {}
 
-export async function joinTeam(userId: string, rawCode: string): Promise<void> {
+/**
+ * Joining goes through its own endpoint, not a PATCH on `teams`.
+ *
+ * `teams.updateRule` is scoped to the leader and existing members, which is
+ * right for editing a team but leaves a newcomer no way in — a collection rule
+ * cannot tell "joining with a valid code" apart from "editing someone else's
+ * team". `POST /api/teams/join/{code}` is that narrow route, and it re-applies
+ * the membership, participation and capacity rules server-side.
+ */
+export async function joinTeam(rawCode: string): Promise<void> {
 	const code = normaliseCode(rawCode);
 
-	const matches = await pb.collection('teams').getFullList<TeamsResponse>({
-		filter: pb.filter('code = {:code}', { code })
-	});
+	try {
+		await pb.send(`/api/teams/join/${encodeURIComponent(code)}`, { method: 'POST' });
+	} catch (cause) {
+		const status = (cause as { status?: number })?.status;
+		const message = String((cause as { message?: string })?.message ?? '');
 
-	const team = matches[0];
-	if (!team) throw new JoinError('not-found');
-
-	const members = team.team_members ?? [];
-	if (members.includes(userId) || team.leader === userId) throw new JoinError('already-member');
-	if (members.length + 1 >= MAX_TEAM_SIZE) throw new JoinError('full');
-
-	await pb.collection('teams').update(team.id, { team_members: [...members, userId] });
+		if (status === 404) throw new JoinError('not-found');
+		if (/already in a team/i.test(message)) throw new JoinError('already-member');
+		if (/full/i.test(message)) throw new JoinError('full');
+		throw cause;
+	}
 }
 
 /**
