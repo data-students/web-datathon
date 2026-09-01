@@ -9,17 +9,25 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { SOCIAL, ANCHORS, AED_URL } from '$lib/config/site';
+	import { isLoggedIn } from '$lib/stores/auth';
 
 	const t = $derived(locale.t);
+
+	/**
+	 * The portal column names four screens that all sit behind a login. Pointing a
+	 * signed-out visitor straight at them lands on a guard that bounces them to
+	 * the sign-in page, so the link says where it actually goes.
+	 */
+	const portal = (href: string) => ($isLoggedIn ? href : '/login');
 
 	const columns = $derived([
 		{
 			title: t.footer.columns.nav,
 			links: [
-				{ label: t.footer.nav.profile, href: '/profile' },
-				{ label: t.footer.nav.team, href: '/teams' },
-				{ label: t.footer.nav.challenges, href: '/challenges' },
-				{ label: t.footer.nav.qr, href: '/qr' }
+				{ label: t.footer.nav.profile, href: portal('/profile') },
+				{ label: t.footer.nav.team, href: portal('/teams') },
+				{ label: t.footer.nav.challenges, href: portal('/challenges') },
+				{ label: t.footer.nav.qr, href: portal('/qr') }
 			]
 		},
 		{

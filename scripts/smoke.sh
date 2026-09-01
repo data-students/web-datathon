@@ -36,7 +36,23 @@ check() { # check <label> <expected> <actual>
 # code <curl args...> -> prints the HTTP status, body left in /tmp/smoke-body.json
 code() { curl -s -m 15 -o /tmp/smoke-body.json -w "%{http_code}" "$@"; }
 
-json() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
+# json <expr> -> evaluates the expression over the JSON on stdin.
+#
+# A body that does not hold what the expression asks for prints `ERR:<reason>`
+# and exits non-zero, rather than writing a traceback to stderr and leaving
+# stdout empty: a check that compares the output against a value must not pass
+# just because the request 404'd and the key was never there to read.
+json() {
+	python3 -c "
+import sys, json
+try:
+    d = json.load(sys.stdin)
+    print($1)
+except Exception as exc:
+    print('ERR:' + type(exc).__name__)
+    sys.exit(1)
+"
+}
 
 authenticate() { # authenticate <collection> <identity> <password>
 	curl -s -m 15 -X POST "$PB/api/collections/$1/auth-with-password" \
@@ -254,6 +270,42 @@ check "an unknown code is not found" 404 \
 check "a team of four cannot invite a fifth" 400 \
 	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"e@example.com\"}")"
+
+# GET /api/teams/mine/members is the only way a member sees their teammates:
+# users and profiles are readable by their owner and by staff alone, and the
+# route exists so that stays true. What matters is as much what it leaves out as
+# that it answers, so the shape of the response is checked, not just the status.
+check "a member reads their own team's roster" 200 \
+	"$(code "$PB/api/teams/mine/members" -H "Authorization: $TOKEN")"
+
+check "the roster holds the leader and the member" 2 \
+	"$(json 'len(d["members"])' < /tmp/smoke-body.json)"
+
+# "none" rather than "" so the check cannot pass on a body that has no roster in
+# it at all: a 404 or a 500 answers ERR:KeyError, an empty list answers "empty",
+# and only a real roster with no email-shaped key in it answers "none".
+check "the roster carries no email address" "none" \
+	"$(json '" ".join(k for m in d["members"] for k in m if "email" in k.lower()) or ("none" if d["members"] else "empty")' < /tmp/smoke-body.json)"
+
+# The leader is on the roster once, and cannot be listed twice. Adding themselves
+# to team_members is a save teams.updateRule allows and checkUserNotInTeam does
+# not catch (it excludes the team being edited), so it is refused by name — and
+# the roster de-duplicates regardless, because a repeated id throws in the
+# facepile and takes the whole card down with it.
+check "the leader cannot also be listed as a member" 400 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\",\"$VERIFIED_ID\"]}")"
+
+code "$PB/api/teams/mine/members" -H "Authorization: $TOKEN" > /dev/null
+check "the roster still holds each person once" 2 \
+	"$(json 'len(d["members"]) if len({m["id"] for m in d["members"]}) == len(d["members"]) else "duplicated"' < /tmp/smoke-body.json)"
+
+OUTSIDER=$(authenticate users "pending@datathon.test" "$DEV_PASSWORD" | json 'd["token"]')
+check "someone outside the team gets no roster" 404 \
+	"$(code "$PB/api/teams/mine/members" -H "Authorization: $OUTSIDER")"
+
+check "the roster is refused without authentication" 401 \
+	"$(code "$PB/api/teams/mine/members")"
 
 
 echo

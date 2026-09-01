@@ -7,9 +7,11 @@
  * it only so the screen can disable what would fail.
  *
  * A note on what is visible: `users` and `profiles` are both readable only by
- * their owner and by staff, so a member cannot load their teammates. The team
- * record itself is readable, so the seat count is known and the names are not.
- * Nothing here works around that; the screen shows seats, not people.
+ * their owner and by staff, so a member cannot load their teammates from the
+ * collections. `GET /api/teams/mine/members` is the narrow way round that — the
+ * server resolves the caller's own team and answers with a name and a photo per
+ * member, and with nothing else. The read rules stay shut; see registerRosterAPI
+ * in backend/extensions/participation.go.
  */
 
 import { pb } from '$lib/utils/pocketbase';
@@ -149,4 +151,55 @@ export async function clearParticipation(profileId: string): Promise<void> {
 		participation: '',
 		participation_name: ''
 	});
+}
+
+export interface TeamMember {
+	id: string;
+	/** The profile the name and the photo came from; the photo URL needs it. */
+	profileId: string;
+	/** Empty for someone who joined with the code before filling in the form. */
+	name: string;
+	photo: string;
+	isLeader: boolean;
+	isYou: boolean;
+}
+
+/**
+ * The people on this user's team, the caller included.
+ *
+ * There is no team id to pass because there is no team to ask for but your own:
+ * the server reads it off the authentication. A 404 means the caller is in no
+ * team, which the screen already knows before it asks.
+ */
+export async function loadTeamRoster(): Promise<TeamMember[]> {
+	const body = await pb.send<{ members?: TeamMember[] }>('/api/teams/mine/members', {
+		method: 'GET'
+	});
+	return body.members ?? [];
+}
+
+/**
+ * `profiles.photo` is an unprotected file field, so the SDK builds the URL from
+ * the record id and the filename with no access token — the same call the
+ * profile form makes for the owner's own photo.
+ *
+ * The thumb is not cosmetic: `photo` has no `maxSize`, so without it a facepile
+ * of four downloads four full-resolution uploads to fill four 44px circles.
+ */
+export function memberPhotoUrl(member: TeamMember): string {
+	if (!member.profileId || !member.photo) return '';
+	return pb.files.getURL({ id: member.profileId, collectionName: 'profiles' }, member.photo, {
+		thumb: '160x160'
+	});
+}
+
+/**
+ * First and last initial, for the avatar of a member with no photo. Empty for a
+ * member with no name yet, which the caller renders as an unnamed seat.
+ */
+export function initialsOf(name: string): string {
+	const words = name.trim().split(/\s+/).filter(Boolean);
+	if (!words.length) return '';
+	const last = words.length > 1 ? words[words.length - 1][0] : '';
+	return (words[0][0] + last).toUpperCase();
 }

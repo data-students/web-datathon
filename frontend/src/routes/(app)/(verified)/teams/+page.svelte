@@ -10,9 +10,10 @@
 	 * What the comp shows and this does not: a "petició en avaluació" state.
 	 * Teams are live the moment they are created, by decision.
 	 *
-	 * What the comp shows and this cannot: teammates' faces and names. `users` and
-	 * `profiles` are readable only by their owner and by staff, so a member cannot
-	 * load their teammates. Seats are counted instead of people being named.
+	 * Teammates' faces and names come from `GET /api/teams/mine/members`. `users`
+	 * and `profiles` stay readable by their owner and by staff alone, so that
+	 * roster is the one narrow door onto them; if it fails the card falls back to
+	 * the seat count rather than losing the team.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
@@ -27,8 +28,10 @@
 		joinTeam,
 		leaveTeam,
 		loadInvites,
+		loadTeamRoster,
 		parseEmails,
-		revokeInvite
+		revokeInvite,
+		type TeamMember
 	} from '$lib/participation';
 	import {
 		ProfilesParticipationOptions,
@@ -36,6 +39,7 @@
 	} from '$lib/utils/pocketbase-types';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import Card from '$lib/components/portal/Card.svelte';
+	import Facepile from '$lib/components/portal/Facepile.svelte';
 	import Badge from '$lib/components/portal/Badge.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -73,6 +77,7 @@
 	let inviteRaw = $state('');
 	let soloName = $state('');
 	let invites = $state<TeamInvitesResponse[]>([]);
+	let roster = $state<TeamMember[]>([]);
 
 	const taken = $derived((team?.size ?? 0) + invites.length);
 	const free = $derived(team ? seatsLeft(taken) : 0);
@@ -89,6 +94,23 @@
 		loadInvites(id)
 			.then((rows) => live && (invites = rows))
 			.catch(() => live && (invites = []));
+		return () => {
+			live = false;
+		};
+	});
+
+	// The roster is the only way to see teammates and it is not load-bearing: a
+	// failure leaves it empty and the card goes back to counting seats.
+	$effect(() => {
+		const id = team?.record.id;
+		if (!id) {
+			roster = [];
+			return;
+		}
+		let live = true;
+		loadTeamRoster()
+			.then((rows) => live && (roster = rows))
+			.catch(() => live && (roster = []));
 		return () => {
 			live = false;
 		};
@@ -218,22 +240,18 @@
 
 			<div class="mt-8">
 				<p class="text-[0.9375rem] text-graphite">{tm.mine.membersLabel}</p>
-				<!-- Seats, not people: the records behind the other members are not
-				     readable by this account. -->
-				<ul class="mt-3 flex flex-wrap gap-2" aria-label={tm.mine.membersLabel}>
-					{#each Array.from({ length: MAX_TEAM_SIZE }) as _, index (index)}
-						{@const occupied = index < team.size}
-						<li
-							class="flex h-9 items-center gap-2 rounded-full border px-3.5 text-[0.8125rem] {occupied
-								? 'border-teal-700/30 text-teal-700'
-								: 'border-dashed border-black/15 text-slate'}"
-						>
-							<Icon name={occupied ? 'user' : 'user-plus'} size="0.95rem" />
-							{index === 0 ? tm.mine.you : occupied ? `${index + 1}` : tm.mine.free}
-						</li>
-					{/each}
-				</ul>
-				<p class="mt-3 text-[0.875rem] text-slate">{tm.mine.seats(team.size, MAX_TEAM_SIZE)}</p>
+				{#if roster.length}
+					<!-- The invitations are passed in so the free seats here and the
+					     "team full" state of the invite card below come out of the same
+					     count. They are loaded for a leader only; for anyone else the
+					     list is empty and the seats are just the members. -->
+					<div class="mt-3"><Facepile members={roster} invites={invites.length} /></div>
+				{:else}
+					<!-- The roster has not answered. The facepile already says how full the
+					     team is, in avatars and in words, so the count only appears when
+					     there is no facepile to say it. -->
+					<p class="mt-3 text-[0.875rem] text-slate">{tm.mine.seats(team.size, MAX_TEAM_SIZE)}</p>
+				{/if}
 			</div>
 
 			<div class="mt-9">

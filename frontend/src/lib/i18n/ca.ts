@@ -97,7 +97,7 @@ export const ca = {
 		schedule: {
 			n: '01',
 			title: 'Horari',
-			body: "No et perdis cap detall del cap de setmana. Consulta aquí totes les activitats, tallers i lliuraments programats per esprémer l'experiència al màxim.",
+			body: "No et perdis cap detall del cap de setmana. Consulta aquí totes les activitats i tallers programats per esprémer l'experiència al màxim.",
 			cta: 'Descarregar Horari', // FIXED: comp reads "Descargar", which is Spanish
 			ctaPending: 'Disponible properament',
 			// No hours are decided yet, so the panel commits to none. What it can say
@@ -113,7 +113,7 @@ export const ca = {
 					'Tallers tècnics',
 					'Mentoria durant tot el cap de setmana',
 					'Activitats i networking',
-					'Lliurament, presentacions i premis'
+					'Presentacions i premis'
 				],
 				note: 'Estem tancant els horaris. Publicarem el programa complet en aquesta mateixa pàgina.'
 			}
@@ -427,11 +427,20 @@ export const ca = {
 				codeLabel: "Codi d'equip",
 				nameLabel: "Nom de l'equip",
 				membersLabel: 'Membres',
-				// Teammates' own records are private to them, so the screen counts
-				// seats rather than naming people.
 				seats: (taken: number, total: number) => `${taken} de ${total} places ocupades`,
 				you: 'Tu',
 				free: 'Plaça lliure',
+				// El comp anomena una persona i compta la resta: "Pipupi i 2 persones
+				// mes". El nom és el de qui lidera l'equip, o "Tu" si ets tu.
+				roster: (name: string, others: number) =>
+					others === 0
+						? name
+						: others === 1
+							? `${name} i 1 persona més`
+							: `${name} i ${others} persones més`,
+				// Qui s'ha unit amb el codi però encara no ha omplert el formulari no
+				// té nom que ensenyar. No es cau al correu.
+				unnamed: 'Membre pendent de registre',
 				leaderNote: "Ets qui ha creat l'equip",
 				leave: "Sortir de l'equip",
 				disband: "Desfer l'equip",

@@ -7,7 +7,7 @@
 	 * fact from `$lib/config/site`, so this file is only the assembly.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { ANCHORS, DSE_URL } from '$lib/config/site';
+	import { ANCHORS, AED_URL } from '$lib/config/site';
 	import {
 		contactIntent,
 		type ContactAudience
@@ -78,7 +78,7 @@
 		{#snippet body()}
 			<p>
 				{s.about.bodyBefore}<a
-					href={DSE_URL}
+					href={AED_URL}
 					target="_blank"
 					rel="noreferrer"
 					class="text-teal-700 underline decoration-teal-700/40 transition-colors hover:decoration-teal-700"

@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
+	"slices"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -164,6 +165,20 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 		return e.Next()
 	})
 
+	// On the model hooks, not the request hooks: joinTeamByCode saves with the
+	// model API, which does not run the request hooks at all, and every rule
+	// repeated there is a rule that can be forgotten by the next endpoint. This
+	// one holds on every path a team is written by, including paths not yet
+	// written.
+	teamSaveGuard := func(e *core.RecordEvent) error {
+		if err := checkLeaderNotMember(e.Record); err != nil {
+			return err
+		}
+		return e.Next()
+	}
+	app.OnRecordCreate("teams").BindFunc(teamSaveGuard)
+	app.OnRecordUpdate("teams").BindFunc(teamSaveGuard)
+
 	registerTeamJoinAPI(app)
 }
 
@@ -218,7 +233,14 @@ func joinTeamByCode(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, team)
 }
 
-func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
+// findUserTeam returns the team a user leads or belongs to, or nil when they
+// have none. `excludeTeamID` skips one record, which is what lets an update to a
+// team ask "is this person in some *other* team".
+//
+// This is the one definition of membership. The roster endpoint reads it and the
+// guard below enforces it, so the two cannot drift into disagreeing about who is
+// on a team.
+func findUserTeam(app core.App, userID, excludeTeamID string) (*core.Record, error) {
 	filter := "leader = {:user} || team_members ~ {:user}"
 	params := map[string]any{"user": userID}
 
@@ -229,9 +251,42 @@ func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
 
 	existing, err := app.FindRecordsByFilter("teams", filter, "-created", 1, 0, params)
 	if err != nil {
+		return nil, err
+	}
+	if len(existing) == 0 {
+		return nil, nil
+	}
+	return existing[0], nil
+}
+
+// checkLeaderNotMember refuses a team that also lists its own leader in
+// `team_members`. Nothing else stops that pairing: teams.updateRule lets the
+// leader edit their own record, and checkUserNotInTeam excludes the very team
+// being edited, so "add myself as a member" is an otherwise legal save that puts
+// one person on the team twice. The roster de-duplicates as well; this is the
+// end that keeps the state from being written in the first place.
+//
+// It is bound to the model save hooks rather than the request hooks, so it holds
+// for a model save as much as for a PATCH. Checking the record as it will be
+// saved covers both directions — adding the leader to the members and promoting
+// a member to leader.
+func checkLeaderNotMember(record *core.Record) error {
+	leader := record.GetString("leader")
+	if leader == "" {
+		return nil
+	}
+	if slices.Contains(record.GetStringSlice("team_members"), leader) {
+		return apis.NewBadRequestError("The leader is already on the team", nil)
+	}
+	return nil
+}
+
+func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
+	existing, err := findUserTeam(app, userID, excludeTeamID)
+	if err != nil {
 		return err
 	}
-	if len(existing) > 0 {
+	if existing != nil {
 		// apis.NewBadRequestError replaces core.NewBadRequestError in v0.23+
 		return apis.NewBadRequestError("User is already in a team", nil)
 	}

@@ -16,6 +16,6 @@
 	</h2>
 	<div class="mt-9 flex flex-wrap justify-center gap-3">
 		<Pill variant="outline" href="/login">{t.midCta.primary}</Pill>
-		<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/profile'}>{t.midCta.secondary}</Pill>
+		<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>{t.midCta.secondary}</Pill>
 	</div>
 </section>

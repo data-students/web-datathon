@@ -16,8 +16,8 @@
 	const labelFor = (name: string) =>
 		formCopy.fields[name as keyof typeof formCopy.fields]?.label ?? name;
 
-	type Tab = 'submissions' | 'teams';
-	let tab = $state<Tab>('submissions');
+	type Tab = 'applications' | 'teams';
+	let tab = $state<Tab>('applications');
 
 	interface Applicant {
 		user: UsersResponse;
@@ -131,12 +131,12 @@
 	<div class="mt-4 flex gap-2 border-b border-border-subtle">
 		<button
 			type="button"
-			onclick={() => (tab = 'submissions')}
-			class="px-4 py-2 text-sm font-medium {tab === 'submissions'
+			onclick={() => (tab = 'applications')}
+			class="px-4 py-2 text-sm font-medium {tab === 'applications'
 				? 'border-b-2 border-ink text-ink'
 				: 'text-ink-muted'}"
 		>
-			Submissions
+			Applications
 		</button>
 		<button
 			type="button"
@@ -153,7 +153,7 @@
 
 	{#if loading}
 		<p class="mt-6">Loading...</p>
-	{:else if tab === 'submissions'}
+	{:else if tab === 'applications'}
 		<div class="mt-6 flex flex-wrap items-center gap-3">
 			<input
 				type="search"
@@ -302,7 +302,7 @@
 						</p>
 					{/if}
 				{:else}
-					<p class="mt-4 text-sm text-ink-muted">No submission yet.</p>
+					<p class="mt-4 text-sm text-ink-muted">No application yet.</p>
 				{/if}
 			</div>
 		</div>
