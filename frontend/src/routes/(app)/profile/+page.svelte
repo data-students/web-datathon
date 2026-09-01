@@ -105,7 +105,7 @@
 
 		busy = true;
 		try {
-			await submitApplication(participant.user!.id);
+			await submitApplication();
 			await participant.refresh();
 			await goto('/verification');
 		} catch (cause) {

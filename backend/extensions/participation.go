@@ -100,7 +100,7 @@ func registerParticipationHooks(app *pocketbase.PocketBase) {
 
 // checkNotDeclaredAlone refuses a team move for somebody who has said they are
 // entering alone or waiting on a random placement.
-func checkNotDeclaredAlone(app *pocketbase.PocketBase, userID string) error {
+func checkNotDeclaredAlone(app core.App, userID string) error {
 	profile, err := findProfile(app, userID)
 	if err != nil || profile == nil {
 		// No profile means nothing has been declared; the team hooks and the
@@ -117,7 +117,7 @@ func checkNotDeclaredAlone(app *pocketbase.PocketBase, userID string) error {
 	return nil
 }
 
-func findProfile(app *pocketbase.PocketBase, userID string) (*core.Record, error) {
+func findProfile(app core.App, userID string) (*core.Record, error) {
 	records, err := app.FindRecordsByFilter("profiles", "uid = {:uid}", "", 1, 0,
 		map[string]any{"uid": userID})
 	if err != nil {

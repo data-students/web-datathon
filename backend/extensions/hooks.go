@@ -5,6 +5,7 @@ import (
 	"embed"
 	"html/template"
 	"log"
+	"net/http"
 	"net/mail"
 
 	"github.com/pocketbase/pocketbase"
@@ -13,18 +14,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
-// Participant states. Kept here because the values are a business rule the
-// hooks enforce, not just a schema detail.
-//
-// DRAFT exists to separate "has an account, has not sent the form" from "sent
-// it, waiting on staff" — without it there is no way to tell the two apart, and
-// the review queue would be full of empty applications.
-const (
-	StatusDraft    = "DRAFT"
-	StatusPending  = "PENDING"
-	StatusVerified = "VERIFIED"
-	StatusRejected = "REJECTED"
-)
+// The participant states live in status.go.
 
 //go:embed templates/*.html
 var templatesFS embed.FS
@@ -65,43 +55,21 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 	// field of that collection, so without this guard any participant could
 	// PATCH their own record to VERIFIED and walk straight past staff review.
 	// PocketBase has no per-field rules, so it has to be enforced here.
+	//
+	// A participant may not move their own status *at all*: submitting goes
+	// through POST /api/applications/submit (see application.go), which checks
+	// completeness and saves the record itself. One door, not two.
 	app.OnRecordUpdateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		original, err := app.FindRecordById("users", e.Record.Id)
 		if err != nil {
 			return err
 		}
 
-		before, after := original.GetString("status"), e.Record.GetString("status")
-		if before == after || isStaff(e) {
+		if original.GetString("status") == e.Record.GetString("status") || isStaff(e) {
 			return e.Next()
 		}
 
-		// The one transition a participant owns is submitting their own
-		// completed application. Everything else — approving, rejecting,
-		// reopening — stays with staff.
-		if before != StatusDraft || after != StatusPending {
-			return apis.NewForbiddenError("Only staff can change the verification status", nil)
-		}
-
-		if e.Auth == nil || e.Auth.Id != e.Record.Id {
-			return apis.NewForbiddenError("You can only submit your own application", nil)
-		}
-
-		if err := checkApplicationComplete(app, e.Record.Id); err != nil {
-			return err
-		}
-
-		if err := e.Next(); err != nil {
-			return err
-		}
-
-		// Sent here rather than on profile creation: the profile is created
-		// empty at signup, and the template tells the applicant their form is
-		// "pending review", which is only true once they have actually sent it.
-		if err := sendRegistrationSuccessEmail(app, e.Record); err != nil {
-			log.Println("Failed to send registration success email:", err)
-		}
-		return nil
+		return apis.NewForbiddenError("Only staff can change the verification status", nil)
 	})
 
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
@@ -146,24 +114,15 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 	})
 }
 
-// sendRegistrationSuccessEmail confirms a submitted application. The name comes
-// from the profile because that is where the form writes it; `users` only holds
-// the login identity.
-func sendRegistrationSuccessEmail(app *pocketbase.PocketBase, user *core.Record) error {
-	profiles, err := app.FindRecordsByFilter("profiles", "uid = {:uid}", "", 1, 0,
-		map[string]any{"uid": user.Id})
-	if err != nil {
-		return err
-	}
-
-	name := ""
-	if len(profiles) > 0 {
-		name = profiles[0].GetString("name")
-	}
-
+// sendRegistrationSuccessEmail fires once, when a participant's application
+// actually moves from DRAFT to PENDING (see submitApplication in
+// application.go) — not on every draft save. The name comes from the profile
+// because that is where the form writes it; `users` only holds the login
+// identity.
+func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
 	var body bytes.Buffer
 	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
-		"Name":  name,
+		"Name":  profile.GetString("name"),
 		"Email": user.GetString("email"),
 	}); err != nil {
 		return err
@@ -204,9 +163,62 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 		}
 		return e.Next()
 	})
+
+	registerTeamJoinAPI(app)
 }
 
-func checkUserNotInTeam(app *pocketbase.PocketBase, userID, excludeTeamID string) error {
+// registerTeamJoinAPI exposes joining a team as its own endpoint rather than
+// opening teams.updateRule to non-members. updateRule is scoped to the leader
+// and existing members (see 1786722302_fix_teams.js), which is correct for
+// editing a team but leaves no path for a newcomer to add themselves — a
+// collection rule can't tell "joining with a valid code" apart from "editing
+// someone else's team", so joining gets its own narrow route instead.
+func registerTeamJoinAPI(app *pocketbase.PocketBase) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.POST("/api/teams/join/{code}", joinTeamByCode).Bind(apis.RequireAuth("users"))
+		return e.Next()
+	})
+}
+
+// joinTeamByCode adds the authenticated user to the team with the given code,
+// applying the same membership, participation and capacity rules a direct edit
+// would have. It saves the record with the model API, which does not run the
+// update-request hooks above, so every one of those rules is repeated here
+// rather than assumed.
+func joinTeamByCode(re *core.RequestEvent) error {
+	code := re.Request.PathValue("code")
+
+	teams, err := re.App.FindRecordsByFilter("teams", "code = {:code}", "", 1, 0,
+		map[string]any{"code": code})
+	if err != nil || len(teams) == 0 {
+		return re.NotFoundError("No team with that code", err)
+	}
+	team := teams[0]
+
+	if err := checkUserNotInTeam(re.App, re.Auth.Id, ""); err != nil {
+		return err
+	}
+
+	// Entering alone or waiting on a random placement closes this door, the
+	// same way it closes founding a team.
+	if err := checkNotDeclaredAlone(re.App, re.Auth.Id); err != nil {
+		return err
+	}
+
+	members := team.GetStringSlice("team_members")
+	if len(members)+1 >= MaxTeamSize {
+		return re.BadRequestError("Team is full", nil)
+	}
+
+	team.Set("team_members", append(members, re.Auth.Id))
+	if err := re.App.Save(team); err != nil {
+		return re.InternalServerError("Could not join team", err)
+	}
+
+	return re.JSON(http.StatusOK, team)
+}
+
+func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
 	filter := "leader = {:user} || team_members ~ {:user}"
 	params := map[string]any{"user": userID}
 

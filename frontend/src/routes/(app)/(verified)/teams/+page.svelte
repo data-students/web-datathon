@@ -125,7 +125,7 @@
 		busy = 'join';
 		error = '';
 		try {
-			await joinTeam(participant.user!.id, joinCode);
+			await joinTeam(joinCode);
 			await participant.refresh();
 			joinCode = '';
 		} catch (cause) {
