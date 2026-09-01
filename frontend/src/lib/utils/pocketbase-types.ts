@@ -12,6 +12,7 @@ export enum Collections {
 	Otps = "_otps",
 	Superusers = "_superusers",
 	Admins = "admins",
+	Attendance = "attendance",
 	Challenges = "challenges",
 	Profiles = "profiles",
 	Teams = "teams",
@@ -107,6 +108,13 @@ export type AdminsRecord = {
 	verified?: boolean
 }
 
+export type AttendanceRecord = {
+	created: IsoAutoDateString
+	id: string
+	recorder: RecordIdString
+	uid: RecordIdString
+}
+
 export type ChallengesRecord = {
 	created: IsoAutoDateString
 	description?: string
@@ -121,16 +129,16 @@ export enum ProfilesUniversityOptions {
 	"UB" = "UB",
 	"UPF" = "UPF",
 	"UAB" = "UAB",
-}
-
-export enum ProfilesDegreeOptions {
-	"BACHELOR’S" = "BACHELOR’S",
-	"MASTER’S" = "MASTER’S",
-	"PHD" = "PHD",
+	"URL" = "URL",
+	"UOC" = "UOC",
+	"UDG" = "UDG",
+	"URV" = "URV",
+	"UDL" = "UDL",
+	"OTHER" = "OTHER",
 }
 
 export enum ProfilesDietOptions {
-	"VEGETERIAN" = "VEGETERIAN",
+	"VEGETARIAN" = "VEGETARIAN",
 	"VEGAN" = "VEGAN",
 	"GLUTEN-FREE" = "GLUTEN-FREE",
 	"DAIRY-FREE" = "DAIRY-FREE",
@@ -138,23 +146,102 @@ export enum ProfilesDietOptions {
 	"NUT-FREE" = "NUT-FREE",
 	"SEAFOOD-FREE" = "SEAFOOD-FREE",
 }
+
+export enum ProfilesGenderOptions {
+	"WOMAN" = "WOMAN",
+	"MAN" = "MAN",
+	"NON_BINARY" = "NON_BINARY",
+	"PREFER_NOT_TO_SAY" = "PREFER_NOT_TO_SAY",
+}
+
+export enum ProfilesStudyLevelOptions {
+	"BATXILLERAT" = "BATXILLERAT",
+	"FP_CFGS" = "FP_CFGS",
+	"GRAU" = "GRAU",
+	"MASTER" = "MASTER",
+	"PHD" = "PHD",
+	"RECENT_GRADUATE" = "RECENT_GRADUATE",
+}
+
+export enum ProfilesDegreeFieldOptions {
+	"DATA_AI" = "DATA_AI",
+	"SOFTWARE" = "SOFTWARE",
+	"MATHS_STATS" = "MATHS_STATS",
+	"ENGINEERING" = "ENGINEERING",
+	"BUSINESS" = "BUSINESS",
+	"OTHER" = "OTHER",
+}
+
+export enum ProfilesStudyYearOptions {
+	"E1" = "1",
+	"E2" = "2",
+	"E3" = "3",
+	"E4" = "4",
+	"E5" = "5",
+}
+
+export enum ProfilesFirstHackathonOptions {
+	"YES" = "YES",
+	"NO" = "NO",
+}
+
+export enum ProfilesShirtSizeOptions {
+	"XS" = "XS",
+	"S" = "S",
+	"M" = "M",
+	"L" = "L",
+	"XL" = "XL",
+	"XXL" = "XXL",
+}
+
+export enum ProfilesHeardAboutOptions {
+	"PREVIOUS_EDITION" = "PREVIOUS_EDITION",
+	"SOCIAL_MEDIA" = "SOCIAL_MEDIA",
+	"UNIVERSITY" = "UNIVERSITY",
+	"FRIENDS" = "FRIENDS",
+	"POSTERS" = "POSTERS",
+	"OTHER" = "OTHER",
+}
 export type ProfilesRecord = {
+	accessibility_notes?: string
+	birthdate?: IsoDateString
+	city?: string
+	comments?: string
+	consent_catering?: boolean
+	consent_cv_sponsors?: boolean
+	consent_image?: boolean
+	country?: string
 	cv?: FileNameString
-	degree?: ProfilesDegreeOptions
+	degree_field?: ProfilesDegreeFieldOptions
+	degree_raw?: string
 	diet?: ProfilesDietOptions[]
-	enrollment?: IsoDateString
+	dietary_notes?: string
+	email_academic?: string
+	first_hackathon?: ProfilesFirstHackathonOptions
+	gender?: ProfilesGenderOptions
 	github?: string
+	heard_about?: ProfilesHeardAboutOptions
+	heard_about_other?: string
 	id: string
 	linkedIn?: string
-	name?: string
+	motivation?: string
+	name: string
 	photo?: FileNameString
-	uid?: RecordIdString
+	privacy_accepted_at?: IsoDateString
+	privacy_version?: string
+	projects?: string
+	shirt_size?: ProfilesShirtSizeOptions
+	skill_level?: string
+	study_level?: ProfilesStudyLevelOptions
+	study_year?: ProfilesStudyYearOptions
+	uid: RecordIdString
 	university?: ProfilesUniversityOptions
+	university_other?: string
 	updated: IsoAutoDateString
 }
 
 export type TeamsRecord = {
-	challange?: RecordIdString
+	challenge?: RecordIdString
 	code: string
 	created: IsoAutoDateString
 	id: string
@@ -165,6 +252,7 @@ export type TeamsRecord = {
 }
 
 export enum UsersStatusOptions {
+	"DRAFT" = "DRAFT",
 	"PENDING" = "PENDING",
 	"VERIFIED" = "VERIFIED",
 	"REJECTED" = "REJECTED",
@@ -188,6 +276,7 @@ export type MfasResponse<Texpand = unknown> = Required<MfasRecord> & BaseSystemF
 export type OtpsResponse<Texpand = unknown> = Required<OtpsRecord> & BaseSystemFields<Texpand>
 export type SuperusersResponse<Texpand = unknown> = Required<SuperusersRecord> & AuthSystemFields<Texpand>
 export type AdminsResponse<Texpand = unknown> = Required<AdminsRecord> & AuthSystemFields<Texpand>
+export type AttendanceResponse<Texpand = unknown> = Required<AttendanceRecord> & BaseSystemFields<Texpand>
 export type ChallengesResponse<Texpand = unknown> = Required<ChallengesRecord> & BaseSystemFields<Texpand>
 export type ProfilesResponse<Texpand = unknown> = Required<ProfilesRecord> & BaseSystemFields<Texpand>
 export type TeamsResponse<Texpand = unknown> = Required<TeamsRecord> & BaseSystemFields<Texpand>
@@ -202,6 +291,7 @@ export type CollectionRecords = {
 	_otps: OtpsRecord
 	_superusers: SuperusersRecord
 	admins: AdminsRecord
+	attendance: AttendanceRecord
 	challenges: ChallengesRecord
 	profiles: ProfilesRecord
 	teams: TeamsRecord
@@ -215,6 +305,7 @@ export type CollectionResponses = {
 	_otps: OtpsResponse
 	_superusers: SuperusersResponse
 	admins: AdminsResponse
+	attendance: AttendanceResponse
 	challenges: ChallengesResponse
 	profiles: ProfilesResponse
 	teams: TeamsResponse

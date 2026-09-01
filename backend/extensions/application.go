@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -101,6 +102,45 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 	app.OnRecordUpdateRequest("profiles").BindFunc(handler)
 
 	registerReviewAPI(app)
+	registerSubmitAPI(app)
+}
+
+// registerSubmitAPI lets a participant move their own application from DRAFT
+// to PENDING once it satisfies checkApplicationComplete. Self-service and
+// scoped to the caller's own status, unlike registerReviewAPI below, which is
+// a staff decision made about someone else's.
+func registerSubmitAPI(app *pocketbase.PocketBase) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.POST("/api/applications/submit", submitApplication).Bind(apis.RequireAuth("users"))
+		return e.Next()
+	})
+}
+
+func submitApplication(re *core.RequestEvent) error {
+	user, err := re.App.FindRecordById("users", re.Auth.Id)
+	if err != nil {
+		return re.NotFoundError("Account not found", err)
+	}
+
+	if user.GetString("status") != StatusDraft {
+		return re.BadRequestError("Only a draft application can be submitted", nil)
+	}
+
+	profile, err := checkApplicationComplete(re.App, re.Auth.Id)
+	if err != nil {
+		return err
+	}
+
+	user.Set("status", StatusPending)
+	if err := re.App.Save(user); err != nil {
+		return re.InternalServerError("Could not submit your registration", err)
+	}
+
+	if err := sendRegistrationSuccessEmail(re.App, user, profile); err != nil {
+		log.Println("Failed to send registration success email:", err)
+	}
+
+	return re.JSON(http.StatusOK, map[string]string{"status": StatusPending})
 }
 
 // validateProfile enforces the rules that must hold on every save, as opposed
@@ -148,11 +188,12 @@ func privacyVersion() string {
 
 // checkApplicationComplete gates the DRAFT → PENDING transition. It reports
 // everything that is missing at once, so the applicant is not sent round the
-// form one field at a time.
-func checkApplicationComplete(app *pocketbase.PocketBase, userID string) error {
+// form one field at a time. On success it returns the profile record, so
+// callers that already need it (the confirmation email) don't re-fetch it.
+func checkApplicationComplete(app core.App, userID string) (*core.Record, error) {
 	profile, err := app.FindFirstRecordByData("profiles", "uid", userID)
 	if err != nil {
-		return apis.NewBadRequestError("Fill in your registration form before submitting it.", nil)
+		return nil, apis.NewBadRequestError("Fill in your registration form before submitting it.", nil)
 	}
 
 	var missing []string
@@ -184,11 +225,11 @@ func checkApplicationComplete(app *pocketbase.PocketBase, userID string) error {
 	}
 
 	if len(missing) > 0 {
-		return apis.NewBadRequestError(
+		return nil, apis.NewBadRequestError(
 			"Your registration is incomplete. Still missing: "+strings.Join(missing, ", ")+".", nil)
 	}
 
-	return nil
+	return profile, nil
 }
 
 // ageOn returns how old somebody born on `birth` is at `at`.

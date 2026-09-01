@@ -20,7 +20,7 @@ WORKDIR /app
 
 # Copy the binary from the builder stage
 COPY --from=builder /app/pocketbase .
-COPY --from=builder /app/templates ./templates
+COPY --from=builder /app/extensions/templates ./templates
 
 RUN chmod +x /app/pocketbase
 

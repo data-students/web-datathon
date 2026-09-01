@@ -70,31 +70,7 @@
 		error = '';
 		success = '';
 		try {
-			const teams = await pb.collection('teams').getFullList<Team>({
-				filter: `code = "${code}"`
-			});
-			
-			if (!teams[0]) {
-				error = 'Team not found';
-				return;
-			}
-			
-			const targetTeam = teams[0];
-			const members = targetTeam.team_members || [];
-			
-			if (members.length >= 3) {
-				error = 'Team is full';
-				return;
-			}
-			
-			if (members.includes($user!.id)) {
-				error = 'Already in this team';
-				return;
-			}
-			
-			await pb.collection('teams').update(targetTeam.id, {
-				team_members: [...members, $user!.id]
-			});
+			await pb.send(`/api/teams/join/${encodeURIComponent(code)}`, { method: 'POST' });
 			await loadTeam();
 			success = 'Joined team!';
 			form.reset();
