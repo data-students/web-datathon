@@ -51,7 +51,7 @@
 					</p>
 					<div class="flex shrink-0 flex-wrap gap-2.5">
 						<Pill variant="light" href="/login">{t.nav.register}</Pill>
-						<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/profile'}>
+						<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>
 							{t.nav.dashboard}
 						</Pill>
 					</div>

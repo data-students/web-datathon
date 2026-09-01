@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"net/http"
 	"net/mail"
 	"strings"
 
@@ -96,6 +97,7 @@ func registerParticipationHooks(app *pocketbase.PocketBase) {
 	})
 
 	registerInviteHooks(app)
+	registerRosterAPI(app)
 }
 
 // checkNotDeclaredAlone refuses a team move for somebody who has said they are
@@ -176,4 +178,80 @@ func sendTeamInvite(app *pocketbase.PocketBase, team *core.Record, email string)
 		Subject: "You have been invited to a Datathon FME team",
 		HTML:    body.String(),
 	})
+}
+
+// registerRosterAPI shows the people on a team to the people on that team.
+//
+// `users` and `profiles` are readable by their owner and by staff only, so a
+// member cannot load their teammates through the collections. Opening
+// profiles.viewRule to fellow members would hand over the whole record —
+// motivation, diet, accessibility notes, CV — in order to show a name. A
+// collection rule is collection-wide and this is not, so it gets its own narrow
+// route, the same way joining does (see registerTeamJoinAPI in hooks.go).
+func registerRosterAPI(app *pocketbase.PocketBase) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.GET("/api/teams/mine/members", teamRoster).Bind(apis.RequireAuth("users"))
+		return e.Next()
+	})
+}
+
+// teamMember is the whole of what one participant learns about another: a name
+// and a profile photo. No email, no participation name, nothing from `users`.
+// Widening this struct widens what every participant knows about three others,
+// so it is the place to stop and think rather than the place to add a field.
+type teamMember struct {
+	ID        string `json:"id"`
+	ProfileID string `json:"profileId"`
+	Name      string `json:"name"`
+	Photo     string `json:"photo"`
+	IsLeader  bool   `json:"isLeader"`
+	IsYou     bool   `json:"isYou"`
+}
+
+// teamRoster answers with the caller's own team, resolved server-side from their
+// authentication. There is no team id in the URL because there is no team to ask
+// for but your own.
+func teamRoster(re *core.RequestEvent) error {
+	team, err := findUserTeam(re.App, re.Auth.Id, "")
+	if err != nil {
+		return re.InternalServerError("Could not load your team", err)
+	}
+	if team == nil {
+		return re.NotFoundError("You are not in a team", nil)
+	}
+
+	leader := team.GetString("leader")
+	// The leader first, then the members in the order they were stored: the
+	// facepile has to hold still between reloads.
+	ids := append([]string{leader}, team.GetStringSlice("team_members")...)
+
+	members := make([]teamMember, 0, len(ids))
+	// Ids are unique by construction. checkLeaderNotMember refuses a team that
+	// lists its own leader among the members, but the roster is what the
+	// frontend keys its facepile by, and a duplicate key there throws mid-render
+	// and blanks the card — so this end does not trust the other to have held.
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+
+		entry := teamMember{ID: id, IsLeader: id == leader, IsYou: id == re.Auth.Id}
+
+		// A missing profile leaves an unnamed seat rather than dropping the
+		// person: the roster and the seat count must agree.
+		if profile, err := findProfile(re.App, id); err == nil && profile != nil {
+			entry.ProfileID = profile.Id
+			entry.Name = profile.GetString("name")
+			entry.Photo = profile.GetString("photo")
+		}
+
+		members = append(members, entry)
+	}
+
+	return re.JSON(http.StatusOK, map[string]any{"members": members})
 }

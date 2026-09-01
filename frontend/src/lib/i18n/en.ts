@@ -35,7 +35,7 @@ export const en: Dictionary = {
 
 	hero: {
 		dateline: '6th edition · Barcelona · 14–15 November 2026',
-		lede: 'Connect, innovate and turn data on its head — bridging strategy and technical craft to redefine how we read the world.',
+		lede: 'Connect, innovate and turn the world of data on its head, building bridges between strategy and technical creativity to redefine the way we understand the world.',
 		artAlt: 'Animated data surface: turquoise contour lines and amber traces on black',
 		stats: [
 			{ value: '€2000', label: 'In prizes' },
@@ -59,7 +59,7 @@ export const en: Dictionary = {
 
 	factsheet: {
 		kicker: 'THE SHORT VERSION',
-		lead: 'Datathon FME is the weekend-long competition where you solve real-world problems with AI, machine learning and data science — with workshops, downtime and proper networking around it.',
+		lead: 'Datathon FME is the weekend competition where you solve problems from the real world using AI, machine learning and data science. All of it combined with workshops, downtime and pure networking.',
 		aside:
 			'The first step is creating your account. Before anything else we need you registered on the platform so we can manage your entry and your team.',
 		asideCta: 'Create account',
@@ -72,7 +72,7 @@ export const en: Dictionary = {
 		when: {
 			title: 'When?',
 			primary: 'One weekend, 48 hours of total immersion.',
-			secondary: '14–15 November 2026',
+			secondary: '14 and 15 November 2026',
 			monthLabel: 'November 2026',
 			weekdays: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'],
 			selectedLabel: (d: string) => `${d} November 2026, event day`
@@ -95,7 +95,7 @@ export const en: Dictionary = {
 		schedule: {
 			n: '01',
 			title: 'Schedule',
-			body: "Don't miss a thing. Every activity, workshop and submission deadline of the weekend will be listed here, so you can get the most out of it.",
+			body: "Don't miss a thing of the weekend. Check here every activity and workshop on the programme so you can get the most out of the experience.",
 			cta: 'Download schedule',
 			ctaPending: 'Coming soon',
 			panel: {
@@ -108,7 +108,7 @@ export const en: Dictionary = {
 					'Technical workshops',
 					'Mentors on hand all weekend',
 					'Activities and networking',
-					'Submission, presentations and prizes'
+					'Presentations and prizes'
 				],
 				note: 'We are still locking the timings. The full programme will be published on this page.'
 			}
@@ -119,7 +119,7 @@ export const en: Dictionary = {
 			bodyBefore: "We're the ",
 			bodyLink: "Data Students' Association",
 			bodyAfter:
-				' and, side by side with the FME, we run the sixth edition of the Datathon. Our goal? Connect young talent and grow data science inside the Catalan ecosystem. If you study Data Science and Engineering — or the field simply grabs you — this is your place. Coming?',
+				' and, side by side with the FME, we run the sixth edition of the Datathon. Our big goal? Connect young talent and grow data science inside the Catalan ecosystem. If you are studying Data Science and Engineering (or this world simply fascinates you), this is your place. Are you joining us?',
 			cta: 'Get in touch',
 			imageAlt: 'Participants working through code on a laptop during the event'
 		},
@@ -134,7 +134,7 @@ export const en: Dictionary = {
 		volunteer: {
 			n: '04',
 			title: 'Be a volunteer!',
-			body: 'The behind-the-data experience. Join the team that makes Datathon FME happen from the inside — a rare way to live the event and meet every single person in our talent community.',
+			body: 'The behind the data experience. Join the team that makes Datathon FME happen from the inside. A unique chance to live the event and connect with 100% of our talent community.',
 			cta: 'Get in touch',
 			imageAlt: 'Volunteers helping participants at the check-in desk'
 		}
@@ -160,7 +160,7 @@ export const en: Dictionary = {
 
 	contact: {
 		title: 'Get in touch',
-		body: "Whatever you need to ask, we're here to answer it. Whether you're a student unsure about registration, a company interested in sponsoring us, or you simply want to send us ideas for future events — write to us.",
+		body: "Whatever your question is, we are here to answer it. If you are a student with doubts about registration, a company interested in sponsoring us, or you simply want to send us ideas for future events, write to us without hesitation.",
 		channels: {
 			general: 'General email',
 			sponsors: 'Sponsorship email',
@@ -401,6 +401,13 @@ export const en: Dictionary = {
 				seats: (taken: number, total: number) => `${taken} of ${total} seats taken`,
 				you: 'You',
 				free: 'Free seat',
+				roster: (name: string, others: number) =>
+					others === 0
+						? name
+						: others === 1
+							? `${name} and 1 other`
+							: `${name} and ${others} others`,
+				unnamed: 'Member yet to register',
 				leaderNote: 'You created this team',
 				leave: 'Leave the team',
 				disband: 'Disband the team',
