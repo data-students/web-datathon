@@ -50,6 +50,16 @@
 	--color-slate: #757575;
 	--color-slate-soft: #b9b9b9;
 
+	/* ---- state ----
+	 * The palette had no state colour, so the form was signalling "required",
+	 * "focused", "invalid" and "saved" with the same teal-700 — four meanings on
+	 * one hue, two of them opposites. These are the two that carry meaning on
+	 * their own, both over 4.5:1 on paper so the message is readable and not only
+	 * the ring around it. `danger` is the red Contact.svelte already hardcoded
+	 * four times inline; it lives here now and nowhere else. */
+	--color-danger: #b3261e;
+	--color-success: #1c6b46;
+
 	/* ---- landing: type ----
 	 * Bai Jamjuree is the face datathon.cat has used since the fifth edition. It
 	 * is narrower and more engineered than a neutral grotesque, which suits both
@@ -151,6 +161,56 @@
 		cursor: not-allowed;
 	}
 
+	/*
+	 * `aria-invalid` is the state; these are how it reads. It was teal before,
+	 * which is also the focus colour, the required marker and the saved notice —
+	 * a focused field and a failed one looked the same.
+	 */
+	.input[aria-invalid='true'] {
+		border-color: var(--color-danger);
+		box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.15);
+	}
+
+	/*
+	 * Checkboxes and radios. They were four separate ad-hoc class strings, and
+	 * the one on the privacy consent did not include `.input`, so the only
+	 * invalid rule in the product never matched the single most-missed required
+	 * field on the form. 1.125rem keeps the box visually right; the 24px minimum
+	 * target belongs to the label wrapping it, which is what a pointer hits.
+	 */
+	.check {
+		width: 1.125rem;
+		height: 1.125rem;
+		flex: none;
+		accent-color: var(--color-teal-700);
+		border-radius: 4px;
+	}
+
+	.check[type='radio'] {
+		border-radius: 9999px;
+	}
+
+	.check[aria-invalid='true'],
+	[role='radiogroup'][aria-invalid='true'] .check {
+		outline: 2px solid var(--color-danger);
+		outline-offset: 2px;
+	}
+
+	/* Every option row is its own pointer target, so it carries the 24px. */
+	.check-row {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		min-height: 1.5rem;
+	}
+
+	/* Names the problem, in the one colour on this surface that means "wrong". */
+	.field-error {
+		font-size: 0.875rem;
+		line-height: 1.4;
+		color: var(--color-danger);
+	}
+
 	/* A capsule cannot hold more than one line. */
 	textarea.input,
 	select.input {
@@ -192,9 +252,13 @@
 		max-width: 30rem;
 	}
 
+	/* The floor was 0.68rem, which resolves to 10.88px at 390px — under the 11px
+	 * readability threshold, and this class carries the wizard's step counter,
+	 * the day/month/year labels and the footer headings. 0.75rem is 12px at the
+	 * narrow end and unchanged at the wide one. */
 	.kicker {
 		font-family: var(--font-mono);
-		font-size: clamp(0.68rem, 0.62rem + 0.25vw, 0.8rem);
+		font-size: clamp(0.75rem, 0.66rem + 0.25vw, 0.8rem);
 		letter-spacing: 0.18em;
 		text-transform: uppercase;
 	}

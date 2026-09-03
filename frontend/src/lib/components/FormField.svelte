@@ -10,6 +10,7 @@
 	import { pb } from '$lib/utils/pocketbase';
 	import type { FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
+	import { POLICY_ROUTES } from '$lib/policies';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
 	let {
@@ -34,7 +35,41 @@
 	const help = $derived(field.help && copy && 'help' in copy ? copy.help : '');
 
 	const id = $derived(`field-${field.name}`);
-	const describedBy = $derived(help ? `${id}-help` : undefined);
+	const helpId = $derived(help ? `${id}-help` : '');
+	const errorId = $derived(`${id}-error`);
+	// The error is named before the hint: what is wrong matters more than the
+	// advice that was already on screen when it went wrong.
+	const describedBy = $derived(
+		[invalid ? errorId : '', helpId].filter(Boolean).join(' ') || undefined
+	);
+
+	/**
+	 * `required` is a fact about the answer, and until now it was carried only by
+	 * an `aria-hidden` asterisk — visible to everyone except the people who most
+	 * need to be told which of twenty-eight questions they cannot skip.
+	 */
+	const requiredFlag = $derived(field.required ? true : undefined);
+
+	/**
+	 * The consent label carries `{privacy}` and `{terms}` placeholders rather than
+	 * one fixed sentence, so each language keeps its own word order — and the two
+	 * documents are reachable from the checkbox that asks you to accept them.
+	 */
+	const labelSegments = $derived.by(() => {
+		const parts: { text: string; href?: string }[] = [];
+		let last = 0;
+
+		for (const match of label.matchAll(/\{(privacy|terms)\}/g)) {
+			const at = match.index ?? 0;
+			if (at > last) parts.push({ text: label.slice(last, at) });
+			const key = match[1] as 'privacy' | 'terms';
+			parts.push({ text: t.policy[key], href: POLICY_ROUTES[key] });
+			last = at + match[0].length;
+		}
+
+		if (last < label.length) parts.push({ text: label.slice(last) });
+		return parts;
+	});
 
 	/** The reading of a stored option value, falling back to the value itself. */
 	const optionMap = $derived(
@@ -104,29 +139,49 @@
 				type="checkbox"
 				bind:checked={value as boolean}
 				aria-invalid={invalid ? 'true' : undefined}
-				class="mt-0.5 size-4 shrink-0 rounded-[4px] accent-teal-700"
+				aria-required={requiredFlag}
+				aria-describedby={describedBy}
+				class="check mt-0.5"
 			/>
-			<span
-				>{label}{#if field.required}<span class="text-teal-700" aria-hidden="true">
+			<span>
+				{#each labelSegments as segment, i (i)}{#if segment.href}<a
+							href={segment.href}
+							target="_blank"
+							rel="noreferrer"
+							class="text-teal-700 underline">{segment.text}</a
+						>{:else}{segment.text}{/if}{/each}{#if field.required}<span
+						class="text-teal-700"
+						aria-hidden="true"
+					>
 						*</span
-					>{/if}</span
-			>
+					>{/if}
+			</span>
 		</label>
 	{:else if field.kind === 'select' && field.display === 'radio'}
-		<fieldset>
+		<!-- The group carries the state, because no single radio is the one that is
+		     wrong — the unanswered question is. -->
+		<fieldset
+			role="radiogroup"
+			aria-invalid={invalid ? 'true' : undefined}
+			aria-required={requiredFlag}
+			aria-describedby={describedBy}
+		>
 			<legend class="text-[0.9375rem] text-graphite">
 				{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
 			</legend>
-			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-				{#each field.options ?? [] as option (option)}
-					<label class="flex items-center gap-2.5 text-[0.9375rem] text-slate">
+			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+				{#each field.options ?? [] as option, index (option)}
+					<label class="check-row text-[0.9375rem] text-slate">
+						<!-- The first radio carries the field id so the group can be reached
+						     from the missing-answers list, the same as every other control. -->
 						<input
+							id={index === 0 ? id : undefined}
 							type="radio"
 							name={field.name}
 							value={option}
 							checked={value === option}
 							onchange={() => (value = option)}
-							class="size-4 accent-teal-700"
+							class="check"
 						/>
 						{read(option)}
 					</label>
@@ -134,16 +189,16 @@
 			</div>
 		</fieldset>
 	{:else if field.kind === 'multiselect'}
-		<fieldset>
+		<fieldset aria-describedby={describedBy}>
 			<legend class="text-[0.9375rem] text-graphite">{label}</legend>
-			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 				{#each field.options ?? [] as option (option)}
-					<label class="flex items-center gap-2.5 text-[0.9375rem] text-slate">
+					<label class="check-row text-[0.9375rem] text-slate">
 						<input
 							type="checkbox"
 							checked={((value as string[]) ?? []).includes(option)}
 							onchange={(event) => toggleOption(option, event.currentTarget.checked)}
-							class="size-4 rounded-[4px] accent-teal-700"
+							class="check"
 						/>
 						{read(option)}
 					</label>
@@ -161,6 +216,7 @@
 					{id}
 					bind:value
 					aria-invalid={invalid ? 'true' : undefined}
+					aria-required={requiredFlag}
 					aria-describedby={describedBy}
 					class="input w-full appearance-none pr-10"
 				>
@@ -182,6 +238,7 @@
 				bind:value={value as string}
 				maxlength={field.maxLength}
 				aria-invalid={invalid ? 'true' : undefined}
+				aria-required={requiredFlag}
 				aria-describedby={describedBy}
 				class="input w-full"
 			></textarea>
@@ -249,6 +306,7 @@
 							onchange={(event) =>
 								setDatePart(part.key as 'day' | 'month' | 'year', event.currentTarget.value)}
 							aria-invalid={invalid ? 'true' : undefined}
+							aria-required={requiredFlag}
 							aria-describedby={describedBy}
 							class="input w-[5.5rem] appearance-none text-center tabular-nums"
 						>
@@ -267,21 +325,18 @@
 				bind:value={value as string}
 				maxlength={field.maxLength}
 				aria-invalid={invalid ? 'true' : undefined}
+				aria-required={requiredFlag}
 				aria-describedby={describedBy}
 				class="input w-full max-w-md"
 			/>
 		{/if}
 	{/if}
 
+	{#if invalid}
+		<p id={errorId} class="field-error">{t.requiredError}</p>
+	{/if}
+
 	{#if help}
 		<p id="{id}-help" class="text-[0.875rem] text-slate">{help}</p>
 	{/if}
 </div>
-
-<style>
-	/* aria-invalid is the state; the ring is how it reads. */
-	.input[aria-invalid='true'] {
-		border-color: var(--color-teal-700);
-		box-shadow: 0 0 0 3px rgba(33, 145, 140, 0.16);
-	}
-</style>

@@ -513,7 +513,7 @@ export const ca = {
 				heard_about_other: { label: 'On la vas conèixer?' },
 				comments: { label: 'Comentaris' },
 				photo: { label: 'Fotografia de perfil', help: 'PNG o JPG, fins a 5 MB.' },
-				privacy_accepted_at: { label: "Accepto la política de privacitat i les condicions d'ús" },
+				privacy_accepted_at: { label: 'Accepto la {privacy} i les {terms}' },
 				consent_catering: {
 					label:
 						"Autoritzo que les meves necessitats alimentàries i d'accessibilitat es comparteixin amb el càtering"
@@ -577,6 +577,11 @@ export const ca = {
 
 			date: { day: 'Dia', month: 'Mes', year: 'Any' },
 			none: '—',
+			requiredError: 'Aquesta resposta és obligatòria',
+			/* The readings of the two documents the consent links to. They are
+			   placeholders in the consent label rather than a fixed sentence, so each
+			   language keeps its own word order. */
+			policy: { privacy: 'política de privacitat', terms: "condicions d'ús" },
 			optional: 'Opcional'
 		},
 
