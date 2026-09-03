@@ -89,10 +89,14 @@
 
 <div class="relative min-h-screen">
 	<!-- The wash. Mirrors the footer's dissolve, so a screen opens and closes on
-	     the same gradient. Fixed height in px because it must clear the nav and
-	     the title and nothing else. -->
+	     the same gradient — including the part DESIGN.md is explicit about: the
+	     footer is "finished by 180px so every word in it sits on solid teal".
+	     This one used to start dissolving at 90px and reach #9adae1 by 230px,
+	     which is exactly where the title and the step counter sit; white on that
+	     measured 2.37:1 and 1.67:1. It now holds a deep teal past the header and
+	     dissolves below it, so the type keeps the ground it was drawn for. -->
 	<div
-		class="absolute inset-x-0 top-0 -z-10 h-[520px] bg-[linear-gradient(180deg,#2f97a3_0px,#4bb0bc_90px,#9adae1_230px,#e4f7f8_350px,#ffffff_460px)]"
+		class="absolute inset-x-0 top-0 -z-10 h-[520px] bg-[linear-gradient(180deg,#1b7a76_0px,#1f8288_300px,#4bb0bc_380px,#9adae1_440px,#e4f7f8_490px,#ffffff_520px)]"
 		aria-hidden="true"
 	></div>
 
@@ -116,7 +120,7 @@
 						<a
 							href="#{section.id}"
 							aria-current={active === section.id ? 'true' : undefined}
-							class="shrink-0 rounded-full border border-white/45 px-4 py-2 text-[0.8125rem] whitespace-nowrap text-white/85 no-underline transition-colors aria-[current]:border-transparent aria-[current]:bg-white aria-[current]:text-teal-700"
+							class="shrink-0 rounded-full border border-white/60 px-4 py-2 text-[0.8125rem] whitespace-nowrap text-white no-underline transition-colors aria-[current]:border-transparent aria-[current]:bg-white aria-[current]:text-teal-700"
 						>
 							{section.label}
 						</a>
