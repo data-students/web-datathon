@@ -1,0 +1,313 @@
+#!/usr/bin/env bash
+#
+# End-to-end checks against a running stack (docker compose up, PB_DEV_SEED=true).
+#
+# These cover the rules that have to hold in the real server rather than in a
+# unit test: collection API rules, Go hooks and the custom endpoints, exercised
+# over HTTP the way the frontend calls them.
+#
+#   set -a && . ./.env && set +a && ./scripts/smoke.sh
+#
+# The seeded draft account is reset as it goes, so this can be run repeatedly.
+
+set -u
+
+PB="${PB_URL:-http://localhost:8090}"
+MAIL="${MAILPIT_URL:-http://localhost:8025}"
+SUPERUSER_EMAIL="${PB_SUPERUSER_EMAIL:?set PB_SUPERUSER_EMAIL (source your .env)}"
+SUPERUSER_PASSWORD="${PB_SUPERUSER_PASSWORD:?set PB_SUPERUSER_PASSWORD}"
+DEV_PASSWORD="${PB_DEV_PASSWORD:-datathon123}"
+# ADMIN_EMAILS may list several; the first one is the account we log in as.
+STAFF_EMAIL="$(printf '%s' "${ADMIN_EMAILS:-staff@datathon.test}" | cut -d, -f1 | tr -d '[:space:]')"
+
+pass=0
+fail=0
+
+check() { # check <label> <expected> <actual>
+	if [ "$2" = "$3" ]; then
+		echo "  PASS  $1"
+		pass=$((pass + 1))
+	else
+		echo "  FAIL  $1 (expected '$2', got '$3')"
+		fail=$((fail + 1))
+	fi
+}
+
+# code <curl args...> -> prints the HTTP status, body left in /tmp/smoke-body.json
+code() { curl -s -m 15 -o /tmp/smoke-body.json -w "%{http_code}" "$@"; }
+
+# json <expr> -> evaluates the expression over the JSON on stdin.
+#
+# A body that does not hold what the expression asks for prints `ERR:<reason>`
+# and exits non-zero, rather than writing a traceback to stderr and leaving
+# stdout empty: a check that compares the output against a value must not pass
+# just because the request 404'd and the key was never there to read.
+json() {
+	python3 -c "
+import sys, json
+try:
+    d = json.load(sys.stdin)
+    print($1)
+except Exception as exc:
+    print('ERR:' + type(exc).__name__)
+    sys.exit(1)
+"
+}
+
+authenticate() { # authenticate <collection> <identity> <password>
+	curl -s -m 15 -X POST "$PB/api/collections/$1/auth-with-password" \
+		-H 'Content-Type: application/json' \
+		-d "{\"identity\":\"$2\",\"password\":\"$3\"}"
+}
+
+SU=$(authenticate _superusers "$SUPERUSER_EMAIL" "$SUPERUSER_PASSWORD" | json 'd["token"]')
+APPLICANT=$(authenticate users "draft@datathon.test" "$DEV_PASSWORD")
+TOKEN=$(printf '%s' "$APPLICANT" | json 'd["token"]')
+USER_ID=$(printf '%s' "$APPLICANT" | json 'd["record"]["id"]')
+PROFILE_ID=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$USER_ID'" \
+	-H "Authorization: $TOKEN" | json 'd["items"][0]["id"]')
+
+# --- reset to a blank DRAFT application ------------------------------------
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"DRAFT"}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{
+		"name":"","birthdate":"","gender":"","country":"","city":"","study_level":"",
+		"email_academic":"","university":"","degree_raw":"","study_year":"","first_hackathon":"",
+		"skill_level":"","motivation":"","shirt_size":"","heard_about":"","diet":[],
+		"dietary_notes":"","accessibility_notes":"","privacy_accepted_at":"","consent_catering":false
+	}' -o /dev/null
+
+echo "REGISTRATION RULES"
+
+check "incomplete application is refused" 400 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+# Submitting has exactly one door. A participant cannot move their own status by
+# editing the record, whichever value they aim at — including PENDING, which the
+# endpoint above is the only way to reach.
+check "applicant cannot self-verify" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
+
+check "applicant cannot PATCH their own status to PENDING either" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
+
+check "under-18 birthdate is refused" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"birthdate":"2011-05-01 00:00:00.000Z"}')"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{
+		"name":"Anna Puig","birthdate":"2002-03-14 00:00:00.000Z","gender":"WOMAN","country":"ES",
+		"city":"Barcelona","study_level":"GRAU","university":"UPC",
+		"email_academic":"anna@estudiantat.upc.edu","study_year":"3",
+		"degree_raw":"Ciencia i Enginyeria de Dades","first_hackathon":"YES",
+		"skill_level":"Intermediate","motivation":"I want to learn.","shirt_size":"M",
+		"heard_about":"UNIVERSITY","privacy_accepted_at":"2020-01-01 00:00:00.000Z"
+	}' -o /tmp/smoke-profile.json
+
+check "degree free-text is normalised on save" DATA_AI \
+	"$(json 'd["degree_field"]' < /tmp/smoke-profile.json)"
+check "privacy policy version is stamped" 1 \
+	"$(json 'd["privacy_version"]' < /tmp/smoke-profile.json)"
+check "privacy acceptance cannot be backdated" True \
+	"$(json 'not d["privacy_accepted_at"].startswith("2020")' < /tmp/smoke-profile.json)"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"diet":["VEGAN"]}' -o /dev/null
+check "dietary need without catering consent blocks submission" 400 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"consent_catering":true}' -o /dev/null
+check "a complete application submits" 200 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+check "an application cannot be submitted twice" 400 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+echo "STAFF REVIEW"
+
+OTP_ID=$(curl -s -m 20 -X POST "$PB/api/collections/admins/request-otp" \
+	-H 'Content-Type: application/json' -d "{\"email\":\"$STAFF_EMAIL\"}" | json 'd["otpId"]')
+sleep 2
+MESSAGE_ID=$(curl -s -m 15 "$MAIL/api/v1/messages" | json '[m["ID"] for m in d["messages"] if "OTP" in m["Subject"]][0]')
+OTP=$(curl -s -m 15 "$MAIL/api/v1/message/$MESSAGE_ID" |
+	python3 -c 'import sys,json,re;print(re.search(r"password is: <strong>([A-Za-z0-9]+)</strong>", json.load(sys.stdin)["HTML"]).group(1))')
+STAFF=$(curl -s -m 15 -X POST "$PB/api/collections/admins/auth-with-otp" \
+	-H 'Content-Type: application/json' -d "{\"otpId\":\"$OTP_ID\",\"password\":\"$OTP\"}" | json 'd["token"]')
+
+check "staff cannot PATCH a participant directly" 404 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
+
+check "a participant cannot use the review endpoint" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+
+check "an invalid decision is refused" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"NONSENSE"}')"
+
+check "staff approve the application" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+
+check "an already decided application cannot be re-reviewed" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"REJECTED"}')"
+
+echo "ATTENDANCE"
+
+VERIFIED_RECORD=$(authenticate users "verified@datathon.test" "$DEV_PASSWORD")
+VERIFIED=$(printf '%s' "$VERIFIED_RECORD" | json 'd["token"]')
+VERIFIED_ID=$(printf '%s' "$VERIFIED_RECORD" | json 'd["record"]["id"]')
+
+# Attendance has a unique index on the participant, so an earlier run would make
+# the first scan below report "already confirmed". Clear it first.
+for record in $(curl -s -m 15 "$PB/api/collections/attendance/records?filter=uid='$VERIFIED_ID'" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/attendance/records/$record" -H "Authorization: $SU" -o /dev/null
+done
+
+QR=$(curl -s -m 15 "$PB/api/attendance/qr-token" -H "Authorization: $VERIFIED" | json 'd["token"]')
+
+check "first scan records attendance" confirmed \
+	"$(curl -s -m 15 -X POST "$PB/api/attendance/confirm/$QR" -H "Authorization: $STAFF" | json 'd["status"]')"
+check "a repeated scan is deduplicated" "already confirmed" \
+	"$(curl -s -m 15 -X POST "$PB/api/attendance/confirm/$QR" -H "Authorization: $STAFF" | json 'd["status"]')"
+check "a forged token is rejected" 403 \
+	"$(code -X POST "$PB/api/attendance/confirm/eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOiJ4In0.bogus" -H "Authorization: $STAFF")"
+
+# --- teams, participation and invitations -----------------------------------
+echo "TEAMS AND PARTICIPATION"
+
+VERIFIED_PROFILE=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$VERIFIED_ID'" \
+	-H "Authorization: $VERIFIED" | json 'd["items"][0]["id"]')
+
+# A previous run leaves a team and a declaration behind; both decide what the
+# checks below are allowed to do.
+for record in $(curl -s -m 15 "$PB/api/collections/teams/records?perPage=200" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$record" -H "Authorization: $SU" -o /dev/null
+done
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"participation":"","participation_name":""}' -o /dev/null
+
+check "a solo entry needs a name to compete under" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":""}')"
+
+check "a participant may enter alone" 200 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":"Anna"}')"
+
+check "no founding a team while entered alone" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Nope\",\"leader\":\"$VERIFIED_ID\"}")"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+	-H 'Content-Type: application/json' -d '{"participation":"","participation_name":""}' -o /dev/null
+
+check "undoing the declaration frees them to found one" 200 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Els Frikis\",\"leader\":\"$VERIFIED_ID\"}")"
+cp /tmp/smoke-body.json /tmp/smoke-team.json
+TEAM_ID=$(json 'd["id"]' < /tmp/smoke-team.json)
+
+check "no entering alone while in a team" 400 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":"Anna"}')"
+
+# A rule miss on update or delete answers 404, not 403, so that PocketBase never
+# leaks whether the record exists. What matters is that the team is untouched.
+curl -s -m 15 -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"name":"Hijacked"}' -o /dev/null
+curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" -o /dev/null
+
+check "a stranger cannot rename or delete someone else's team" "Els Frikis" \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $SU" | json 'd["name"]')"
+
+check "a team cannot be founded on someone else's behalf" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Fake\",\"leader\":\"$VERIFIED_ID\"}")"
+
+check "the leader may invite" 200 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"a@example.com\"}")"
+
+check "a non-leader cannot invite to that team" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"b@example.com\"}")"
+
+check "the same address is not invited twice" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"a@example.com\"}")"
+
+for address in c d; do
+	code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"$address@example.com\"}" > /dev/null
+done
+
+# The whole point of POST /api/teams/join/{code}: teams.updateRule is scoped to
+# the leader and existing members, so a newcomer editing the record directly is
+# refused, and the endpoint is the only way in.
+check "a newcomer cannot PATCH themselves into a team" 404 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\"]}")"
+
+check "a newcomer joins with the code" 200 \
+	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $TOKEN")"
+
+check "joining twice is refused" 400 \
+	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $TOKEN")"
+
+check "an unknown code is not found" 404 \
+	"$(code -X POST "$PB/api/teams/join/zzzzz" -H "Authorization: $TOKEN")"
+
+check "a team of four cannot invite a fifth" 400 \
+	"$(code -X POST "$PB/api/collections/team_invites/records" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team\":\"$TEAM_ID\",\"email\":\"e@example.com\"}")"
+
+# GET /api/teams/mine/members is the only way a member sees their teammates:
+# users and profiles are readable by their owner and by staff alone, and the
+# route exists so that stays true. What matters is as much what it leaves out as
+# that it answers, so the shape of the response is checked, not just the status.
+check "a member reads their own team's roster" 200 \
+	"$(code "$PB/api/teams/mine/members" -H "Authorization: $TOKEN")"
+
+check "the roster holds the leader and the member" 2 \
+	"$(json 'len(d["members"])' < /tmp/smoke-body.json)"
+
+# "none" rather than "" so the check cannot pass on a body that has no roster in
+# it at all: a 404 or a 500 answers ERR:KeyError, an empty list answers "empty",
+# and only a real roster with no email-shaped key in it answers "none".
+check "the roster carries no email address" "none" \
+	"$(json '" ".join(k for m in d["members"] for k in m if "email" in k.lower()) or ("none" if d["members"] else "empty")' < /tmp/smoke-body.json)"
+
+# The leader is on the roster once, and cannot be listed twice. Adding themselves
+# to team_members is a save teams.updateRule allows and checkUserNotInTeam does
+# not catch (it excludes the team being edited), so it is refused by name — and
+# the roster de-duplicates regardless, because a repeated id throws in the
+# facepile and takes the whole card down with it.
+check "the leader cannot also be listed as a member" 400 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\",\"$VERIFIED_ID\"]}")"
+
+code "$PB/api/teams/mine/members" -H "Authorization: $TOKEN" > /dev/null
+check "the roster still holds each person once" 2 \
+	"$(json 'len(d["members"]) if len({m["id"] for m in d["members"]}) == len(d["members"]) else "duplicated"' < /tmp/smoke-body.json)"
+
+OUTSIDER=$(authenticate users "pending@datathon.test" "$DEV_PASSWORD" | json 'd["token"]')
+check "someone outside the team gets no roster" 404 \
+	"$(code "$PB/api/teams/mine/members" -H "Authorization: $OUTSIDER")"
+
+check "the roster is refused without authentication" 401 \
+	"$(code "$PB/api/teams/mine/members")"
+
+
+echo
+echo "=== $pass passed, $fail failed ==="
+[ "$fail" -eq 0 ]

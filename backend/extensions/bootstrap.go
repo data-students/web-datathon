@@ -1,0 +1,303 @@
+package extensions
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+
+	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/security"
+)
+
+// Bootstrap applies the deployment's environment to an already-migrated
+// database, so that `docker compose up` on an empty pb_data yields an instance
+// somebody can actually log into.
+//
+// Every step is idempotent and every step is optional: when its variables are
+// unset it leaves that setting alone, and the admin UI stays the source of
+// truth. Only what the environment explicitly states gets overwritten.
+//
+// Progress goes to the standard logger rather than app.Logger(), because the
+// latter writes to the logs database and would be invisible to whoever is
+// watching `docker compose up` wondering why they cannot get in.
+
+// devParticipants are seeded when PB_DEV_SEED is on: one account per state, so
+// every branch of the registration flow is reachable without OAuth2.
+// The .test TLD is reserved by RFC 6761 and can never reach a real inbox.
+var devParticipants = []struct {
+	email  string
+	status string
+}{
+	{"draft@datathon.test", StatusDraft},
+	{"pending@datathon.test", StatusPending},
+	{"verified@datathon.test", StatusVerified},
+}
+
+// oauth2Providers maps a PocketBase provider name to its environment prefix.
+// Add a row to support another provider — nothing else needs to change.
+var oauth2Providers = []struct {
+	name      string
+	envPrefix string
+}{
+	{"google", "OAUTH_GOOGLE"},
+	{"github", "OAUTH_GITHUB"},
+}
+
+func registerBootstrap(app *pocketbase.PocketBase) {
+	// OnServe rather than OnBootstrap: the serve command runs the migrations
+	// first, so by this point every collection these steps touch exists.
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		steps := []struct {
+			name string
+			run  func(core.App) error
+		}{
+			{"instance settings", applyInstanceSettings},
+			{"superuser", ensureSuperuser},
+			{"staff accounts", ensureStaffAccounts},
+			{"oauth2 providers", applyOAuth2Providers},
+			{"development access", applyDevelopmentAccess},
+		}
+
+		for _, step := range steps {
+			if err := step.run(app); err != nil {
+				return fmt.Errorf("bootstrap %s: %w", step.name, err)
+			}
+		}
+
+		return e.Next()
+	})
+}
+
+// applyInstanceSettings names the instance and points it at an SMTP server.
+// Without working mail the admin OTP never arrives, which locks staff out of
+// their own login, and the welcome email in hooks.go fails on every signup.
+func applyInstanceSettings(app core.App) error {
+	settings := app.Settings()
+
+	// Identity is applied regardless of mail config: it shows up in the admin
+	// UI and in the subject line of every message PocketBase sends.
+	settings.Meta.AppName = envOr("APP_NAME", settings.Meta.AppName)
+	settings.Meta.AppURL = envOr("APP_URL", settings.Meta.AppURL)
+	settings.Meta.SenderName = envOr("MAIL_SENDER_NAME", settings.Meta.SenderName)
+	settings.Meta.SenderAddress = envOr("MAIL_SENDER_ADDRESS", settings.Meta.SenderAddress)
+
+	if host := env("SMTP_HOST"); host != "" {
+		settings.SMTP.Enabled = true
+		settings.SMTP.Host = host
+		settings.SMTP.Port = envInt("SMTP_PORT", 587)
+		settings.SMTP.Username = env("SMTP_USERNAME")
+		settings.SMTP.Password = env("SMTP_PASSWORD")
+		settings.SMTP.TLS = EnvBool("SMTP_TLS")
+		log.Printf("bootstrap: SMTP enabled via %s:%d", host, settings.SMTP.Port)
+	} else {
+		log.Print("bootstrap: SMTP_HOST unset, leaving mail delivery untouched")
+	}
+
+	return app.Save(settings)
+}
+
+// ensureSuperuser upserts the PocketBase admin-UI account, so a fresh database
+// does not require fishing the installer link out of the container logs.
+func ensureSuperuser(app core.App) error {
+	email, password := env("PB_SUPERUSER_EMAIL"), env("PB_SUPERUSER_PASSWORD")
+	if email == "" || password == "" {
+		log.Print("bootstrap: PB_SUPERUSER_EMAIL/PASSWORD unset, skipping superuser")
+		return nil
+	}
+
+	record, err := findAuthRecord(app, core.CollectionNameSuperusers, email)
+	if err != nil {
+		return err
+	}
+
+	if record == nil {
+		collection, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+		if err != nil {
+			return err
+		}
+		record = core.NewRecord(collection)
+		record.Set("email", email)
+	}
+
+	// Set unconditionally so changing the variable rotates the password.
+	record.SetPassword(password)
+
+	if err := app.Save(record); err != nil {
+		return err
+	}
+
+	log.Printf("bootstrap: superuser ready (%s)", email)
+
+	return nil
+}
+
+// ensureStaffAccounts creates the `admins` records that gate /admin. The
+// collection authenticates by email OTP only, so the stored password is never
+// used to log in — it exists because the schema marks the field required.
+func ensureStaffAccounts(app core.App) error {
+	emails := envList("ADMIN_EMAILS")
+	if len(emails) == 0 {
+		log.Print("bootstrap: ADMIN_EMAILS unset, skipping staff accounts")
+		return nil
+	}
+
+	collection, err := app.FindCollectionByNameOrId("admins")
+	if err != nil {
+		return err
+	}
+
+	created := 0
+
+	for _, email := range emails {
+		existing, err := findAuthRecord(app, collection, email)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+
+		record := core.NewRecord(collection)
+		record.Set("email", email)
+		record.Set("verified", true)
+		record.SetPassword(security.RandomString(40))
+
+		if err := app.Save(record); err != nil {
+			return err
+		}
+
+		created++
+	}
+
+	log.Printf("bootstrap: %d staff account(s) configured, %d newly created", len(emails), created)
+
+	return nil
+}
+
+// applyOAuth2Providers configures participant login from the environment, so
+// the client secrets live in the deployment's config rather than in pb_data.
+// With no OAUTH_* variables set this is a no-op and whatever the admin UI holds
+// is left in place.
+func applyOAuth2Providers(app core.App) error {
+	var configs []core.OAuth2ProviderConfig
+	var names []string
+
+	for _, provider := range oauth2Providers {
+		clientID := env(provider.envPrefix + "_CLIENT_ID")
+		clientSecret := env(provider.envPrefix + "_CLIENT_SECRET")
+		if clientID == "" || clientSecret == "" {
+			continue
+		}
+
+		configs = append(configs, core.OAuth2ProviderConfig{
+			Name:         provider.name,
+			ClientId:     clientID,
+			ClientSecret: clientSecret,
+		})
+		names = append(names, provider.name)
+	}
+
+	if len(configs) == 0 {
+		log.Print("bootstrap: no OAUTH_*_CLIENT_ID/SECRET pair set, leaving OAuth2 providers untouched")
+		return nil
+	}
+
+	collection, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		return err
+	}
+
+	collection.OAuth2.Enabled = true
+	collection.OAuth2.Providers = configs
+
+	if err := app.Save(collection); err != nil {
+		return err
+	}
+
+	log.Printf("bootstrap: OAuth2 providers configured (%s)", strings.Join(names, ", "))
+
+	return nil
+}
+
+// applyDevelopmentAccess opens a password login for participants while there is
+// no OAuth2 provider to authenticate against.
+//
+// The schema keeps `users` OAuth2-only; this toggles the collection at runtime
+// instead, and turning PB_DEV_SEED back off closes it again on the next boot.
+// That reversibility is the point — a half-open door left behind by a forgotten
+// flag would be worse than no dev login at all.
+func applyDevelopmentAccess(app core.App) error {
+	collection, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		return err
+	}
+
+	enabled := EnvBool("PB_DEV_SEED")
+
+	if collection.PasswordAuth.Enabled != enabled {
+		collection.PasswordAuth.Enabled = enabled
+		if enabled {
+			collection.PasswordAuth.IdentityFields = []string{"email"}
+		} else {
+			collection.PasswordAuth.IdentityFields = nil
+		}
+
+		if err := app.Save(collection); err != nil {
+			return err
+		}
+
+		if !enabled {
+			log.Print("bootstrap: PB_DEV_SEED is off, participant password login disabled")
+		}
+	}
+
+	if !enabled {
+		return nil
+	}
+
+	log.Print("bootstrap: WARNING PB_DEV_SEED is on — participants can log in with a password. Never enable this in production.")
+
+	password := envOr("PB_DEV_PASSWORD", "datathon123")
+
+	for _, participant := range devParticipants {
+		existing, err := findAuthRecord(app, collection, participant.email)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+
+		// Saving here runs the usual users hooks, so the profile record and the
+		// welcome email come from the same code path as a real signup.
+		record := core.NewRecord(collection)
+		record.Set("email", participant.email)
+		record.Set("verified", true)
+		record.Set("status", participant.status)
+		record.SetPassword(password)
+
+		if err := app.Save(record); err != nil {
+			return err
+		}
+
+		log.Printf("bootstrap: seeded %s participant %s", participant.status, participant.email)
+	}
+
+	return nil
+}
+
+// findAuthRecord returns nil (and no error) when the account does not exist,
+// separating "not there yet" from a genuine lookup failure.
+func findAuthRecord(app core.App, collection any, email string) (*core.Record, error) {
+	record, err := app.FindAuthRecordByEmail(collection, email)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return record, nil
+}

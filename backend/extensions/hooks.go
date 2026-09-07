@@ -2,9 +2,12 @@ package extensions
 
 import (
 	"bytes"
+	"embed"
 	"html/template"
 	"log"
+	"net/http"
 	"net/mail"
+	"slices"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -12,15 +15,64 @@ import (
 	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
-var welcomeTemplate = template.Must(template.ParseFiles("templates/welcome.html"))
+// The participant states live in status.go.
+
+//go:embed templates/*.html
+var templatesFS embed.FS
+
+// Embedded rather than read from disk so the binary never depends on its
+// working directory or on the image copying an extra folder.
+var (
+	welcomeTemplate             = template.Must(template.ParseFS(templatesFS, "templates/welcome.html"))
+	registrationSuccessTemplate = template.Must(template.ParseFS(templatesFS, "templates/registration_success.html"))
+	teamInviteTemplate          = template.Must(template.ParseFS(templatesFS, "templates/team_invite.html"))
+)
 
 func Register(app *pocketbase.PocketBase) {
+	registerBootstrap(app)
 	registerUserHooks(app)
+	registerApplicationHooks(app)
 	registerTeamHooks(app)
+	registerParticipationHooks(app)
 	RegisterAPIRoutes(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {
+	app.OnRecordCreate("users").BindFunc(func(e *core.RecordEvent) error {
+		if e.Record.GetString("status") == "" {
+			e.Record.Set("status", StatusDraft)
+		}
+
+		// Staff need to see who is applying in order to review them, and
+		// PocketBase hides emails unless the record says otherwise. This
+		// exposes nothing wider: users.listRule and viewRule already restrict
+		// reads to the account's owner and to staff.
+		e.Record.Set("emailVisibility", true)
+
+		return e.Next()
+	})
+
+	// users.updateRule is "id = @request.auth.id", and `status` is an ordinary
+	// field of that collection, so without this guard any participant could
+	// PATCH their own record to VERIFIED and walk straight past staff review.
+	// PocketBase has no per-field rules, so it has to be enforced here.
+	//
+	// A participant may not move their own status *at all*: submitting goes
+	// through POST /api/applications/submit (see application.go), which checks
+	// completeness and saves the record itself. One door, not two.
+	app.OnRecordUpdateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
+		original, err := app.FindRecordById("users", e.Record.Id)
+		if err != nil {
+			return err
+		}
+
+		if original.GetString("status") == e.Record.GetString("status") || isStaff(e) {
+			return e.Next()
+		}
+
+		return apis.NewForbiddenError("Only staff can change the verification status", nil)
+	})
+
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
 		if err := createProfile(app, e.Record); err != nil {
 			return err
@@ -28,8 +80,16 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		if err := sendWelcomeEmail(app, e.Record.GetString("email")); err != nil {
 			log.Println("Failed to send welcome email:", err)
 		}
-		return nil
+		return e.Next()
 	})
+}
+
+// isStaff reports whether the request was made by an admin or a superuser.
+func isStaff(e *core.RecordRequestEvent) bool {
+	if e.HasSuperuserAuth() {
+		return true
+	}
+	return e.Auth != nil && e.Auth.Collection().Name == "admins"
 }
 
 func createProfile(app *pocketbase.PocketBase, user *core.Record) error {
@@ -51,6 +111,28 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
 		To:      []mail.Address{{Address: email}},
 		Subject: "Welcome!",
+		HTML:    body.String(),
+	})
+}
+
+// sendRegistrationSuccessEmail fires once, when a participant's application
+// actually moves from DRAFT to PENDING (see submitApplication in
+// application.go) — not on every draft save. The name comes from the profile
+// because that is where the form writes it; `users` only holds the login
+// identity.
+func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
+	var body bytes.Buffer
+	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
+		"Name":  profile.GetString("name"),
+		"Email": user.GetString("email"),
+	}); err != nil {
+		return err
+	}
+
+	return app.NewMailClient().Send(&mailer.Message{
+		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
+		To:      []mail.Address{{Address: user.GetString("email")}},
+		Subject: "Registration Successful",
 		HTML:    body.String(),
 	})
 }
@@ -82,9 +164,83 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 		}
 		return e.Next()
 	})
+
+	// On the model hooks, not the request hooks: joinTeamByCode saves with the
+	// model API, which does not run the request hooks at all, and every rule
+	// repeated there is a rule that can be forgotten by the next endpoint. This
+	// one holds on every path a team is written by, including paths not yet
+	// written.
+	teamSaveGuard := func(e *core.RecordEvent) error {
+		if err := checkLeaderNotMember(e.Record); err != nil {
+			return err
+		}
+		return e.Next()
+	}
+	app.OnRecordCreate("teams").BindFunc(teamSaveGuard)
+	app.OnRecordUpdate("teams").BindFunc(teamSaveGuard)
+
+	registerTeamJoinAPI(app)
 }
 
-func checkUserNotInTeam(app *pocketbase.PocketBase, userID, excludeTeamID string) error {
+// registerTeamJoinAPI exposes joining a team as its own endpoint rather than
+// opening teams.updateRule to non-members. updateRule is scoped to the leader
+// and existing members (see 1786722302_fix_teams.js), which is correct for
+// editing a team but leaves no path for a newcomer to add themselves — a
+// collection rule can't tell "joining with a valid code" apart from "editing
+// someone else's team", so joining gets its own narrow route instead.
+func registerTeamJoinAPI(app *pocketbase.PocketBase) {
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.POST("/api/teams/join/{code}", joinTeamByCode).Bind(apis.RequireAuth("users"))
+		return e.Next()
+	})
+}
+
+// joinTeamByCode adds the authenticated user to the team with the given code,
+// applying the same membership, participation and capacity rules a direct edit
+// would have. It saves the record with the model API, which does not run the
+// update-request hooks above, so every one of those rules is repeated here
+// rather than assumed.
+func joinTeamByCode(re *core.RequestEvent) error {
+	code := re.Request.PathValue("code")
+
+	teams, err := re.App.FindRecordsByFilter("teams", "code = {:code}", "", 1, 0,
+		map[string]any{"code": code})
+	if err != nil || len(teams) == 0 {
+		return re.NotFoundError("No team with that code", err)
+	}
+	team := teams[0]
+
+	if err := checkUserNotInTeam(re.App, re.Auth.Id, ""); err != nil {
+		return err
+	}
+
+	// Entering alone or waiting on a random placement closes this door, the
+	// same way it closes founding a team.
+	if err := checkNotDeclaredAlone(re.App, re.Auth.Id); err != nil {
+		return err
+	}
+
+	members := team.GetStringSlice("team_members")
+	if len(members)+1 >= MaxTeamSize {
+		return re.BadRequestError("Team is full", nil)
+	}
+
+	team.Set("team_members", append(members, re.Auth.Id))
+	if err := re.App.Save(team); err != nil {
+		return re.InternalServerError("Could not join team", err)
+	}
+
+	return re.JSON(http.StatusOK, team)
+}
+
+// findUserTeam returns the team a user leads or belongs to, or nil when they
+// have none. `excludeTeamID` skips one record, which is what lets an update to a
+// team ask "is this person in some *other* team".
+//
+// This is the one definition of membership. The roster endpoint reads it and the
+// guard below enforces it, so the two cannot drift into disagreeing about who is
+// on a team.
+func findUserTeam(app core.App, userID, excludeTeamID string) (*core.Record, error) {
 	filter := "leader = {:user} || team_members ~ {:user}"
 	params := map[string]any{"user": userID}
 
@@ -95,9 +251,42 @@ func checkUserNotInTeam(app *pocketbase.PocketBase, userID, excludeTeamID string
 
 	existing, err := app.FindRecordsByFilter("teams", filter, "-created", 1, 0, params)
 	if err != nil {
+		return nil, err
+	}
+	if len(existing) == 0 {
+		return nil, nil
+	}
+	return existing[0], nil
+}
+
+// checkLeaderNotMember refuses a team that also lists its own leader in
+// `team_members`. Nothing else stops that pairing: teams.updateRule lets the
+// leader edit their own record, and checkUserNotInTeam excludes the very team
+// being edited, so "add myself as a member" is an otherwise legal save that puts
+// one person on the team twice. The roster de-duplicates as well; this is the
+// end that keeps the state from being written in the first place.
+//
+// It is bound to the model save hooks rather than the request hooks, so it holds
+// for a model save as much as for a PATCH. Checking the record as it will be
+// saved covers both directions — adding the leader to the members and promoting
+// a member to leader.
+func checkLeaderNotMember(record *core.Record) error {
+	leader := record.GetString("leader")
+	if leader == "" {
+		return nil
+	}
+	if slices.Contains(record.GetStringSlice("team_members"), leader) {
+		return apis.NewBadRequestError("The leader is already on the team", nil)
+	}
+	return nil
+}
+
+func checkUserNotInTeam(app core.App, userID, excludeTeamID string) error {
+	existing, err := findUserTeam(app, userID, excludeTeamID)
+	if err != nil {
 		return err
 	}
-	if len(existing) > 0 {
+	if existing != nil {
 		// apis.NewBadRequestError replaces core.NewBadRequestError in v0.23+
 		return apis.NewBadRequestError("User is already in a team", nil)
 	}

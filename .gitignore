@@ -1,0 +1,12 @@
+.*/
+
+# Secrets read by docker-compose.yml
+.env
+.env.*
+!.env.example
+
+key.txt
+
+# Working notes and design docs stay local; only the README ships.
+*.md
+!README.md

@@ -77,8 +77,8 @@
 </script>
 
 <div class="flex flex-col items-center justify-center min-h-screen">
-    <video bind:this={video} class="hidden" />
-    <canvas bind:this={canvas} width={400} height={400} />
+    <video bind:this={video} class="hidden"></video>
+    <canvas bind:this={canvas} width={400} height={400}></canvas>
     {#if message}
         <p class="mt-4">{message}</p>
     {/if}
