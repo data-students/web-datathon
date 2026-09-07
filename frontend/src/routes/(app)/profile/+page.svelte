@@ -9,6 +9,7 @@
 	 * conditional rules and the saving all come from the same three modules, and
 	 * `extensions/application.go` remains the authority on completeness.
 	 */
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
@@ -67,6 +68,33 @@
 	const missing = $derived(missingFields(values));
 	const missingNames = $derived(new Set(missing.map((field) => field.name)));
 
+	// {#key step} rebuilds the card on every move, which drops focus to the
+	// document: a keyboard or screen-reader user lands back at the top nav and
+	// has to walk in again. The heading takes focus instead, and the step is
+	// announced, so the change is perceivable without seeing the bar move.
+	let heading = $state<HTMLElement | null>(null);
+
+	/** Which step holds a field. Consents are appended to the last one. */
+	function stepOf(name: string): number {
+		const index = steps.findIndex((section) => section.fields.some((entry) => entry.name === name));
+		return index === -1 ? steps.length - 1 : index;
+	}
+
+	/**
+	 * Naming a missing answer is not the same as getting back to it. Walking three
+	 * steps back from memory is where long forms lose people.
+	 */
+	async function goToField(name: string) {
+		const target = stepOf(name);
+		if (target !== step) {
+			step = target;
+			await tick();
+		}
+		const element = document.getElementById(`field-${name}`);
+		element?.focus();
+		element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
+
 	const sectionsFor = $derived(
 		registrationForm.map((section) => ({
 			id: section.id,
@@ -120,12 +148,18 @@
 	async function nextStep() {
 		await persist();
 		step = Math.min(step + 1, steps.length - 1);
-		window.scrollTo({ top: 0, behavior: 'smooth' });
+		await settleStep();
 	}
 
-	function previousStep() {
+	async function previousStep() {
 		step = Math.max(step - 1, 0);
+		await settleStep();
+	}
+
+	async function settleStep() {
 		window.scrollTo({ top: 0, behavior: 'smooth' });
+		await tick();
+		heading?.focus();
 	}
 </script>
 
@@ -136,7 +170,9 @@
 {#if isDraft}
 	<PortalShell title={p.createTitle} name={participant.fullName} sidebar={false}>
 		{#snippet lead()}
-			<p class="kicker mt-4 text-white/80">{p.stepOf(step + 1, steps.length)}</p>
+			<p class="kicker mt-4 text-white" aria-live="polite">
+				{p.stepOf(step + 1, steps.length)}
+			</p>
 			<!-- The comp's rule under the title. It is the only progress indicator
 			     on the screen, so it is the accessible one too. -->
 			<div
@@ -155,7 +191,10 @@
 		{/snippet}
 
 		{#key step}
-			<Card title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}>
+			<Card
+				title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}
+				bind:heading
+			>
 				<div class="flex flex-col gap-7">
 					{#each visibleFields(steps[step]) as field (field.name)}
 						<FormField
@@ -187,11 +226,19 @@
 				{/if}
 
 				{#if showMissing && missing.length && step === steps.length - 1}
-					<div class="rounded-tile mt-7 bg-paper-sunk p-5">
+					<div class="rounded-tile mt-7 bg-paper-sunk p-5" role="alert">
 						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
-						<ul class="mt-2 flex list-disc flex-col gap-1 pl-5 text-[0.9375rem] text-slate">
+						<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
 							{#each missing as field (field.name)}
-								<li>{formCopy.fields[field.name as keyof typeof formCopy.fields].label}</li>
+								<li>
+									<button
+										type="button"
+										onclick={() => goToField(field.name)}
+										class="text-left text-danger underline underline-offset-2"
+									>
+										{formCopy.fields[field.name as keyof typeof formCopy.fields].label}
+									</button>
+								</li>
 							{/each}
 						</ul>
 					</div>
