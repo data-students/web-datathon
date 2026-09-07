@@ -7,9 +7,44 @@ services:
     restart: unless-stopped
     ports:
       - "8090:8090"
+    environment:
+      # Required: the backend refuses to start without it.
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env - see .env.example}
+      - PB_AUTOMIGRATE=${PB_AUTOMIGRATE:-false}
+
+      # Applied on boot by backend/extensions/bootstrap.go. Anything left unset
+      # is left untouched, so the admin UI stays the source of truth for it.
+      - PB_SUPERUSER_EMAIL=${PB_SUPERUSER_EMAIL:-}
+      - PB_SUPERUSER_PASSWORD=${PB_SUPERUSER_PASSWORD:-}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - APP_NAME=${APP_NAME:-Datathon}
+      - APP_URL=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
+
+      # Defaults to the mailpit container below, so admin OTP codes and welcome
+      # emails work locally without an external mail account.
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_TLS=${SMTP_TLS:-false}
+      - MAIL_SENDER_ADDRESS=${MAIL_SENDER_ADDRESS:-no-reply@datathon.test}
+      - MAIL_SENDER_NAME=${MAIL_SENDER_NAME:-Datathon}
+
+      # Participant OAuth2. Until these are set there is no OAuth2 login.
+      - OAUTH_GOOGLE_CLIENT_ID=${OAUTH_GOOGLE_CLIENT_ID:-}
+      - OAUTH_GOOGLE_CLIENT_SECRET=${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      - OAUTH_GITHUB_CLIENT_ID=${OAUTH_GITHUB_CLIENT_ID:-}
+      - OAUTH_GITHUB_CLIENT_SECRET=${OAUTH_GITHUB_CLIENT_SECRET:-}
+
+      # Development only: opens password login for participants and seeds two
+      # test accounts. Must stay off in production.
+      - PB_DEV_SEED=${PB_DEV_SEED:-false}
+      - PB_DEV_PASSWORD=${PB_DEV_PASSWORD:-datathon123}
     volumes:
       - ./backend/pb_data:/app/pb_data
       - ./backend/pb_migrations:/app/pb_migrations
+    depends_on:
+      - mailpit
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:8090/api/health || exit 1
       interval: 5s
@@ -21,11 +56,24 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: sveltekit
+    restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
-      - POCKETBASE_URL=http://pocketbase:8090
-      - ORIGIN=http://localhost:3000
+      # Read by the SPA in the browser, so it must be reachable from the host —
+      # http://pocketbase:8090 only resolves inside this network.
+      - PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://127.0.0.1:8090}
+      - ORIGIN=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
     depends_on:
-      - pocketbase
+      pocketbase:
+        condition: service_healthy
 
+  # Local mail catcher: PocketBase delivers here and everything it sends is
+  # readable at http://localhost:8025. Nothing leaves the machine. A production
+  # deployment points the SMTP_* variables at a real server instead.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"

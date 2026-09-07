@@ -3,11 +3,14 @@ FROM oven/bun:1-alpine AS builder
 
 WORKDIR /app
 
+#Compila eines per buildejar el dockerfile del frontend
+RUN apk add --no-cache python3 make g++ 
+
 # Copy dependency files
 COPY package.json bun.lock* ./
 
 # Install dependencies (including devDependencies for build)
-RUN bun install --frozen-lockfile
+RUN bun install
 
 # Copy source code
 COPY . .

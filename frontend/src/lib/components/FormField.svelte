@@ -1,0 +1,287 @@
+<script lang="ts">
+	/**
+	 * One question, in whichever control its answer needs.
+	 *
+	 * Shape comes from `$lib/config/registration.ts`, words from `$lib/i18n`
+	 * keyed by the field's name. The component never contains a label, an option
+	 * reading or a hint of its own — that is what keeps the form bilingual.
+	 */
+	import { locale } from '$lib/i18n/index.svelte';
+	import { pb } from '$lib/utils/pocketbase';
+	import type { FormField } from '$lib/config/registration';
+	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
+	import Icon from '$lib/components/landing/Icon.svelte';
+
+	let {
+		field,
+		value = $bindable(),
+		file = $bindable(null),
+		invalid = false,
+		profile = null
+	}: {
+		field: FormField;
+		value: unknown;
+		file?: File | null;
+		/** Marked by the page when a submit found this answer missing. */
+		invalid?: boolean;
+		/** Needed to show a file that is already stored rather than only a new one. */
+		profile?: ProfilesResponse | null;
+	} = $props();
+
+	const t = $derived(locale.t.portal.form);
+	const copy = $derived(t.fields[field.name as keyof typeof t.fields]);
+	const label = $derived(copy?.label ?? field.name);
+	const help = $derived(field.help && copy && 'help' in copy ? copy.help : '');
+
+	const id = $derived(`field-${field.name}`);
+	const describedBy = $derived(help ? `${id}-help` : undefined);
+
+	/** The reading of a stored option value, falling back to the value itself. */
+	const optionMap = $derived(
+		(t.options as Record<string, Record<string, string> | undefined>)[field.name]
+	);
+	const read = (option: string) => optionMap?.[option] ?? option;
+
+	/**
+	 * The comp asks for a birthdate as day / month / year, and it is right to.
+	 * A native date input renders in the *browser's* locale, so a Catalan page on
+	 * an en-US Chrome asks for 03/14/2002 — and the one date on this form decides
+	 * whether somebody is old enough to enter. Three explicit parts are
+	 * unambiguous in every locale.
+	 */
+	const dateParts = $derived.by(() => {
+		const iso = typeof value === 'string' ? value.slice(0, 10) : '';
+		const [year = '', month = '', day = ''] = iso.split('-');
+		return { year, month, day };
+	});
+
+	const thisYear = new Date().getFullYear();
+	const years = Array.from({ length: 66 }, (_, i) => String(thisYear - 15 - i));
+	const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+	// Length follows the chosen month and year, so 31 February is never offered
+	// and a stored 31st is dropped rather than silently kept when the month
+	// changes under it.
+	const days = $derived.by(() => {
+		const { year, month } = dateParts;
+		const count = year && month ? new Date(Number(year), Number(month), 0).getDate() : 31;
+		return Array.from({ length: count }, (_, i) => String(i + 1).padStart(2, '0'));
+	});
+
+	/**
+	 * Written back only once all three are chosen: a half-built date would be
+	 * stored as a real one, and `missingFields` would stop reporting it.
+	 */
+	function setDatePart(part: 'year' | 'month' | 'day', next: string) {
+		const parts = { ...dateParts, [part]: next };
+
+		if (parts.year && parts.month && parts.day) {
+			const lastDay = new Date(Number(parts.year), Number(parts.month), 0).getDate();
+			if (Number(parts.day) > lastDay) parts.day = '';
+		}
+
+		value =
+			parts.year && parts.month && parts.day ? `${parts.year}-${parts.month}-${parts.day}` : '';
+	}
+
+	/** A file already on the record, so the field is not blank on a re-edit. */
+	const storedName = $derived(
+		(profile?.[field.name as keyof ProfilesResponse] as string | undefined) || ''
+	);
+	const storedUrl = $derived(profile && storedName ? pb.files.getURL(profile, storedName) : '');
+	const isImage = $derived(field.accept?.includes('image') ?? false);
+
+	function toggleOption(option: string, checked: boolean) {
+		const current = (value as string[]) ?? [];
+		value = checked ? [...current, option] : current.filter((entry) => entry !== option);
+	}
+</script>
+
+<div class="flex flex-col gap-2">
+	{#if field.kind === 'checkbox'}
+		<label class="flex items-start gap-3 text-[0.9375rem] leading-snug text-graphite">
+			<input
+				{id}
+				type="checkbox"
+				bind:checked={value as boolean}
+				aria-invalid={invalid ? 'true' : undefined}
+				class="mt-0.5 size-4 shrink-0 rounded-[4px] accent-teal-700"
+			/>
+			<span
+				>{label}{#if field.required}<span class="text-teal-700" aria-hidden="true">
+						*</span
+					>{/if}</span
+			>
+		</label>
+	{:else if field.kind === 'select' && field.display === 'radio'}
+		<fieldset>
+			<legend class="text-[0.9375rem] text-graphite">
+				{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+			</legend>
+			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+				{#each field.options ?? [] as option (option)}
+					<label class="flex items-center gap-2.5 text-[0.9375rem] text-slate">
+						<input
+							type="radio"
+							name={field.name}
+							value={option}
+							checked={value === option}
+							onchange={() => (value = option)}
+							class="size-4 accent-teal-700"
+						/>
+						{read(option)}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+	{:else if field.kind === 'multiselect'}
+		<fieldset>
+			<legend class="text-[0.9375rem] text-graphite">{label}</legend>
+			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+				{#each field.options ?? [] as option (option)}
+					<label class="flex items-center gap-2.5 text-[0.9375rem] text-slate">
+						<input
+							type="checkbox"
+							checked={((value as string[]) ?? []).includes(option)}
+							onchange={(event) => toggleOption(option, event.currentTarget.checked)}
+							class="size-4 rounded-[4px] accent-teal-700"
+						/>
+						{read(option)}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+	{:else}
+		<label for={id} class="text-[0.9375rem] text-graphite">
+			{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+		</label>
+
+		{#if field.kind === 'select'}
+			<div class="relative max-w-md">
+				<select
+					{id}
+					bind:value
+					aria-invalid={invalid ? 'true' : undefined}
+					aria-describedby={describedBy}
+					class="input w-full appearance-none pr-10"
+				>
+					<option value="">{t.none}</option>
+					{#each field.options ?? [] as option (option)}
+						<option value={option}>{read(option)}</option>
+					{/each}
+				</select>
+				<span
+					class="pointer-events-none absolute inset-y-0 right-4 grid place-items-center text-slate"
+					aria-hidden="true"
+				>
+					<Icon name="chevron-down" size="1rem" />
+				</span>
+			</div>
+		{:else if field.kind === 'textarea'}
+			<textarea
+				{id}
+				bind:value={value as string}
+				maxlength={field.maxLength}
+				aria-invalid={invalid ? 'true' : undefined}
+				aria-describedby={describedBy}
+				class="input w-full"
+			></textarea>
+		{:else if field.kind === 'file'}
+			<div class="flex flex-wrap items-center gap-3">
+				{#if isImage && (file || storedUrl)}
+					<img
+						src={file ? URL.createObjectURL(file) : storedUrl}
+						alt=""
+						class="size-16 rounded-full object-cover"
+						width="64"
+						height="64"
+					/>
+				{/if}
+
+				<label
+					class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-teal-700 px-4 text-[0.8125rem] font-medium text-white transition-colors hover:bg-teal-600"
+				>
+					<Icon name="upload" size="0.95rem" />
+					{locale.t.portal.profile.photo.upload}
+					<input
+						{id}
+						type="file"
+						accept={field.accept}
+						aria-describedby={describedBy}
+						onchange={(event) => (file = event.currentTarget.files?.[0] ?? null)}
+						class="sr-only"
+					/>
+				</label>
+
+				{#if file}
+					<span class="inline-flex items-center gap-2 text-[0.875rem] text-slate">
+						<Icon name="file" size="0.95rem" />
+						{file.name}
+					</span>
+					<button
+						type="button"
+						onclick={() => (file = null)}
+						class="text-[0.8125rem] text-teal-700 hover:underline"
+					>
+						{locale.t.portal.profile.photo.remove}
+					</button>
+				{:else if storedName}
+					<a
+						href={storedUrl}
+						target="_blank"
+						rel="noreferrer"
+						class="inline-flex items-center gap-2 text-[0.875rem] text-teal-700 hover:underline"
+					>
+						<Icon name="file" size="0.95rem" />
+						{storedName}
+					</a>
+				{/if}
+			</div>
+		{:else if field.kind === 'date'}
+			<!-- PocketBase stores "2002-03-14 00:00:00.000Z"; only the date half
+				     travels, and it is assembled from the three parts below. -->
+			<div class="flex flex-wrap gap-3">
+				{#each [{ key: 'day', list: days, label: t.date.day, id }, { key: 'month', list: months, label: t.date.month, id: `${id}-month` }, { key: 'year', list: years, label: t.date.year, id: `${id}-year` }] as part (part.key)}
+					<span class="flex flex-col gap-1.5">
+						<label for={part.id} class="kicker text-slate">{part.label}</label>
+						<select
+							id={part.id}
+							value={dateParts[part.key as 'day' | 'month' | 'year']}
+							onchange={(event) =>
+								setDatePart(part.key as 'day' | 'month' | 'year', event.currentTarget.value)}
+							aria-invalid={invalid ? 'true' : undefined}
+							aria-describedby={describedBy}
+							class="input w-[5.5rem] appearance-none text-center tabular-nums"
+						>
+							<option value="">--</option>
+							{#each part.list as option (option)}
+								<option value={option}>{option}</option>
+							{/each}
+						</select>
+					</span>
+				{/each}
+			</div>
+		{:else}
+			<input
+				{id}
+				type={field.kind === 'email' ? 'email' : field.kind === 'url' ? 'url' : 'text'}
+				bind:value={value as string}
+				maxlength={field.maxLength}
+				aria-invalid={invalid ? 'true' : undefined}
+				aria-describedby={describedBy}
+				class="input w-full max-w-md"
+			/>
+		{/if}
+	{/if}
+
+	{#if help}
+		<p id="{id}-help" class="text-[0.875rem] text-slate">{help}</p>
+	{/if}
+</div>
+
+<style>
+	/* aria-invalid is the state; the ring is how it reads. */
+	.input[aria-invalid='true'] {
+		border-color: var(--color-teal-700);
+		box-shadow: 0 0 0 3px rgba(33, 145, 140, 0.16);
+	}
+</style>
