@@ -160,7 +160,7 @@ export const en: Dictionary = {
 
 	contact: {
 		title: 'Get in touch',
-		body: "Whatever your question is, we are here to answer it. If you are a student with doubts about registration, a company interested in sponsoring us, or you simply want to send us ideas for future events, write to us without hesitation.",
+		body: 'Whatever your question is, we are here to answer it. If you are a student with doubts about registration, a company interested in sponsoring us, or you simply want to send us ideas for future events, write to us without hesitation.',
 		channels: {
 			general: 'General email',
 			sponsors: 'Sponsorship email',
@@ -471,7 +471,7 @@ export const en: Dictionary = {
 				heard_about_other: { label: 'Where did you hear about it?' },
 				comments: { label: 'Comments' },
 				photo: { label: 'Profile picture', help: 'PNG or JPG, up to 5 MB.' },
-				privacy_accepted_at: { label: 'I accept the privacy policy and the terms of use' },
+				privacy_accepted_at: { label: 'I accept the {privacy} and the {terms}' },
 				consent_catering: {
 					label: 'I allow my dietary and accessibility needs to be shared with the catering company'
 				},
@@ -534,6 +534,8 @@ export const en: Dictionary = {
 
 			date: { day: 'Day', month: 'Month', year: 'Year' },
 			none: '—',
+			requiredError: 'This answer is required',
+			policy: { privacy: 'privacy policy', terms: 'terms of use' },
 			optional: 'Optional'
 		},
 

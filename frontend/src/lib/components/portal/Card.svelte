@@ -12,13 +12,20 @@
 		title,
 		id,
 		children,
-		aside
+		aside,
+		heading = $bindable(null)
 	}: {
 		title: string;
 		id?: string;
 		children: Snippet;
 		/** Optional trailing control on the heading row, e.g. a status pill. */
 		aside?: Snippet;
+		/**
+		 * The heading element, for a caller that has to move focus to it — the
+		 * wizard rebuilds this card on every step and focus would otherwise fall
+		 * back to the document.
+		 */
+		heading?: HTMLElement | null;
 	} = $props();
 </script>
 
@@ -28,7 +35,9 @@
 >
 	<div class="flex flex-wrap items-start justify-between gap-4">
 		<h2
-			class="text-cooling text-[clamp(1.5rem,3vw,2.35rem)] leading-[1.1] font-medium tracking-[-0.03em]"
+			bind:this={heading}
+			tabindex="-1"
+			class="text-cooling text-[clamp(1.5rem,3vw,2.35rem)] leading-[1.1] font-medium tracking-[-0.03em] focus:outline-none"
 		>
 			{title}
 		</h2>
