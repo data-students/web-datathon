@@ -14,8 +14,17 @@
 			error = '';
 			challenge = null;
 
+			// `params.id` is optional in SvelteKit's types even on a route that
+			// declares it; this route cannot render without one.
+			const id = page.params.id;
+			if (!id) {
+				error = 'Challenge not found.';
+				loading = false;
+				return;
+			}
+
 			try {
-				const data = await pb.collection('challenges').getOne<ChallengesResponse>(page.params.id);
+				const data = await pb.collection('challenges').getOne<ChallengesResponse>(id);
 				challenge = data;
 
 				const match = data.link?.match(/github\.com\/([^/]+\/[^/?#]+)/);

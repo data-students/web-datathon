@@ -1,0 +1,129 @@
+> ⚠️ **Disclaimer / Warning:** This document is a translation of the original Catalan text provided for informational purposes only. In the event of any discrepancy, ambiguity, or conflict between this translation and the original Catalan version, the Catalan document remains the only legally valid and binding version.
+
+---
+
+# Datathon FME - Privacy Policy
+
+In compliance with current regulations on personal data protection, you are informed of the following aspects.
+
+## 1. DATA CONTROLLER
+
+Associació d'Estudiants de Dades (hereinafter, "AED"), with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain), is the Data Controller of your personal data.
+
+You can contact AED at the postal address indicated above or at the following email address for any queries, requests, or clarifications regarding the processing of your personal data: [hola@aed.cat](mailto:hola@aed.cat).
+
+## 2. WHAT PERSONAL DATA WE PROCESS AND HOW WE OBTAINED IT
+
+AED will process the following personal data: (i) any initial data you voluntarily provide related to a request to register as a participant, information requests made to our association, requests to participate in promotions, or requests to receive any of the services offered by AED (we will give you clear and precise instructions on the mandatory data you must provide in each form); (ii) any data that is subsequently generated or exchanged with Users in order for AED to fulfill your initial request; and (iii) any personal data you provide through social networks to manage your requests. This data will depend on the privacy settings of each participant and the use each participant makes of social networks, in addition to the privacy policies of the social networks in question.
+
+Below are the details of what personal data may be collected when you register as a Participant:
+
+- Identifying data: First name, last name, city, country, images, or videos of yourself.
+- Contact data: Email.
+- Data on personal characteristics: Gender, age, t-shirt size, and menu preferences.
+- Academic and professional data: CV, university, current studies, current year of studies.
+
+Below are the details of what personal data may be collected when you register as a Judge, Mentor, or Volunteer:
+
+- Identifying data: First name, last name, images or videos of yourself, links to social networks, and personal websites.
+- Contact data: Email and phone number.
+- Data on personal characteristics: Gender, t-shirt size, and menu preferences.
+
+Below are the details of what personal data may be collected when you register as a Sponsor:
+
+- Identifying data: First name, last name, address, postal code, and images or videos of the contact person or the Sponsor's employee.
+- Business contact data: Corporate email of the contact person or the Sponsor's employee. We also collect which company you are currently working at, as well as your job title.
+- Data on personal characteristics: Gender, t-shirt size, and menu preferences.
+
+Below are the details of what personal data is collected to verify if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
+
+- Identifying and contact data of the complainant: Name, email, telephone, etc.
+- Identifying and contact data of the participant/team accused of cheating: Name, email, telephone, etc.
+- Identifying data of other individuals suspected of being involved in the cheating.
+- Identifying data of other witnesses or individuals who suspect cheating.
+
+## 3. WHY WE PROCESS YOUR PERSONAL DATA
+
+When you subscribe to be the first to know when applications open, register as a Participant, register as a Volunteer, register as a Judge or Mentor, or register as "other attendees/users":
+
+- AED will process your personal data to manage and process the requests received from you, providing services before and during the event, whether for information, registration, participation in promotions, or the provision of services.
+- In addition, your personal data will be processed to send, including by electronic means, commercial communications about activities, services, or products offered by AED that are of a similar nature to those previously requested by you.
+
+When you register as a Sponsor:
+
+- Your business contact data will be processed for the sole purpose of maintaining the commercial, contractual, or collaborative relationships that the organizers have with the company, entity, or organization for which you work or collaborate.
+- In addition, your business contact data will be processed to send, including by electronic means, commercial communications about activities, services, or products offered by AED that are of a similar nature to those motivating the existing relationship between our entity and the company, entity, or organization for which you work or collaborate or to provide services before and during the event.
+
+When personal data is collected to check if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
+
+- AED will process your personal data to manage and process the request received from the complainant and carry out the investigation related to the cheating.
+
+Regarding images and videos of yourself:
+
+- AED will process your personal data to show, disseminate, and/or publish them for advertising purposes through any audiovisual and/or written medium (TV, press, internet, social networks, etc.) and on any advertising and media support (brochures, banners, panels, website, activity report, publications, reports, etc.).
+
+## 4. WHY WE ARE LAWFULLY ALLOWED TO PROCESS YOUR PERSONAL DATA
+
+When you subscribe to be the first to know when applications open, register as a Participant, register as a Volunteer, register as a Judge or Mentor, or register as "other attendees/users":
+
+- AED is legally authorized to process personal data to manage and process requests received from you, as this is necessary for AED to fulfill its contractual obligations regarding these requests.
+- Regarding commercial communications sent about activities, services, or products offered by AED of a similar nature to those previously requested or acquired by you, the processing of your personal data responds to a legitimate interest of AED, expressly recognized by data protection regulations as well as by regulations on information society services.
+- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [hola@aed.cat](mailto:hola@aed.cat).
+
+When you register as a Sponsor:
+
+- The processing of your business contact data relating to the maintenance of the relationship between the organizers and the company, entity, or organization for which you work or collaborate responds to a legitimate interest of our organization, specifically recognized in privacy regulations.
+- Regarding commercial communications sent about activities, services, or products offered by the organizers of a similar nature to those motivating the existing relationship between our entity and the company, entity, or organization for which you work or collaborate, the processing of your personal data responds to a legitimate interest of the organizers, expressly recognized by data protection regulations as well as by regulations on information society services.
+- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [datathon.fme@upc.edu](mailto:datathon.fme@upc.edu).
+
+When personal data is collected to check if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
+
+- AED is legally authorized to process personal data to manage and process the request received from the complainant and carry out the investigation related to cheating, as this is necessary for AED to fulfill its contractual obligations regarding these requests.
+
+Regarding images and videos of yourself:
+
+- AED is legally authorized to process your personal data to show, disseminate, and/or publish them because you have given your express consent.
+
+Regarding food preferences:
+
+- AED will process your personal data to manage the catering service because you have given your express consent.
+
+## 5. WHEN AND WHY WE MAY TRANSFER YOUR DATA TO THIRD PARTIES
+
+Your data may be transferred to the following recipients for these reasons:
+
+- Public Administrations: to comply with the legal obligations to which AED is subject based on its activity.
+- Accounting audit firms: to comply with the legal obligations of auditing accounts to which AED is subject due to its activity.
+- Law enforcement agencies: when our organization is obliged to provide information in compliance with a legal obligation.
+- Other event organizers: In this case, data may be transferred to the School of Mathematics and Statistics of the Universitat Politècnica de Catalunya.
+- Providers who need to access your personal data to provide the services that AED has contracted with them, and with whom AED has entered into confidentiality and data processing agreements that are necessary and mandatory according to data protection regulations.
+- We may share your CV with the sponsors participating in the specific event organized by AED in which you apply to participate. AED may transfer your data because you have given your consent.
+
+You will be duly informed if AED transfers personal data to other recipients in the future.
+
+## 6. INTERNATIONAL TRANSFERS OF DATA
+
+AED has contracted technological service providers located in countries that do not have data protection regulations equivalent to European ones ("Third Countries"). These service providers have signed the confidentiality and data processing agreements required by the regulations, which apply the necessary guarantees and safeguards to preserve your privacy.
+
+For more information about the guarantees for your privacy, you can contact AED at the electronic or postal addresses indicated above.
+
+## 7. DATA RETENTION PERIOD
+
+Your personal data will be stored as long as your relationship with AED remains in force and, once this relationship ends for any reason, during the applicable legal limitation periods. Once the relationship has ended, your data will be processed solely for the purpose of demonstrating compliance with the legal or contractual obligations of the company. Once these legal periods have been fulfilled, your data will be deleted or, alternatively, anonymized.
+
+## 8. WHAT YOUR RIGHTS ARE
+
+We inform you that you have the right to access your personal data, rectify inaccurate data, request its deletion when it is no longer necessary, object to or limit its processing, or request data portability, through the postal and electronic addresses indicated.
+
+In addition, if you consider that the processing of your personal data violates the regulations or your privacy rights, you can file a complaint:
+
+- To AED, through the electronic and postal addresses indicated.
+- To the Spanish Data Protection Agency (Agencia Española de Protección de Datos) through its electronic or postal addresses.
+
+## 9. NOTICE FOR MINORS
+
+AED informs you that minors under 14 years of age cannot register on this website and, therefore, cannot participate in promotional campaigns that AED may carry out in relation to its activity.
+
+In addition, you are informed that if you are over 14 years old but under 18, it is recommended that you inform your parents or legal guardians that you intend to access the website before doing so, so that they can explain the implications of our [Terms and Conditions](/condicions) and, specifically, of the Privacy Policy contained in this document, as well as clarify the possible uses that can be made of this website, without prejudice to the specific cases in which by law the parents or legal guardians of minors between 14 and 18 years old must give their consent for their personal data to be processed.
+
+**Last review:** September 19, 2024.

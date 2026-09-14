@@ -3,33 +3,30 @@ FROM oven/bun:1-alpine AS builder
 
 WORKDIR /app
 
-# Copy dependency files
+#Compila eines per buildejar el dockerfile del frontend
+RUN apk add --no-cache python3 make g++
+
 COPY package.json bun.lock* ./
+RUN bun install
 
-# Install dependencies (including devDependencies for build)
-RUN bun install --frozen-lockfile
-
-# Copy source code
 COPY . .
 
-# Build the application
+# The site is static: every PUBLIC_ variable is read while building and written
+# into the files, so it arrives as a build argument rather than as container
+# environment. Changing one means rebuilding the image.
+ARG PUBLIC_POCKETBASE_URL
+ARG PUBLIC_APP_URL
+ARG PUBLIC_REGISTRATION_OPEN=false
+ENV PUBLIC_POCKETBASE_URL=$PUBLIC_POCKETBASE_URL \
+	PUBLIC_APP_URL=$PUBLIC_APP_URL \
+	PUBLIC_REGISTRATION_OPEN=$PUBLIC_REGISTRATION_OPEN
+
 RUN bun run build
 
-# Run stage
-FROM oven/bun:1-alpine
+# Serve stage: files only, no runtime of our own.
+FROM nginx:1.27-alpine
 
-WORKDIR /app
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/build /usr/share/nginx/html
 
-# Copy built artifacts and package.json
-# Bun adapter builds to build/index.js usually (or just build/)
-COPY --from=builder /app/build ./build
-COPY --from=builder /app/package.json ./package.json
-
-# Install production dependencies (if any runtime specific ones are needed, but adapter-bun usually bundles)
-RUN bun install --production
-
-# Expose port (Bun adapter defaults to 3000)
 EXPOSE 3000
-
-# Start the application
-CMD ["bun", "build/index.js"]

@@ -1,211 +1,299 @@
 <script lang="ts">
-	import { pb } from '$lib/utils/pocketbase';
-	import { user } from '$lib/stores/auth';
-	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
-	import { ProfilesUniversityOptions, ProfilesDegreeOptions, ProfilesDietOptions } from '$lib/utils/pocketbase-types';
+	/**
+	 * The registration form and the profile editor: the same questions, so the
+	 * same screen, in the two shapes the comps draw.
+	 *
+	 * DRAFT gets the wizard — four steps, a bar, one job, no sidebar. Everyone
+	 * else gets the editor — every section stacked, anchored from the sidebar,
+	 * one Save. The difference is presentation only: the field list, the
+	 * conditional rules and the saving all come from the same three modules, and
+	 * `extensions/application.go` remains the authority on completeness.
+	 */
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { locale } from '$lib/i18n/index.svelte';
+	import { participant } from '$lib/stores/participant.svelte';
+	import {
+		emptyFileMap,
+		missingFields,
+		saveProfile,
+		submitApplication,
+		toFormValues
+	} from '$lib/application';
+	import {
+		isFieldActive,
+		registrationForm,
+		type FormSection,
+		type FormValues
+	} from '$lib/config/registration';
+	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import PortalShell from '$lib/components/portal/PortalShell.svelte';
+	import Card from '$lib/components/portal/Card.svelte';
+	import FormField from '$lib/components/FormField.svelte';
+	import Pill from '$lib/components/landing/Pill.svelte';
 
-	let profile = $state<ProfilesResponse | null>(null);
-	let loading = $state(true);
-	let saving = $state(false);
-	let message = $state('');
-	let name = $state('');
-	let linkedIn = $state('');
-	let github = $state('');
-	let university = $state('');
-	let degree = $state('');
-	let enrollment = $state('');
-	let diet = $state<string[]>([]);
-	let photoFile = $state<File | null>(null);
-	let cvFile = $state<File | null>(null);
+	const t = $derived(locale.t);
+	const p = $derived(t.portal.profile);
+	const formCopy = $derived(t.portal.form);
 
-	const universityOptions = Object.values(ProfilesUniversityOptions);
-	const degreeOptions = Object.values(ProfilesDegreeOptions);
-	const dietOptions = Object.values(ProfilesDietOptions);
+	const isDraft = $derived(participant.status === UsersStatusOptions.DRAFT);
 
+	/**
+	 * The comp's wizard runs in four steps. `consents` is not one of them — it is
+	 * the tail of the last step, which is where the comp puts the privacy tick.
+	 */
+	const steps = $derived(registrationForm.filter((section) => section.id !== 'consents'));
+	const consents = $derived(registrationForm.find((section) => section.id === 'consents'));
+
+	let values = $state<FormValues>({});
+	let files = $state(emptyFileMap());
+	let step = $state(0);
+	let busy = $state(false);
+	let notice = $state('');
+	let error = $state('');
+	let showMissing = $state(false);
+
+	// The profile arrives with the layout's load, which may land after this page
+	// mounts; re-seeding on identity keeps the form in step without clobbering
+	// what is being typed.
+	let seededFor = $state<string | null>(null);
 	$effect(() => {
-		loadProfile();
+		const id = participant.profile?.id ?? (participant.loading ? null : 'none');
+		if (!id || seededFor === id) return;
+		values = toFormValues(participant.profile);
+		files = emptyFileMap();
+		seededFor = id;
 	});
 
-	async function loadProfile() {
+	const missing = $derived(missingFields(values));
+	const missingNames = $derived(new Set(missing.map((field) => field.name)));
+
+	// {#key step} rebuilds the card on every move, which drops focus to the
+	// document: a keyboard or screen-reader user lands back at the top nav and
+	// has to walk in again. The heading takes focus instead, and the step is
+	// announced, so the change is perceivable without seeing the bar move.
+	let heading = $state<HTMLElement | null>(null);
+
+	/** Which step holds a field. Consents are appended to the last one. */
+	function stepOf(name: string): number {
+		const index = steps.findIndex((section) => section.fields.some((entry) => entry.name === name));
+		return index === -1 ? steps.length - 1 : index;
+	}
+
+	/**
+	 * Naming a missing answer is not the same as getting back to it. Walking three
+	 * steps back from memory is where long forms lose people.
+	 */
+	async function goToField(name: string) {
+		const target = stepOf(name);
+		if (target !== step) {
+			step = target;
+			await tick();
+		}
+		const element = document.getElementById(`field-${name}`);
+		element?.focus();
+		element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
+
+	const sectionsFor = $derived(
+		registrationForm.map((section) => ({
+			id: section.id,
+			label: formCopy.sections[section.id as keyof typeof formCopy.sections]
+		}))
+	);
+
+	const visibleFields = (section: FormSection) =>
+		section.fields.filter((field) => isFieldActive(field, values));
+
+	async function persist(): Promise<boolean> {
+		busy = true;
+		error = '';
+		notice = '';
 		try {
-			loading = true;
-			const userId = $user?.id;
-			if (!userId) return;
-
-			const records = await pb.collection('profiles').getFullList<ProfilesResponse>({
-				filter: `uid="${userId}"`
-			});
-
-			if (records.length > 0) {
-				profile = records[0];
-				name = profile.name || '';
-				linkedIn = profile.linkedIn || '';
-				github = profile.github || '';
-				university = profile.university || '';
-				degree = profile.degree || '';
-				enrollment = profile.enrollment || '';
-				diet = profile.diet || [];
-			}
-		} catch (error) {
-			console.error('Error loading profile:', error);
-			message = 'Error loading profile';
+			await saveProfile(participant.user!.id, participant.profile?.id ?? null, values, files);
+			await participant.refresh();
+			files = emptyFileMap();
+			return true;
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			return false;
 		} finally {
-			loading = false;
+			busy = false;
 		}
 	}
 
-	async function handleSubmit(e: SubmitEvent) {
-		e.preventDefault();
+	async function onSave() {
+		if (await persist()) notice = p.saved;
+	}
+
+	async function onSubmit() {
+		showMissing = true;
+		if (missing.length) return;
+		if (!(await persist())) return;
+
+		busy = true;
 		try {
-			saving = true;
-			message = '';
-
-			const formData = new FormData();
-			formData.append('name', name);
-			formData.append('linkedIn', linkedIn);
-			formData.append('github', github);
-			formData.append('university', university);
-			formData.append('degree', degree);
-			formData.append('enrollment', enrollment);
-			diet.forEach((d) => formData.append('diet', d));
-			photoFile && formData.append('photo', photoFile);
-			cvFile && formData.append('cv', cvFile);
-
-			if (profile) {
-				await pb.collection('profiles').update(profile.id, formData);
-			} else {
-				formData.append('uid', $user?.id || '');
-				await pb.collection('profiles').create(formData);
-			}
-
-			message = 'Profile saved successfully!';
-			await loadProfile();
-		} catch (error) {
-			console.error('Error saving profile:', error);
-			message = 'Error saving profile';
+			await submitApplication();
+			await participant.refresh();
+			await goto('/verification');
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : t.portal.common.error;
 		} finally {
-			saving = false;
+			busy = false;
 		}
 	}
 
-	async function handleDelete() {
-		if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) return;
-		try {
-			const userId = $user?.id;
-			if (!userId) return;
-			await pb.collection('users').delete(userId);
-			pb.authStore.clear();
-			window.location.href = '/';
-		} catch (error) {
-			console.error('Error deleting account:', error);
-			message = 'Error deleting account';
-		}
+	// Saving between steps means a half-filled form survives a closed tab. The
+	// server accepts an incomplete profile; only submitting is gated.
+	async function nextStep() {
+		await persist();
+		step = Math.min(step + 1, steps.length - 1);
+		await settleStep();
+	}
+
+	async function previousStep() {
+		step = Math.max(step - 1, 0);
+		await settleStep();
+	}
+
+	async function settleStep() {
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+		await tick();
+		heading?.focus();
 	}
 </script>
 
-<div>
-	<h1>Profile Editor</h1>
+<svelte:head>
+	<title>{isDraft ? p.createTitle : p.title} — Datathon FME</title>
+</svelte:head>
 
-	{#if loading}
-		<p>Loading...</p>
-	{:else}
-		<form onsubmit={handleSubmit}>
-			<div>
-				<label for="name">Name</label>
-				<input type="text" id="name" bind:value={name} />
+{#if isDraft}
+	<PortalShell title={p.createTitle} name={participant.fullName} sidebar={false}>
+		{#snippet lead()}
+			<p class="kicker mt-4 text-white" aria-live="polite">
+				{p.stepOf(step + 1, steps.length)}
+			</p>
+			<!-- The comp's rule under the title. It is the only progress indicator
+			     on the screen, so it is the accessible one too. -->
+			<div
+				class="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-white/30"
+				role="progressbar"
+				aria-valuenow={step + 1}
+				aria-valuemin="1"
+				aria-valuemax={steps.length}
+				aria-label={p.createTitle}
+			>
+				<div
+					class="h-full rounded-full bg-white transition-[width] duration-500 ease-out-expo"
+					style="width: {((step + 1) / steps.length) * 100}%"
+				></div>
 			</div>
+		{/snippet}
 
-			<div>
-				<label for="university">University</label>
-				<select id="university" bind:value={university}>
-					<option value="">Select university</option>
-					{#each universityOptions as option (option)}
-						<option value={option}>{option}</option>
-					{/each}
-				</select>
-			</div>
-
-			<div>
-				<label for="degree">Degree</label>
-				<select id="degree" bind:value={degree}>
-					<option value="">Select degree</option>
-					{#each degreeOptions as option (option)}
-						<option value={option}>{option}</option>
-					{/each}
-				</select>
-			</div>
-
-			<div>
-				<label for="enrollment">Enrollment Date</label>
-				<input type="date" id="enrollment" bind:value={enrollment} />
-			</div>
-
-			<div>
-				<label for="linkedIn">LinkedIn</label>
-				<input type="url" id="linkedIn" bind:value={linkedIn} placeholder="https://linkedin.com/in/yourprofile" />
-			</div>
-
-			<div>
-				<label for="github">GitHub</label>
-				<input type="url" id="github" bind:value={github} placeholder="https://github.com/yourusername" />
-			</div>
-
-			<div>
-				<p>Dietary Restrictions</p>
-				{#each dietOptions as option (option)}
-					<label>
-						<input
-							type="checkbox"
-							checked={diet.includes(option)}
-							onchange={(e) => {
-								diet = e.currentTarget.checked 
-									? [...diet, option] 
-									: diet.filter(d => d !== option);
-							}}
+		{#key step}
+			<Card
+				title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}
+				bind:heading
+			>
+				<div class="flex flex-col gap-7">
+					{#each visibleFields(steps[step]) as field (field.name)}
+						<FormField
+							{field}
+							bind:value={values[field.name]}
+							bind:file={files[field.name]}
+							invalid={showMissing && missingNames.has(field.name)}
+							profile={participant.profile}
 						/>
-						{option}
-					</label>
-				{/each}
-			</div>
+					{/each}
 
-			<div>
-				<label for="photo">Profile Photo</label>
-				<input
-					type="file"
-					id="photo"
-					accept="image/*"
-					onchange={(e) => photoFile = e.currentTarget.files?.[0] || null}
-				/>
-				{#if profile?.photo}
-					<p>Current: {profile.photo}</p>
+					{#if step === steps.length - 1 && consents}
+						<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
+							{#each visibleFields(consents) as field (field.name)}
+								<FormField
+									{field}
+									bind:value={values[field.name]}
+									bind:file={files[field.name]}
+									invalid={showMissing && missingNames.has(field.name)}
+									profile={participant.profile}
+								/>
+							{/each}
+						</div>
+					{/if}
+				</div>
+
+				{#if error}
+					<p role="alert" class="mt-7 text-[0.9375rem] text-graphite">{error}</p>
 				{/if}
-			</div>
 
-			<div>
-				<label for="cv">CV (PDF or Image)</label>
-				<input
-					type="file"
-					id="cv"
-					accept=".pdf,image/*"
-					onchange={(e) => cvFile = e.currentTarget.files?.[0] || null}
-				/>
-				{#if profile?.cv}
-					<p>Current: {profile.cv}</p>
+				{#if showMissing && missing.length && step === steps.length - 1}
+					<div class="rounded-tile mt-7 bg-paper-sunk p-5" role="alert">
+						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
+						<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
+							{#each missing as field (field.name)}
+								<li>
+									<button
+										type="button"
+										onclick={() => goToField(field.name)}
+										class="text-left text-danger underline underline-offset-2"
+									>
+										{formCopy.fields[field.name as keyof typeof formCopy.fields].label}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
 				{/if}
-			</div>
 
-			<button type="submit" disabled={saving}>
-				{saving ? 'Saving...' : 'Save Profile'}
-			</button>
+				<div class="mt-9 flex flex-wrap items-center gap-3">
+					{#if step > 0}
+						<Pill variant="outline" onclick={previousStep} disabled={busy}>{p.back}</Pill>
+					{/if}
 
-			<button type="button" onclick={handleDelete}>
-				Delete Account
-			</button>
+					{#if step < steps.length - 1}
+						<Pill variant="dark" onclick={nextStep} disabled={busy}>{p.next}</Pill>
+					{:else}
+						<Pill variant="dark" onclick={onSubmit} disabled={busy}>
+							{busy ? p.submitting : p.submit}
+						</Pill>
+						{#if missing.length}
+							<span class="text-[0.875rem] text-slate">{p.incomplete(missing.length)}</span>
+						{/if}
+					{/if}
+				</div>
+			</Card>
+		{/key}
+	</PortalShell>
+{:else}
+	<PortalShell title={p.title} name={participant.fullName} sections={sectionsFor}>
+		{#each registrationForm as section (section.id)}
+			<Card id={section.id} title={formCopy.sections[section.id as keyof typeof formCopy.sections]}>
+				<div class="flex flex-col gap-7">
+					{#each visibleFields(section) as field (field.name)}
+						<FormField
+							{field}
+							bind:value={values[field.name]}
+							bind:file={files[field.name]}
+							profile={participant.profile}
+						/>
+					{/each}
+				</div>
+			</Card>
+		{/each}
 
-			{#if message}
-				<p>{message}</p>
+		<!-- Sticky, because the editor is five cards long and the save must not be
+		     something you scroll to find. -->
+		<div
+			class="rounded-card sticky bottom-4 flex flex-wrap items-center gap-4 border border-black/[0.06] bg-white/90 px-6 py-4 shadow-[0_10px_30px_-18px_rgba(4,10,11,0.4)] backdrop-blur-md"
+		>
+			<Pill variant="dark" onclick={onSave} disabled={busy}>
+				{busy ? p.saving : p.save}
+			</Pill>
+			{#if notice}
+				<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
 			{/if}
-		</form>
-	{/if}
-</div>
-
+			{#if error}
+				<span role="alert" class="text-[0.9375rem] text-graphite">{error}</span>
+			{/if}
+		</div>
+	</PortalShell>
+{/if}

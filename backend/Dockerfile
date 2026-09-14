@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM golang:1.22-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
@@ -18,7 +18,8 @@ RUN apk add --no-cache ca-certificates libc6-compat
 
 WORKDIR /app
 
-# Copy the binary from the builder stage
+# Only the binary: the email templates in extensions/templates are
+# //go:embed-ed into it, so the image needs no template directory.
 COPY --from=builder /app/pocketbase .
 
 RUN chmod +x /app/pocketbase

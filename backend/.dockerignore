@@ -1,0 +1,6 @@
+# The database is a runtime volume, never image content.
+pb_data
+.env
+.env.*
+!.env.example
+Dockerfile
