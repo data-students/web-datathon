@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { pb, refreshAuth } from '$lib/utils/pocketbase';
+import { REGISTRATION_OPEN } from '$lib/config/site';
 
 export interface GuardOptions {
 	/** Reactive predicate — read the auth stores inside it. */
@@ -20,11 +21,20 @@ export interface GuardOptions {
  *
  * `ready` stays false until access is settled, so a layout can withhold its
  * children instead of flashing protected content before the redirect lands.
+ *
+ * While registration is closed every guarded route sends the visitor home,
+ * whoever they are: sign-in, portal and staff screens all need a backend, and a
+ * public-site-only build does not have one.
  */
 export function createGuard({ allowed, redirectTo, verifySession = false }: GuardOptions) {
 	let ready = $state(false);
 
 	$effect(() => {
+		if (!REGISTRATION_OPEN) {
+			goto('/', { replaceState: true });
+			return;
+		}
+
 		if (!allowed()) {
 			ready = false;
 			goto(redirectTo, { replaceState: true });
