@@ -1,14 +1,15 @@
 <script lang="ts">
 	/**
-	 * Mounts the data landscape and keeps it cheap.
+	 * Mounts the hero art and keeps it cheap.
 	 *
 	 * Three things decide what actually runs: the visitor's motion preference (one
-	 * still frame, no loop), the viewport width (a phone gets half the rows), and
-	 * whether the hero is on screen at all — scrolling past it stops the loop, so
-	 * the rest of the page never competes with a canvas nobody can see.
+	 * still frame, no loop), the viewport width (a phone gets the cheaper grid),
+	 * and whether the hero is on screen at all — scrolling past it stops the loop,
+	 * so the rest of the page never competes with a canvas nobody can see.
 	 */
 	import { onMount } from 'svelte';
-	import { Terrain, type Quality } from '$lib/hero/terrain';
+	import { Eixample } from '$lib/hero/eixample';
+	import type { Quality } from '$lib/hero/canvas';
 
 	let { label }: { label: string } = $props();
 
@@ -19,23 +20,23 @@
 		const pick = (): Quality =>
 			reduced.matches ? 'still' : window.innerWidth < 768 ? 'low' : 'high';
 
-		let terrain = new Terrain(canvas, pick());
-		terrain.resize();
-		terrain.start();
+		let art = new Eixample(canvas, pick());
+		art.resize();
+		art.start();
 
 		// A quality change means a different renderer, not a different setting.
 		const rebuild = () => {
-			terrain.destroy();
-			terrain = new Terrain(canvas, pick());
-			terrain.resize();
-			if (visible) terrain.start();
+			art.destroy();
+			art = new Eixample(canvas, pick());
+			art.resize();
+			if (visible) art.start();
 		};
 
 		let visible = true;
 		const io = new IntersectionObserver(
 			([entry]) => {
 				visible = entry.isIntersecting;
-				visible ? terrain.start() : terrain.stop();
+				visible ? art.start() : art.stop();
 			},
 			{ threshold: 0 }
 		);
@@ -47,7 +48,7 @@
 			if (next !== quality) {
 				quality = next;
 				rebuild();
-			} else terrain.resize();
+			} else art.resize();
 		});
 		ro.observe(canvas);
 
@@ -59,7 +60,7 @@
 		return () => {
 			io.disconnect();
 			ro.disconnect();
-			terrain.destroy();
+			art.destroy();
 		};
 	});
 </script>

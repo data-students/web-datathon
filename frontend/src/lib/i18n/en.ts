@@ -36,7 +36,8 @@ export const en: Dictionary = {
 	hero: {
 		dateline: '6th edition · Barcelona · 14–15 November 2026',
 		lede: 'Connect, innovate and turn the world of data on its head, building bridges between strategy and technical creativity to redefine the way we understand the world.',
-		artAlt: 'Animated data surface: turquoise contour lines and amber traces on black',
+		artAlt:
+			"Animated plan of Barcelona's Eixample in perspective: the grid swells in the distance and settles into chamfered blocks crossed by the Diagonal, on black",
 		stats: [
 			{ value: '€2000', label: 'In prizes' },
 			{ value: '+400', label: 'Participants' },
@@ -95,22 +96,12 @@ export const en: Dictionary = {
 		schedule: {
 			n: '01',
 			title: 'Schedule',
-			body: "Don't miss a thing of the weekend. Check here every activity and workshop on the programme so you can get the most out of the experience.",
+			body: 'Opening, workshops, mentoring, activities and the prize-giving: the whole weekend, hour by hour.',
 			cta: 'Download schedule',
 			ctaPending: 'Coming soon',
 			panel: {
-				status: 'Programme in progress',
-				duration: '48 h',
-				span: 'From Saturday 14 to Sunday 15 November',
-				listTitle: "What's in it",
-				items: [
-					'Opening and the three challenge briefings',
-					'Technical workshops',
-					'Mentors on hand all weekend',
-					'Activities and networking',
-					'Presentations and prizes'
-				],
-				note: 'We are still locking the timings. The full programme will be published on this page.'
+				headline: "We're cooking it up!",
+				body: "We're fitting the last pieces together so you don't miss a minute. The moment it's ready, it lands right here. Stay tuned!"
 			}
 		},
 		about: {
