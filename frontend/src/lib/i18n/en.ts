@@ -200,7 +200,18 @@ export const en: Dictionary = {
 			submit: 'Send',
 			submitHint: 'This opens your email client with the message ready to send.',
 			required: 'This field is required',
-			invalidEmail: 'Enter a valid email address'
+			invalidEmail: 'Enter a valid email address',
+			fallback: {
+				title: "Your email app didn't open?",
+				body: (to: string) =>
+					`Open the ready-made message wherever you read your email, or copy it and send it to ${to}.`,
+				gmail: 'Open in Gmail',
+				outlook: 'Open in Outlook',
+				copy: 'Copy the message',
+				copied: 'Copied!',
+				to: 'To',
+				subject: 'Subject'
+			}
 		}
 	},
 

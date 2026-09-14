@@ -211,7 +211,19 @@ export const ca = {
 			// instead of pretending to POST somewhere.
 			submitHint: "S'obrirà el teu client de correu amb el missatge redactat.",
 			required: 'Aquest camp és obligatori',
-			invalidEmail: 'Escriu una adreça de correu vàlida'
+			invalidEmail: 'Escriu una adreça de correu vàlida',
+			// Shown after a valid submit: a mailto link opens nothing without a mail app.
+			fallback: {
+				title: "No s'ha obert el teu correu?",
+				body: (to: string) =>
+					`Obre el missatge ja redactat on facis servir el correu, o copia'l i envia'l a ${to}.`,
+				gmail: 'Obre a Gmail',
+				outlook: 'Obre a Outlook',
+				copy: 'Copia el missatge',
+				copied: 'Copiat!',
+				to: 'Per a',
+				subject: 'Assumpte'
+			}
 		}
 	},
 
