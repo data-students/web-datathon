@@ -1,0 +1,16 @@
+.*/
+
+# Secrets read by docker-compose.yml
+.env
+.env.*
+!.env.example
+
+key.txt
+
+# Working notes and design docs stay local; only the README ships.
+*.md
+!README.md
+# ...and the legal texts, which are not notes: they are content the app imports
+# with `?raw` and renders at /privacitat, /condicions and /avis-legal. Ignored,
+# they would be missing from a fresh clone and the build would fail.
+!frontend/src/lib/policies/**/*.md

@@ -1,0 +1,271 @@
+/**
+ * Single source of truth for the registration form's *shape*.
+ *
+ * The pages render whatever is listed here, so adding or reordering a question
+ * is a change to this file alone — including when the design is rebuilt. The
+ * option lists come from the generated `pocketbase-types.ts` enums rather than
+ * being retyped, so they cannot drift from the schema.
+ *
+ * Words are not here. A field's label, its help text and the reading of each of
+ * its options live in `$lib/i18n` under `portal.form`, keyed by the field's
+ * `name` — this form is participant-facing, and participant-facing copy is
+ * Catalan and English, never one hardcoded language. `Dictionary` is typed off
+ * the Catalan file, so a field added here without copy fails the build.
+ *
+ * The rules below (`required`, `when`) exist for the form's own UX. The
+ * authoritative copy lives in the backend, in `extensions/application.go`;
+ * nothing here is the only thing standing between a bad value and the database.
+ */
+
+import {
+	ProfilesDietOptions,
+	ProfilesFirstHackathonOptions,
+	ProfilesGenderOptions,
+	ProfilesHeardAboutOptions,
+	ProfilesShirtSizeOptions,
+	ProfilesStudyLevelOptions,
+	ProfilesStudyYearOptions,
+	ProfilesUniversityOptions
+} from '$lib/utils/pocketbase-types';
+
+/** Mirrors `studyLevelRecentGraduate` in extensions/application.go. */
+export const RECENT_GRADUATE = ProfilesStudyLevelOptions.RECENT_GRADUATE;
+
+/** The value that pairs a select with its free-text "please specify" field. */
+export const OPTION_OTHER = 'OTHER';
+
+export type FieldKind =
+	| 'text'
+	| 'textarea'
+	| 'select'
+	| 'multiselect'
+	| 'date'
+	| 'email'
+	| 'url'
+	| 'file'
+	| 'checkbox';
+
+/** The answers so far, keyed by field name. */
+export type FormValues = Record<string, unknown>;
+
+export interface FormField {
+	/** Also the copy key: `t.portal.form.fields[name]`. */
+	name: string;
+	kind: FieldKind;
+	required?: boolean;
+	options?: readonly string[];
+	maxLength?: number;
+	accept?: string;
+	/** Set when the field has help text under it in `t.portal.form.fields`. */
+	help?: boolean;
+	/**
+	 * How a `select` is drawn. The comps put the short, closed lists on radios
+	 * you can read at a glance and the long ones behind a dropdown; this is that
+	 * distinction, not a styling flag.
+	 */
+	display?: 'radio';
+	/** Shown only when this returns true; when hidden it is never required. */
+	when?: (values: FormValues) => boolean;
+}
+
+export interface FormSection {
+	/** Copy key: `t.portal.form.sections[id]`. Also the wizard step's anchor. */
+	id: string;
+	fields: readonly FormField[];
+}
+
+const stillStudying = (values: FormValues) =>
+	!!values.study_level && values.study_level !== RECENT_GRADUATE;
+
+const options = (enumObject: Record<string, string>) => Object.values(enumObject);
+
+export const registrationForm: readonly FormSection[] = [
+	{
+		id: 'personal',
+		fields: [
+			// Not part of what makes an application complete — `application.go`
+			// never asks for it — but it is a question on this form, so it is
+			// declared here with the rest.
+			{ name: 'photo', kind: 'file', accept: 'image/png,image/jpeg', help: true },
+			{ name: 'name', kind: 'text', required: true, maxLength: 150 },
+			{
+				name: 'birthdate',
+				kind: 'date',
+				required: true,
+				help: true
+			},
+			{
+				name: 'gender',
+				kind: 'select',
+				display: 'radio',
+				required: true,
+				options: options(ProfilesGenderOptions)
+			},
+			{
+				name: 'country',
+				kind: 'text',
+				required: true,
+				maxLength: 2,
+				help: true
+			},
+			{ name: 'city', kind: 'text', required: true, maxLength: 100 }
+		]
+	},
+	{
+		id: 'academic',
+		fields: [
+			{
+				name: 'study_level',
+				kind: 'select',
+				required: true,
+				options: options(ProfilesStudyLevelOptions)
+			},
+			{
+				name: 'email_academic',
+				kind: 'email',
+				required: true,
+				when: stillStudying
+			},
+			{
+				name: 'university',
+				kind: 'select',
+				required: true,
+				options: options(ProfilesUniversityOptions)
+			},
+			{
+				name: 'university_other',
+				kind: 'text',
+				required: true,
+				maxLength: 150,
+				when: (values) => values.university === OPTION_OTHER
+			},
+			{
+				name: 'degree_raw',
+				kind: 'text',
+				required: true,
+				maxLength: 200
+			},
+			{
+				name: 'study_year',
+				kind: 'select',
+				required: true,
+				options: options(ProfilesStudyYearOptions),
+				when: stillStudying
+			}
+		]
+	},
+	{
+		id: 'experience',
+		fields: [
+			{
+				name: 'first_hackathon',
+				kind: 'select',
+				display: 'radio',
+				required: true,
+				options: options(ProfilesFirstHackathonOptions)
+			},
+			{
+				name: 'skill_level',
+				kind: 'textarea',
+				required: true,
+				maxLength: 500
+			},
+			{
+				name: 'motivation',
+				kind: 'textarea',
+				required: true,
+				maxLength: 1000
+			},
+			{ name: 'cv', kind: 'file', accept: '.pdf', help: true },
+			{ name: 'linkedIn', kind: 'url' },
+			{ name: 'github', kind: 'url' },
+			{
+				name: 'projects',
+				kind: 'textarea',
+				maxLength: 1000,
+				help: true
+			}
+		]
+	},
+	{
+		id: 'logistics',
+		fields: [
+			{
+				name: 'shirt_size',
+				kind: 'select',
+				display: 'radio',
+				required: true,
+				options: options(ProfilesShirtSizeOptions)
+			},
+			{
+				name: 'diet',
+				kind: 'multiselect',
+				options: options(ProfilesDietOptions)
+			},
+			{
+				name: 'dietary_notes',
+				kind: 'textarea',
+				maxLength: 500
+			},
+			{
+				name: 'accessibility_notes',
+				kind: 'textarea',
+				maxLength: 500
+			},
+			{
+				name: 'heard_about',
+				kind: 'select',
+				required: true,
+				options: options(ProfilesHeardAboutOptions)
+			},
+			{
+				name: 'heard_about_other',
+				kind: 'text',
+				required: true,
+				maxLength: 150,
+				when: (values) => values.heard_about === OPTION_OTHER
+			},
+			{ name: 'comments', kind: 'textarea', maxLength: 1000 }
+		]
+	},
+	{
+		id: 'consents',
+		fields: [
+			{
+				// Stored as a timestamp plus the policy version, both stamped by the
+				// server — see stampConsent in extensions/application.go.
+				name: 'privacy_accepted_at',
+				kind: 'checkbox',
+				required: true
+			},
+			{
+				name: 'consent_catering',
+				kind: 'checkbox',
+				required: true,
+				when: (values) =>
+					!!(values.dietary_notes || values.accessibility_notes) ||
+					((values.diet as string[]) ?? []).length > 0
+			},
+			{
+				name: 'consent_image',
+				kind: 'checkbox'
+			},
+			{
+				name: 'consent_cv_sponsors',
+				kind: 'checkbox',
+				required: true,
+				when: (values) => !!values.cv
+			}
+		]
+	}
+];
+
+/** Every field in the form, flattened — handy for loading and saving. */
+export const registrationFields: readonly FormField[] = registrationForm.flatMap(
+	(section) => section.fields
+);
+
+/** True when a conditional field currently applies. */
+export function isFieldActive(field: FormField, values: FormValues): boolean {
+	return field.when ? field.when(values) : true;
+}

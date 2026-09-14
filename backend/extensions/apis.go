@@ -3,6 +3,7 @@ package extensions
 import (
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -35,6 +36,25 @@ func generateQRToken(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, map[string]string{"token": signed})
 }
 
+// attendeeName is who the scanner just admitted.
+//
+// The person working the door is looking at the queue, not at the screen, so
+// the one thing the screen has to say is a name they can read back out loud —
+// and a name is also how a mis-scan becomes obvious before the queue moves on.
+// Falls back to the address when a verified participant somehow has no profile,
+// because a wrong-looking identifier is still better than an anonymous tick.
+func attendeeName(app core.App, userID string) string {
+	if profile, err := app.FindFirstRecordByData("profiles", "uid", userID); err == nil {
+		if name := strings.TrimSpace(profile.GetString("name")); name != "" {
+			return name
+		}
+	}
+	if user, err := app.FindRecordById("users", userID); err == nil {
+		return user.GetString("email")
+	}
+	return ""
+}
+
 // confirmAttendance validates a QR token and records attendance under the scanning admin.
 func confirmAttendance(re *core.RequestEvent) error {
 	parsed, err := jwt.Parse(re.Request.PathValue("token"), func(t *jwt.Token) (interface{}, error) {
@@ -50,7 +70,14 @@ func confirmAttendance(re *core.RequestEvent) error {
 	userID := parsed.Claims.(jwt.MapClaims)["uid"].(string)
 
 	if existing, _ := re.App.FindFirstRecordByData("attendance", "uid", userID); existing != nil {
-		return re.JSON(http.StatusConflict, map[string]string{"status": "already confirmed"})
+		// A second scan is the common case at a door — someone re-opens their QR
+		// while queueing — so it answers with when the first one was, not just
+		// with a refusal.
+		return re.JSON(http.StatusConflict, map[string]string{
+			"status": "already confirmed",
+			"name":   attendeeName(re.App, userID),
+			"at":     existing.GetDateTime("created").Time().UTC().Format(time.RFC3339),
+		})
 	}
 
 	collection, err := re.App.FindCollectionByNameOrId("attendance")
@@ -66,5 +93,9 @@ func confirmAttendance(re *core.RequestEvent) error {
 		return re.InternalServerError("Could not save attendance record", err)
 	}
 
-	return re.JSON(http.StatusOK, map[string]string{"status": "confirmed"})
+	return re.JSON(http.StatusOK, map[string]string{
+		"status": "confirmed",
+		"name":   attendeeName(re.App, userID),
+		"at":     record.GetDateTime("created").Time().UTC().Format(time.RFC3339),
+	})
 }
