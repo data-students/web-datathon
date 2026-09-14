@@ -8,7 +8,7 @@
 	 * more than a perfectly kerned picture of one.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { SOCIAL, ANCHORS, AED_URL } from '$lib/config/site';
+	import { SOCIAL, AED_URL, landingSection } from '$lib/config/site';
 	import { isLoggedIn } from '$lib/stores/auth';
 
 	const t = $derived(locale.t);
@@ -33,9 +33,9 @@
 		{
 			title: t.footer.columns.about,
 			links: [
-				{ label: t.footer.about.aboutUs, href: `#${ANCHORS.about}` },
-				{ label: t.footer.about.volunteers, href: `#${ANCHORS.volunteers}` },
-				{ label: t.footer.about.contribute, href: `#${ANCHORS.contribute}` },
+				{ label: t.footer.about.aboutUs, href: landingSection('about') },
+				{ label: t.footer.about.volunteers, href: landingSection('volunteers') },
+				{ label: t.footer.about.contribute, href: landingSection('contribute') },
 				{ label: t.footer.about.aed, href: AED_URL, external: true }
 			]
 		},

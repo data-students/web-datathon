@@ -55,15 +55,19 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      # A static build: these are written into the files, so they are build
+      # arguments and changing one needs `docker compose up --build`.
+      args:
+        # Read by the SPA in the browser, so it must be reachable from the host —
+        # http://pocketbase:8090 only resolves inside this network.
+        - PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://127.0.0.1:8090}
+        - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
+        # This stack runs the backend, so it opens registration unless told not to.
+        - PUBLIC_REGISTRATION_OPEN=${PUBLIC_REGISTRATION_OPEN:-true}
     container_name: sveltekit
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      # Read by the SPA in the browser, so it must be reachable from the host —
-      # http://pocketbase:8090 only resolves inside this network.
-      - PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://127.0.0.1:8090}
-      - ORIGIN=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
     depends_on:
       pocketbase:
         condition: service_healthy

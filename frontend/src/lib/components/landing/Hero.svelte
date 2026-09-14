@@ -6,6 +6,7 @@
 	 * sinks into.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
+	import { ANCHORS } from '$lib/config/site';
 	import { isLoggedIn } from '$lib/stores/auth';
 	import HeroCanvas from './HeroCanvas.svelte';
 	import Pill from './Pill.svelte';
@@ -13,7 +14,7 @@
 	const t = $derived(locale.t);
 </script>
 
-<section id="top" class="on-night relative isolate bg-night text-white">
+<section id={ANCHORS.top} class="on-night relative isolate bg-night text-white">
 	<div class="relative isolate min-h-[100svh] overflow-hidden">
 		<HeroCanvas label={t.hero.artAlt} />
 

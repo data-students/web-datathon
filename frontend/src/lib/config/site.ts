@@ -17,6 +17,8 @@ import restb from '$lib/assets/sponsors/restbLogo.svg';
 import t2c from '$lib/assets/sponsors/t2cLogo.svg';
 import dorahacks from '$lib/assets/sponsors/dorahacksLogo.png';
 
+import { env } from '$env/dynamic/public';
+
 import linkedinIcon from '$lib/assets/social/linkedin.svg';
 import instagramIcon from '$lib/assets/social/instagram.svg';
 import youtubeIcon from '$lib/assets/social/youtube.svg';
@@ -42,6 +44,16 @@ export const EVENT = {
 	/** The recap of the fifth edition, as embedded on datathon.cat. */
 	recapVideoId: 'Vg8pNo1d5jg'
 } as const;
+
+/**
+ * Whether participants can sign up yet, set per deployment by
+ * `PUBLIC_REGISTRATION_OPEN` and fixed when the site is built.
+ *
+ * Closed unless the variable says exactly `true`, so a build that states nothing
+ * publishes the public site only: every route behind a sign-in sends the visitor
+ * home (see `createGuard`) and the frontend needs no backend to exist.
+ */
+export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
 
 export const AED_URL = 'https://aed.cat/';
 export const DSE_URL = 'https://dse.upc.edu/';
@@ -76,6 +88,7 @@ export const SPONSORS = [
 
 /** In-page anchors, so the nav and the footer cannot drift apart. */
 export const ANCHORS = {
+	top: 'top',
 	sponsors: 'patrocinadors',
 	schedule: 'horari',
 	about: 'nosaltres',
@@ -84,3 +97,10 @@ export const ANCHORS = {
 	faq: 'faq',
 	contact: 'contacte'
 } as const;
+
+/**
+ * A section of the landing page, as a link that works from any page carrying the
+ * nav or the footer. A bare `#faq` only resolves on `/`; on a legal page it
+ * pointed at nothing.
+ */
+export const landingSection = (key: keyof typeof ANCHORS) => `/#${ANCHORS[key]}`;

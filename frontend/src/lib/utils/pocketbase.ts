@@ -1,13 +1,18 @@
 import PocketBase from 'pocketbase';
 import { env } from '$env/dynamic/public';
 import { goto } from '$app/navigation';
+import { REGISTRATION_OPEN } from '$lib/config/site';
 import type { TypedPocketBase, UsersResponse } from './pocketbase-types';
 
 // This client runs in the browser, so the URL has to be reachable from the
 // user's machine — not the docker-internal http://pocketbase:8090.
+//
+// It is only required while registration is open. A public-site-only build has
+// no backend, and every route that would talk to one is closed, so the client is
+// constructed and never asked for anything.
 const baseUrl = env.PUBLIC_POCKETBASE_URL;
 
-if (!baseUrl) {
+if (REGISTRATION_OPEN && !baseUrl) {
 	throw new Error('PUBLIC_POCKETBASE_URL is not set — copy .env.example to .env');
 }
 
