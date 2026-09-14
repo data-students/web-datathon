@@ -14,7 +14,21 @@ export const en: Dictionary = {
 		title: 'Datathon FME 2026 — 48 hours of data in Barcelona',
 		description:
 			'The sixth Datathon FME. One weekend, three real AI and data science challenges at the UPC School of Mathematics and Statistics in Barcelona. Free to enter.',
-		skip: 'Skip to main content'
+		skip: 'Skip to main content',
+		imageAlt: 'A participant coding on a laptop at Datathon FME, with the name and dates of the edition'
+	},
+
+	errorPage: {
+		notFound: {
+			title: 'Oops! Nothing here.',
+			body: 'The link may be old, or a letter slipped in somewhere.'
+		},
+		failed: {
+			title: 'Something broke.',
+			body: "It's not you. Trying again usually does it."
+		},
+		home: 'Back to home',
+		retry: 'Try again'
 	},
 
 	nav: {
@@ -31,6 +45,11 @@ export const en: Dictionary = {
 		openMenu: 'Open menu',
 		closeMenu: 'Close menu',
 		searchLabel: 'Search the frequently asked questions'
+	},
+
+	registration: {
+		soon: 'Sign-ups soon',
+		soonHint: '(opens Instagram in a new tab)'
 	},
 
 	hero: {
@@ -64,6 +83,9 @@ export const en: Dictionary = {
 		aside:
 			'The first step is creating your account. Before anything else we need you registered on the platform so we can manage your entry and your team.',
 		asideCta: 'Create account',
+		asideSoon:
+			"Sign-ups open soon. We'll announce it on Instagram, so follow us and you won't miss the day they open.",
+		asideSoonCta: 'Follow us on Instagram',
 		where: {
 			title: 'Where?',
 			primary: 'School of Mathematics and Statistics (FME–UPC)',

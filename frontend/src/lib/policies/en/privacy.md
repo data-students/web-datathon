@@ -10,7 +10,7 @@ In compliance with current regulations on personal data protection, you are info
 
 Associació d'Estudiants de Dades (hereinafter, "AED"), with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain), is the Data Controller of your personal data.
 
-You can contact AED at the postal address indicated above or at the following email address for any queries, requests, or clarifications regarding the processing of your personal data: [hola@aed.cat]().
+You can contact AED at the postal address indicated above or at the following email address for any queries, requests, or clarifications regarding the processing of your personal data: [hola@aed.cat](mailto:hola@aed.cat).
 
 ## 2. WHAT PERSONAL DATA WE PROCESS AND HOW WE OBTAINED IT
 
@@ -68,13 +68,13 @@ When you subscribe to be the first to know when applications open, register as a
 
 - AED is legally authorized to process personal data to manage and process requests received from you, as this is necessary for AED to fulfill its contractual obligations regarding these requests.
 - Regarding commercial communications sent about activities, services, or products offered by AED of a similar nature to those previously requested or acquired by you, the processing of your personal data responds to a legitimate interest of AED, expressly recognized by data protection regulations as well as by regulations on information society services.
-- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [hola@aed.cat]().
+- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [hola@aed.cat](mailto:hola@aed.cat).
 
 When you register as a Sponsor:
 
 - The processing of your business contact data relating to the maintenance of the relationship between the organizers and the company, entity, or organization for which you work or collaborate responds to a legitimate interest of our organization, specifically recognized in privacy regulations.
 - Regarding commercial communications sent about activities, services, or products offered by the organizers of a similar nature to those motivating the existing relationship between our entity and the company, entity, or organization for which you work or collaborate, the processing of your personal data responds to a legitimate interest of the organizers, expressly recognized by data protection regulations as well as by regulations on information society services.
-- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [datathon.fme@upc.edu]().
+- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [datathon.fme@upc.edu](mailto:datathon.fme@upc.edu).
 
 When personal data is collected to check if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
 

@@ -12,7 +12,22 @@ export const ca = {
 		title: 'Datathon FME 2026 — 48 hores de dades a Barcelona',
 		description:
 			"Sisena edició de la Datathon FME. Un cap de setmana, 3 reptes reals d'IA i ciència de dades a la Facultat de Matemàtiques i Estadística de la UPC. Gratuït.",
-		skip: 'Salta al contingut principal'
+		skip: 'Salta al contingut principal',
+		imageAlt: "Participant programant en un portàtil durant la Datathon FME, amb el nom i les dates de l'edició"
+	},
+
+	// Stands in for a missing page, or for one that failed to render.
+	errorPage: {
+		notFound: {
+			title: 'Ups! Aquí no hi ha res.',
+			body: "Potser l'enllaç és antic, o s'hi ha colat alguna lletra de més."
+		},
+		failed: {
+			title: 'Alguna cosa ha petat.',
+			body: "No és culpa teva. Sovint n'hi ha prou amb tornar-ho a provar."
+		},
+		home: "Torna a l'inici",
+		retry: 'Torna-ho a provar'
 	},
 
 	nav: {
@@ -29,6 +44,13 @@ export const ca = {
 		openMenu: 'Obre el menú',
 		closeMenu: 'Tanca el menú',
 		searchLabel: 'Cerca a les preguntes freqüents'
+	},
+
+	// While registration is closed every sign-up button says this instead, and
+	// leads to Instagram, where the opening will be announced.
+	registration: {
+		soon: 'Inscripcions aviat',
+		soonHint: '(obre Instagram en una pestanya nova)'
 	},
 
 	hero: {
@@ -65,6 +87,9 @@ export const ca = {
 		aside:
 			"El primer pas és crear el teu compte. Abans de res, necessitem que t'enregistris a la plataforma per poder gestionar la teva participació i el teu equip.",
 		asideCta: 'Crear Usuari',
+		asideSoon:
+			"Les inscripcions obren aviat. Ho anunciarem a Instagram: segueix-nos i no te'n perdràs l'obertura.",
+		asideSoonCta: 'Segueix-nos a Instagram',
 		where: {
 			title: 'On?',
 			primary: 'Facultat de Matemàtiques i Estadística (FME–UPC)',

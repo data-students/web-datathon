@@ -55,6 +55,13 @@ export const EVENT = {
  */
 export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
 
+/**
+ * The public address of this deployment, from `PUBLIC_APP_URL`, without a
+ * trailing slash. Empty in a development setup that does not state one; the
+ * things that cannot work without it — robots.txt, the sitemap — say so.
+ */
+export const SITE_URL = (env.PUBLIC_APP_URL ?? '').replace(/\/+$/, '');
+
 export const AED_URL = 'https://aed.cat/';
 export const DSE_URL = 'https://dse.upc.edu/';
 
@@ -63,6 +70,14 @@ export const SOCIAL = [
 	{ key: 'instagram', href: 'https://www.instagram.com/datastudents', icon: instagramIcon },
 	{ key: 'youtube', href: 'https://www.youtube.com/@datastudents', icon: youtubeIcon }
 ] as const;
+
+/**
+ * Where a visitor is sent while registration is closed: the account the opening
+ * will be announced on.
+ */
+export const REGISTRATION_ANNOUNCEMENTS = SOCIAL.find(
+	(network) => network.key === 'instagram'
+)!.href;
 
 /**
  * The fifth edition's sponsors. The 2026 roster is not closed, so these are

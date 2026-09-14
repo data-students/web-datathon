@@ -7,7 +7,7 @@
 	 * fact from `$lib/config/site`, so this file is only the assembly.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { ANCHORS, AED_URL } from '$lib/config/site';
+	import { ANCHORS, AED_URL, SITE_URL } from '$lib/config/site';
 	import {
 		contactIntent,
 		type ContactAudience
@@ -45,6 +45,24 @@
 <svelte:head>
 	<title>{t.meta.title}</title>
 	<meta name="description" content={t.meta.description} />
+
+	<!-- Most visitors arrive from a link shared on Instagram, LinkedIn or WhatsApp,
+	     and those previews read these tags from the prerendered HTML. The card
+	     image is static/og.jpg; crawlers need its address absolute. -->
+	{#if SITE_URL}
+		<link rel="canonical" href="{SITE_URL}/" />
+		<meta property="og:url" content="{SITE_URL}/" />
+	{/if}
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Datathon FME" />
+	<meta property="og:locale" content={locale.current === 'ca' ? 'ca_ES' : 'en_GB'} />
+	<meta property="og:title" content={t.meta.title} />
+	<meta property="og:description" content={t.meta.description} />
+	<meta property="og:image" content="{SITE_URL}/og.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={t.meta.imageAlt} />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <a

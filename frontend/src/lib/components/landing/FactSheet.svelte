@@ -10,7 +10,7 @@
 	 * from them.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { EVENT, VENUE } from '$lib/config/site';
+	import { EVENT, VENUE, REGISTRATION_OPEN, REGISTRATION_ANNOUNCEMENTS } from '$lib/config/site';
 	import mapImage from '$lib/assets/photos/fme-map.png';
 	import Icon from './Icon.svelte';
 
@@ -48,12 +48,16 @@
 			</p>
 
 			<div class="flex flex-col items-start gap-4 self-end">
-				<p class="text-[0.9375rem] leading-[1.55] text-white/55">{t.factsheet.aside}</p>
+				<p class="text-[0.9375rem] leading-[1.55] text-white/55">
+					{REGISTRATION_OPEN ? t.factsheet.aside : t.factsheet.asideSoon}
+				</p>
 				<a
-					href="/login"
+					href={REGISTRATION_OPEN ? '/login' : REGISTRATION_ANNOUNCEMENTS}
+					target={REGISTRATION_OPEN ? undefined : '_blank'}
+					rel={REGISTRATION_OPEN ? undefined : 'noreferrer'}
 					class="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white transition-colors hover:text-teal-500"
 				>
-					{t.factsheet.asideCta}
+					{REGISTRATION_OPEN ? t.factsheet.asideCta : t.factsheet.asideSoonCta}
 					<Icon name="arrow-up-right" size="0.9rem" />
 				</a>
 			</div>
