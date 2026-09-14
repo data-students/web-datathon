@@ -38,16 +38,20 @@
 	<div
 		class="on-night mx-auto max-w-[var(--shell)] rounded-[clamp(1.25rem,2.6vw,2.5rem)] bg-night px-[clamp(1.5rem,6.4vw,6rem)] py-[clamp(2.75rem,6vw,5rem)] text-white"
 	>
-		<h2 class="kicker text-white/40">{t.factsheet.kicker}</h2>
+		<!-- No visible label: the lead says what this slab is. The heading stays for
+		     screen readers, so the where/when/who headings below keep a parent. -->
+		<h2 class="sr-only">{t.factsheet.kicker}</h2>
 
-		<div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,0.72fr)] lg:gap-14">
+		<!-- Centred on the slab's axis, the same one the where/when/who columns below
+		     are centred on: flush left, a one-column block left the right half empty. -->
+		<div class="flex flex-col items-center gap-8 text-center">
 			<p
-				class="text-cooling max-w-[52rem] text-[clamp(1.35rem,3vw,2.75rem)] leading-[1.14] font-normal tracking-[-0.028em]"
+				class="text-cooling max-w-[52rem] text-[clamp(1.35rem,3vw,2.75rem)] leading-[1.14] font-normal tracking-[-0.028em] text-balance"
 			>
 				{t.factsheet.lead}
 			</p>
 
-			<div class="flex flex-col items-start gap-4 self-end">
+			<div class="flex max-w-[34rem] flex-col items-center gap-4">
 				<p class="text-[0.9375rem] leading-[1.55] text-white/55">
 					{REGISTRATION_OPEN ? t.factsheet.aside : t.factsheet.asideSoon}
 				</p>
