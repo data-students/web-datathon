@@ -67,7 +67,7 @@
 	}
 </script>
 
-<svelte:head><title>{q.title} — Datathon FME</title></svelte:head>
+<svelte:head><title>{q.title} | Datathon FME</title></svelte:head>
 
 <PortalShell title={q.title} name={participant.fullName}>
 	<Card title={q.personal}>

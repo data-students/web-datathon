@@ -14,7 +14,7 @@ import { POLICY_ROUTES } from '$lib/policies';
 function siteUrl(): string {
 	if (!SITE_URL) {
 		throw new Error(
-			'PUBLIC_APP_URL is not set — robots.txt and the sitemap need the public address'
+			'PUBLIC_APP_URL is not set: robots.txt and the sitemap need the public address'
 		);
 	}
 	return SITE_URL;

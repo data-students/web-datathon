@@ -2,11 +2,20 @@
  * The flight camera the perspective looks share.
  *
  * One vanishing point, a horizon near the top of the frame, and a ground plane
- * the city sits on. The only thing that varies is altitude, and it varies for a
- * reason: how much city fits across the bottom of the frame depends on the eye
- * height alone — the canvas width cancels out of the projection — so a portrait
- * phone at a desktop's altitude would look at two blocks through a letterbox. It
- * climbs instead, and brings the horizon and the far plane with it.
+ * the city sits on. What varies with the frame's shape is altitude, horizon and
+ * how far the city reaches, and each for a reason.
+ *
+ * How much city fits across the frame depends on the eye height alone (the
+ * canvas width cancels out of the projection), so a portrait phone at a
+ * desktop's altitude would look at two blocks through a letterbox. It climbs,
+ * but only half as fast as the frame gets taller. Climbing all the way made
+ * every far block a sliver while the swell kept its height, and the far field
+ * turned into a band of needles.
+ *
+ * The gap between the horizon and the far edge of the city is a fixed share of
+ * the frame's height, so on a tall screen it became most of the picture: a
+ * third of the phone was empty sky. A tall frame lifts its horizon and sees
+ * further instead, and the city reaches up to meet the nav.
  */
 
 import type { Pt } from './illa';
@@ -21,6 +30,8 @@ export class Flight {
 	/** Nearest ground the frame can show; anything closer is drawn off the bottom. */
 	near: number;
 	far: number;
+	/** 1 on a landscape frame, up to 3 on a tall one. */
+	tall = 1;
 
 	private w = 1;
 	private h = 1;
@@ -42,16 +53,21 @@ export class Flight {
 	fit(w: number, h: number) {
 		this.w = w;
 		this.h = h;
-		const portrait = Math.min(3, Math.max(1, h / (w * 0.6)));
-		this.eye = this.baseEye * portrait;
-		this.horizon = this.baseHorizon + 0.035 * (portrait - 1);
+		this.tall = Math.min(3, Math.max(1, h / (w * 0.6)));
+		const grow = this.tall - 1;
+		this.eye = this.baseEye * (1 + 0.5 * grow);
+		this.horizon = this.baseHorizon - 0.03 * grow;
 		this.near = (FOCAL * this.eye) / (1 - this.horizon);
-		this.far = this.near * this.depth;
+		this.far = this.near * this.depth * (1 + 0.25 * grow);
 	}
 
-	/** 1 on a landscape frame, up to 3 on a tall one. */
-	get portrait(): number {
-		return this.eye / this.baseEye;
+	/**
+	 * How tall the swell may stand, in modules. It grows with the frame, but
+	 * slower than the altitude: relief is drawn at the same scale as the blocks,
+	 * so matching the climb stretched every crest into a spike.
+	 */
+	get relief(): number {
+		return this.baseEye * (1 + 0.25 * (this.tall - 1));
 	}
 
 	/** How many screen pixels one module measures at depth z. */

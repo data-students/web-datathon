@@ -164,7 +164,7 @@
 </script>
 
 <svelte:head>
-	<title>{isDraft ? p.createTitle : p.title} — Datathon FME</title>
+	<title>{isDraft ? p.createTitle : p.title} | Datathon FME</title>
 </svelte:head>
 
 {#if isDraft}

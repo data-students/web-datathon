@@ -75,7 +75,7 @@
 	}
 </script>
 
-<svelte:head><title>{l.title} — Datathon FME</title></svelte:head>
+<svelte:head><title>{l.title} | Datathon FME</title></svelte:head>
 
 <div class="relative min-h-screen">
 	<div
