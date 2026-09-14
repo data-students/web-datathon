@@ -13,7 +13,7 @@ import type { TypedPocketBase, UsersResponse } from './pocketbase-types';
 const baseUrl = env.PUBLIC_POCKETBASE_URL;
 
 if (REGISTRATION_OPEN && !baseUrl) {
-	throw new Error('PUBLIC_POCKETBASE_URL is not set — copy .env.example to .env');
+	throw new Error('PUBLIC_POCKETBASE_URL is not set: copy .env.example to .env');
 }
 
 export const pb = new PocketBase(baseUrl) as TypedPocketBase;

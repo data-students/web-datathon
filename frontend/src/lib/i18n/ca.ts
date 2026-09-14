@@ -9,7 +9,7 @@
 
 export const ca = {
 	meta: {
-		title: 'Datathon FME 2026 — 48 hores de dades a Barcelona',
+		title: 'Datathon FME 2026: 48 hores de dades a Barcelona',
 		description:
 			"Sisena edició de la Datathon FME. Un cap de setmana, 3 reptes reals d'IA i ciència de dades a la Facultat de Matemàtiques i Estadística de la UPC. Gratuït.",
 		skip: 'Salta al contingut principal',
@@ -55,7 +55,7 @@ export const ca = {
 
 	hero: {
 		// The first thing a returning visitor needs: this is a different year.
-		dateline: '6a edició · Barcelona · 14–15 novembre 2026',
+		dateline: '6a edició · Barcelona · 14-15 novembre 2026',
 		lede: "Connecta, innova i revoluciona el món de les dades fent ponts entre l'estratègia i la creativitat tècnica per redefinir la manera com entenem el món.",
 		artAlt:
 			"Plànol animat de l'Eixample de Barcelona en perspectiva: la quadrícula oneja a la llunyania i s'aplana en illes amb xamfrà, travessades per la Diagonal, sobre fons negre",
@@ -92,7 +92,7 @@ export const ca = {
 		asideSoonCta: 'Segueix-nos a Instagram',
 		where: {
 			title: 'On?',
-			primary: 'Facultat de Matemàtiques i Estadística (FME–UPC)',
+			primary: 'Facultat de Matemàtiques i Estadística (FME-UPC)',
 			secondary: 'C/ Pau Gargallo 14, Barcelona.',
 			mapAlt: "Mapa de la zona del Campus Sud de la UPC, amb l'FME marcada"
 		},
@@ -102,7 +102,8 @@ export const ca = {
 			secondary: '14 i 15 de novembre de 2026', // FIXED: comp reads 15–16, and 2025 in its FAQ
 			monthLabel: 'Novembre 2026',
 			weekdays: ['dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'],
-			selectedLabel: (d: string) => `${d} de novembre de 2026, dia de l'esdeveniment`
+			selectedLabel: (d: string) => `${d} de novembre de 2026, dia de l'esdeveniment`,
+			addToCalendar: 'Afegeix la Datathon FME al teu calendari'
 		},
 		who: {
 			title: 'Qui?',
@@ -557,15 +558,15 @@ export const ca = {
 					RECENT_GRADUATE: 'Graduat/da recentment'
 				},
 				university: {
-					UPC: 'UPC — Universitat Politècnica de Catalunya',
-					UB: 'UB — Universitat de Barcelona',
-					UPF: 'UPF — Universitat Pompeu Fabra',
-					UAB: 'UAB — Universitat Autònoma de Barcelona',
-					URL: 'URL — Universitat Ramon Llull',
-					UOC: 'UOC — Universitat Oberta de Catalunya',
-					UDG: 'UdG — Universitat de Girona',
-					URV: 'URV — Universitat Rovira i Virgili',
-					UDL: 'UdL — Universitat de Lleida',
+					UPC: 'Universitat Politècnica de Catalunya (UPC)',
+					UB: 'Universitat de Barcelona (UB)',
+					UPF: 'Universitat Pompeu Fabra (UPF)',
+					UAB: 'Universitat Autònoma de Barcelona (UAB)',
+					URL: 'Universitat Ramon Llull (URL)',
+					UOC: 'Universitat Oberta de Catalunya (UOC)',
+					UDG: 'Universitat de Girona (UdG)',
+					URV: 'Universitat Rovira i Virgili (URV)',
+					UDL: 'Universitat de Lleida (UdL)',
 					OTHER: 'Una altra'
 				},
 				study_year: { '1': 'Primer', '2': 'Segon', '3': 'Tercer', '4': 'Quart', '5': 'Cinquè' },
@@ -591,7 +592,7 @@ export const ca = {
 			},
 
 			date: { day: 'Dia', month: 'Mes', year: 'Any' },
-			none: '—',
+			none: '-',
 			requiredError: 'Aquesta resposta és obligatòria',
 			/* The readings of the two documents the consent links to. They are
 			   placeholders in the consent label rather than a fixed sentence, so each

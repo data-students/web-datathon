@@ -37,7 +37,7 @@
 </script>
 
 <svelte:head>
-	<title>{name ? d.greeting(name) : t.meta.title} — Datathon FME</title>
+	<title>{name ? d.greeting(name) : t.meta.title} | Datathon FME</title>
 </svelte:head>
 
 <!-- 1. The terrain, and who you are on it -->

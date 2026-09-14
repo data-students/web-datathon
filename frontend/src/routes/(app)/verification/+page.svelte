@@ -51,7 +51,7 @@
 	);
 </script>
 
-<svelte:head><title>{v.title} — Datathon FME</title></svelte:head>
+<svelte:head><title>{v.title} | Datathon FME</title></svelte:head>
 
 <PortalShell title={v.title} name={participant.fullName}>
 	<Card title={copy.title}>
@@ -103,7 +103,7 @@
 				{#each facts as fact (fact.label)}
 					<div>
 						<dt class="text-[0.9375rem] text-graphite">{fact.label}</dt>
-						<dd class="mt-1 text-[0.9375rem] text-slate">{fact.value || '—'}</dd>
+						<dd class="mt-1 text-[0.9375rem] text-slate">{fact.value || '-'}</dd>
 					</div>
 				{/each}
 			</dl>

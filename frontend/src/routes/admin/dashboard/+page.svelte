@@ -112,7 +112,7 @@
 	};
 
 	async function removeTeam(team: TeamsResponse) {
-		if (!confirm(admin.register.teams.confirmDelete.replace('{name}', team.name || '—'))) return;
+		if (!confirm(admin.register.teams.confirmDelete.replace('{name}', team.name || '-'))) return;
 		busyTeamId = team.id;
 		error = '';
 		try {

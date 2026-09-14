@@ -62,9 +62,9 @@ const PLAZA = 0.78;
 const SPEED = 0.55;
 
 /**
- * Tallest the far swell gets, as a fraction of the eye height rather than in
- * modules: a camera that has climbed for a tall screen would otherwise look down
- * on a sea that had stayed the same size and gone flat.
+ * Tallest the swell gets, as a share of the camera's relief (`Flight.relief`),
+ * which grows a little on a tall screen so a camera that has climbed does not
+ * look down on a sea gone flat, and not so much that the crests become spikes.
  */
 const AMPLITUDE = 0.56;
 
@@ -183,7 +183,7 @@ export class Eixample extends CanvasLook {
 		paintGround(ctx, w, h, { warmX: 0.12, warmY: 0.3, coolX: 0.82, coolY: 0.04 });
 
 		const travel = this.t * SPEED;
-		const amplitude = AMPLITUDE * flight.eye;
+		const amplitude = AMPLITUDE * flight.relief;
 
 		const first = Math.floor(travel + flight.near);
 		const last = Math.ceil(travel + flight.far);
@@ -218,6 +218,6 @@ export class Eixample extends CanvasLook {
 
 		// A tall frame gives the type less room above it, so the night it sits on
 		// starts higher: the dateline is teal on a lit ground and needs the dark.
-		paintFalloff(ctx, w, h, 0.46 - 0.05 * (flight.portrait - 1));
+		paintFalloff(ctx, w, h, 0.46 - 0.05 * (flight.tall - 1));
 	}
 }

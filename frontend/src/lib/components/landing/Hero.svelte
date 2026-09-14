@@ -27,7 +27,7 @@
 					class="kicker flex flex-wrap gap-x-2.5 gap-y-1 text-[clamp(0.72rem,0.88vw,0.95rem)] text-teal-500"
 				>
 					<!-- Split on the separator so a narrow screen breaks between facts and
-					     never inside "14–15 novembre 2026". -->
+					     never inside "14-15 novembre 2026". -->
 					{#each t.hero.dateline.split(' · ') as part, i (part)}
 						{#if i > 0}<span aria-hidden="true" class="text-teal-500/45">·</span>{/if}
 						<span class="whitespace-nowrap">{part}</span>

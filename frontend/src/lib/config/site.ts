@@ -30,6 +30,8 @@ export const EMAILS = {
 } as const;
 
 export const VENUE = {
+	/** The building's own name, which is the same in every language. */
+	name: 'Facultat de Matemàtiques i Estadística (FME-UPC)',
 	street: 'C/ Pau Gargallo 14, Barcelona.',
 	/** Opens the FME in the visitor's own map app rather than embedding a tracker. */
 	mapUrl: 'https://maps.app.goo.gl/14XKLDg4Jk5bdcZj6'

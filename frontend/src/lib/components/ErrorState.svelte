@@ -17,7 +17,7 @@
 </script>
 
 <svelte:head>
-	<title>{copy.title} — Datathon FME</title>
+	<title>{copy.title} | Datathon FME</title>
 </svelte:head>
 
 <main

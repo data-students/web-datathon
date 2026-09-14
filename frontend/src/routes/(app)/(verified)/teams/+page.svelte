@@ -183,7 +183,7 @@
 	const profileId = $derived(participant.profile?.id ?? '');
 </script>
 
-<svelte:head><title>{tm.title} — Datathon FME</title></svelte:head>
+<svelte:head><title>{tm.title} | Datathon FME</title></svelte:head>
 
 <PortalShell title={tm.title} name={participant.fullName} {sections}>
 	{#if error}
@@ -218,7 +218,7 @@
 			<dl class="grid gap-6 sm:grid-cols-2">
 				<div>
 					<dt class="text-[0.9375rem] text-graphite">{tm.mine.nameLabel}</dt>
-					<dd class="mt-1 text-[1.05rem] text-slate">{team.record.name || '—'}</dd>
+					<dd class="mt-1 text-[1.05rem] text-slate">{team.record.name || '-'}</dd>
 				</div>
 				<div>
 					<dt class="text-[0.9375rem] text-graphite">{tm.mine.codeLabel}</dt>

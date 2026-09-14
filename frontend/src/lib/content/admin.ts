@@ -39,7 +39,7 @@ export const admin = {
 		skip: 'Skip for now',
 		skipHint: 'Leaves it in the queue and moves on.',
 		decide: 'Decision',
-		final: 'Approving or turning down is final — the applicant cannot be reviewed twice.',
+		final: 'Approving or turning down is final: the applicant cannot be reviewed twice.',
 		confirmVerified: 'Approve this application?',
 		confirmRejected: 'Turn this application down?',
 		confirmYes: 'Yes, save it',
@@ -97,7 +97,7 @@ export const admin = {
 		openCV: 'Open CV',
 		noName: 'No name given',
 		submitted: 'Submitted',
-		fallbackMissing: '—'
+		fallbackMissing: '-'
 	},
 
 	door: {

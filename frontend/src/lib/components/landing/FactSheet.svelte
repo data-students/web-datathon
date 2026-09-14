@@ -11,6 +11,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { EVENT, VENUE, REGISTRATION_OPEN, REGISTRATION_ANNOUNCEMENTS } from '$lib/config/site';
+	import { CALENDAR_PATH } from '$lib/calendar';
 	import mapImage from '$lib/assets/photos/fme-map.png';
 	import Icon from './Icon.svelte';
 
@@ -106,10 +107,23 @@
 			<!-- When -->
 			<div class="flex flex-col items-center px-0 text-center md:px-6">
 				<h3 class="text-[0.9375rem] font-semibold">{t.factsheet.when.title}</h3>
-				<div
-					class="mt-6 w-full max-w-[15.6rem] rounded-tile bg-night-raised p-4 text-left ring-1 ring-white/12"
+				<!-- The calendar is the way to save the date: it opens the event file, which a
+				     phone hands straight to its calendar app. A full page load, not the
+				     client router, because the file is not a page. -->
+				<a
+					href={CALENDAR_PATH}
+					data-sveltekit-reload
+					aria-label={t.factsheet.when.addToCalendar}
+					title={t.factsheet.when.addToCalendar}
+					class="group mt-6 block w-full max-w-[15.6rem] rounded-tile bg-night-raised p-4 text-left ring-1 ring-white/12 transition-shadow duration-300 hover:ring-white/35"
 				>
-					<p class="mb-3 text-[0.875rem] font-medium">{t.factsheet.when.monthLabel}</p>
+					<p class="mb-3 flex items-center justify-between text-[0.875rem] font-medium">
+						{t.factsheet.when.monthLabel}
+						<span
+							class="text-white/45 transition-colors duration-300 group-hover:text-teal-500"
+							aria-hidden="true"><Icon name="download" size="0.95rem" /></span
+						>
+					</p>
 					<div class="grid grid-cols-7 gap-y-1 text-center text-[0.625rem] tabular-nums">
 						{#each t.factsheet.when.weekdays as day (day)}
 							<abbr class="pb-1 text-white/35 no-underline">{day}</abbr>
@@ -133,7 +147,7 @@
 							{/if}
 						{/each}
 					</div>
-				</div>
+				</a>
 				<p class="mt-6 max-w-[16rem] text-[0.875rem] leading-[1.45] text-white/80">
 					{t.factsheet.when.primary}
 				</p>

@@ -11,7 +11,7 @@ import type { Dictionary } from './index.svelte';
 
 export const en: Dictionary = {
 	meta: {
-		title: 'Datathon FME 2026 — 48 hours of data in Barcelona',
+		title: 'Datathon FME 2026: 48 hours of data in Barcelona',
 		description:
 			'The sixth Datathon FME. One weekend, three real AI and data science challenges at the UPC School of Mathematics and Statistics in Barcelona. Free to enter.',
 		skip: 'Skip to main content',
@@ -53,7 +53,7 @@ export const en: Dictionary = {
 	},
 
 	hero: {
-		dateline: '6th edition · Barcelona · 14–15 November 2026',
+		dateline: '6th edition · Barcelona · 14-15 November 2026',
 		lede: 'Connect, innovate and turn the world of data on its head, building bridges between strategy and technical creativity to redefine the way we understand the world.',
 		artAlt:
 			"Animated plan of Barcelona's Eixample in perspective: the grid swells in the distance and settles into chamfered blocks crossed by the Diagonal, on black",
@@ -88,7 +88,7 @@ export const en: Dictionary = {
 		asideSoonCta: 'Follow us on Instagram',
 		where: {
 			title: 'Where?',
-			primary: 'School of Mathematics and Statistics (FME–UPC)',
+			primary: 'School of Mathematics and Statistics (FME-UPC)',
 			secondary: 'C/ Pau Gargallo 14, Barcelona.',
 			mapAlt: 'Map of the UPC South Campus area, with the FME marked'
 		},
@@ -98,7 +98,8 @@ export const en: Dictionary = {
 			secondary: '14 and 15 November 2026',
 			monthLabel: 'November 2026',
 			weekdays: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'],
-			selectedLabel: (d: string) => `${d} November 2026, event day`
+			selectedLabel: (d: string) => `${d} November 2026, event day`,
+			addToCalendar: 'Add Datathon FME to your calendar'
 		},
 		who: {
 			title: 'Who?',
@@ -283,7 +284,7 @@ export const en: Dictionary = {
 				'Want to back young data science talent? Sponsor the event by dropping us an email. And if you have any question, or ideas and suggestions for future projects, we would love to hear them.',
 			map: {
 				title: 'Map',
-				body: 'Faculty of Mathematics and Statistics (FME–UPC)',
+				body: 'Faculty of Mathematics and Statistics (FME-UPC)',
 				action: 'Take me there'
 			},
 			schedule: {
@@ -512,15 +513,15 @@ export const en: Dictionary = {
 					RECENT_GRADUATE: 'Recent graduate'
 				},
 				university: {
-					UPC: 'UPC — Universitat Politècnica de Catalunya',
-					UB: 'UB — Universitat de Barcelona',
-					UPF: 'UPF — Universitat Pompeu Fabra',
-					UAB: 'UAB — Universitat Autònoma de Barcelona',
-					URL: 'URL — Universitat Ramon Llull',
-					UOC: 'UOC — Universitat Oberta de Catalunya',
-					UDG: 'UdG — Universitat de Girona',
-					URV: 'URV — Universitat Rovira i Virgili',
-					UDL: 'UdL — Universitat de Lleida',
+					UPC: 'Universitat Politècnica de Catalunya (UPC)',
+					UB: 'Universitat de Barcelona (UB)',
+					UPF: 'Universitat Pompeu Fabra (UPF)',
+					UAB: 'Universitat Autònoma de Barcelona (UAB)',
+					URL: 'Universitat Ramon Llull (URL)',
+					UOC: 'Universitat Oberta de Catalunya (UOC)',
+					UDG: 'Universitat de Girona (UdG)',
+					URV: 'Universitat Rovira i Virgili (URV)',
+					UDL: 'Universitat de Lleida (UdL)',
 					OTHER: 'Another one'
 				},
 				study_year: { '1': 'First', '2': 'Second', '3': 'Third', '4': 'Fourth', '5': 'Fifth' },
@@ -546,7 +547,7 @@ export const en: Dictionary = {
 			},
 
 			date: { day: 'Day', month: 'Month', year: 'Year' },
-			none: '—',
+			none: '-',
 			requiredError: 'This answer is required',
 			policy: { privacy: 'privacy policy', terms: 'terms of use' },
 			optional: 'Optional'
