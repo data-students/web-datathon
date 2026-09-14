@@ -6,10 +6,11 @@
 	 * sinks into.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { ANCHORS } from '$lib/config/site';
+	import { ANCHORS, REGISTRATION_OPEN } from '$lib/config/site';
 	import { isLoggedIn } from '$lib/stores/auth';
 	import HeroCanvas from './HeroCanvas.svelte';
 	import Pill from './Pill.svelte';
+	import RegisterCta from './RegisterCta.svelte';
 
 	const t = $derived(locale.t);
 </script>
@@ -51,10 +52,12 @@
 						{t.hero.lede}
 					</p>
 					<div class="flex shrink-0 flex-wrap gap-2.5">
-						<Pill variant="light" href="/login">{t.nav.register}</Pill>
-						<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>
-							{t.nav.dashboard}
-						</Pill>
+						<RegisterCta variant="light" />
+						{#if REGISTRATION_OPEN}
+							<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>
+								{t.nav.dashboard}
+							</Pill>
+						{/if}
 					</div>
 				</div>
 			</div>

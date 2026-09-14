@@ -13,9 +13,9 @@
 	import { goto } from '$app/navigation';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ANCHORS, landingSection } from '$lib/config/site';
-	import { isLoggedIn } from '$lib/stores/auth';
 	import Icon from './Icon.svelte';
 	import Pill from './Pill.svelte';
+	import RegisterCta from './RegisterCta.svelte';
 
 	let scrolled = $state(false);
 	let open = $state(false);
@@ -111,9 +111,7 @@
 				<Icon name="chevron-right" size="0.85rem" />
 			</button>
 
-			<Pill variant="light" size="sm" href={$isLoggedIn ? '/dashboard' : '/login'}>
-				{$isLoggedIn ? t.nav.dashboard : t.nav.register}
-			</Pill>
+			<RegisterCta variant="light" size="sm" account />
 
 			<button
 				type="button"
@@ -149,9 +147,7 @@
 		</ul>
 
 		<div class="mx-auto mt-8 flex max-w-md flex-col gap-3">
-			<Pill variant="light" href={$isLoggedIn ? '/dashboard' : '/login'} class="w-full">
-				{$isLoggedIn ? t.nav.dashboard : t.nav.register}
-			</Pill>
+			<RegisterCta variant="light" account class="w-full" />
 			<Pill variant="outline-light" onclick={() => locale.toggle()} class="w-full">
 				{locale.otherLabel}
 			</Pill>

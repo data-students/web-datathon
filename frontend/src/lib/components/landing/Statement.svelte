@@ -7,7 +7,7 @@
 	 * across the whole paragraph, which is what makes the last words pale.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import Pill from './Pill.svelte';
+	import RegisterCta from './RegisterCta.svelte';
 
 	const t = $derived(locale.t);
 </script>
@@ -22,6 +22,6 @@
 	</p>
 
 	<div class="mt-9 sm:mt-11">
-		<Pill variant="outline" href="/login">{t.nav.register}</Pill>
+		<RegisterCta variant="outline" />
 	</div>
 </section>

@@ -12,8 +12,8 @@ For the purposes of this Agreement, the parties agree that, when capitalized her
 
 **The “Organizers”** refers to:
 
-- AED, with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain) and contact email address [hola@aed.cat]().
-- FME, with address at C/ Pau Gargallo 14, 08028, Barcelona (Spain) and contact email address [deganat.fme@upc.edu]().
+- AED, with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain) and contact email address [hola@aed.cat](mailto:hola@aed.cat).
+- FME, with address at C/ Pau Gargallo 14, 08028, Barcelona (Spain) and contact email address [deganat.fme@upc.edu](mailto:deganat.fme@upc.edu).
 
 **The “Participant”** refers to any User who decides to register by accepting these T&C and participates in the event organized by the Organizers by competing in the Datathon.
 

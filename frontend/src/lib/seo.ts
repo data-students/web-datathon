@@ -7,18 +7,17 @@
  * file.
  */
 
-import { env } from '$env/dynamic/public';
+import { SITE_URL } from '$lib/config/site';
 import { participantNav } from '$lib/config/navigation';
 import { POLICY_ROUTES } from '$lib/policies';
 
 function siteUrl(): string {
-	const url = env.PUBLIC_APP_URL;
-	if (!url) {
+	if (!SITE_URL) {
 		throw new Error(
 			'PUBLIC_APP_URL is not set — robots.txt and the sitemap need the public address'
 		);
 	}
-	return url.replace(/\/+$/, '');
+	return SITE_URL;
 }
 
 /** Everything a visitor can read without an account. */

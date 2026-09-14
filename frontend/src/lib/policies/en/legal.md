@@ -8,7 +8,12 @@ This Legal Notice aims to regulate the access and use, and in general, the relat
 
 ## 1. IDENTITY OF THE SERVICE PROVIDER
 
-The owner of this Website is the Associació d'Estudiants de Dades (hereinafter, "AED") with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain) and contact email address [hola@aed.cat](mailto:hola@aed.cat).
+The owner of this Website is the Associació d'Estudiants de Dades (hereinafter, "AED"), a non-profit association with the following details:
+
+- **Tax ID (CIF):** G13823588
+- **Registration:** entered in the Register of Associations of the Generalitat de Catalunya under number 69819, on 30 July 2021.
+- **Registered office:** C/ Pau Gargallo 14, office 413, 08028 Barcelona (Spain).
+- **Email:** [hola@aed.cat](mailto:hola@aed.cat)
 
 This Website is informative, open, and available to the public. Access to the Website grants the person accessing it the status of User, who accepts from that moment, fully and without any reservation, the conditions contained in this Legal Notice.
 
@@ -70,4 +75,4 @@ The information contained in these pages is current as of the date of the last u
 
 AED reserves the right to modify this Legal Notice at any time and to restrict access temporarily or permanently, indicating the date of the last modification at the end of this Legal Notice.
 
-**Last review:** September 19, 2024.
+**Last review:** September 14, 2026.
