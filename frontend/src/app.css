@@ -59,6 +59,10 @@
 	 * four times inline; it lives here now and nowhere else. */
 	--color-danger: #b3261e;
 	--color-success: #1c6b46;
+	/* The door has a third outcome that is neither: a participant who has already
+	   been scanned is not an error, so it cannot be red, and it is not a pass, so
+	   it cannot be green. White on this measures 5.1:1. */
+	--color-caution: #8a5a00;
 
 	/* ---- landing: type ----
 	 * Bai Jamjuree is the face datathon.cat has used since the fifth edition. It

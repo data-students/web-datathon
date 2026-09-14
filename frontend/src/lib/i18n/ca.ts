@@ -36,7 +36,7 @@ export const ca = {
 		dateline: '6a edició · Barcelona · 14–15 novembre 2026',
 		lede: "Connecta, innova i revoluciona el món de les dades fent ponts entre l'estratègia i la creativitat tècnica per redefinir la manera com entenem el món.",
 		artAlt:
-			'Superfície de dades animada: corbes de nivell turquesa i traces ambre sobre fons negre',
+			"Plànol animat de l'Eixample de Barcelona en perspectiva: la quadrícula oneja a la llunyania i s'aplana en illes amb xamfrà, travessades per la Diagonal, sobre fons negre",
 		stats: [
 			{ value: '2000€', label: 'En Premis' },
 			{ value: '+400', label: 'Participants' },
@@ -97,25 +97,15 @@ export const ca = {
 		schedule: {
 			n: '01',
 			title: 'Horari',
-			body: "No et perdis cap detall del cap de setmana. Consulta aquí totes les activitats i tallers programats per esprémer l'experiència al màxim.",
+			// The old copy promised the visitor could consult the programme here. It
+			// does not exist, so the paragraph says what it will hold and the plate
+			// says it is not ready — each fact once.
+			body: 'Obertura, tallers, mentories, activitats i entrega de premis: tot el cap de setmana, hora a hora.',
 			cta: 'Descarregar Horari', // FIXED: comp reads "Descargar", which is Spanish
 			ctaPending: 'Disponible properament',
-			// No hours are decided yet, so the panel commits to none. What it can say
-			// honestly is what the weekend is made of — every line below is a fact
-			// already in PRODUCT.md — and that the timings are still being closed.
 			panel: {
-				status: 'Programa en construcció',
-				duration: '48 h',
-				span: 'De dissabte 14 a diumenge 15 de novembre',
-				listTitle: 'Què hi haurà',
-				items: [
-					'Obertura i presentació dels 3 reptes',
-					'Tallers tècnics',
-					'Mentoria durant tot el cap de setmana',
-					'Activitats i networking',
-					'Presentacions i premis'
-				],
-				note: 'Estem tancant els horaris. Publicarem el programa complet en aquesta mateixa pàgina.'
+				headline: 'Ho estem cuinant!',
+				body: 'Estem encaixant les últimes peces perquè no et perdis ni un minut. Quan estigui a punt, el penjarem aquí. Stay tuned!'
 			}
 		},
 		about: {
