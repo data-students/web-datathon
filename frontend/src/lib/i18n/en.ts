@@ -15,7 +15,8 @@ export const en: Dictionary = {
 		description:
 			'The sixth Datathon FME. One weekend, three real AI and data science challenges at the UPC School of Mathematics and Statistics in Barcelona. Free to enter.',
 		skip: 'Skip to main content',
-		imageAlt: 'A participant coding on a laptop at Datathon FME, with the name and dates of the edition'
+		imageAlt:
+			'A participant coding on a laptop at Datathon FME, with the name and dates of the edition'
 	},
 
 	errorPage: {
@@ -218,11 +219,12 @@ export const en: Dictionary = {
 	portal: {
 		nav: {
 			landmark: 'Participant area',
+			dashboard: 'Home',
 			profile: 'Profile',
 			team: 'Team',
-			challenges: 'Challenges',
 			qr: 'QR',
-			verification: 'Verification status',
+			/** Names the menu behind the name chip, for a screen reader. */
+			accountMenu: 'Your account',
 			openMenu: 'Open menu',
 			closeMenu: 'Close menu',
 			logout: 'Log out',
@@ -244,45 +246,37 @@ export const en: Dictionary = {
 		greetingAnonymous: 'Hi!',
 		teamLine: (name: string) => `TEAM: ${name}`,
 
+		sent: {
+			title: 'Application sent',
+			body: "We have it. We'll email you once it has been reviewed."
+		},
 		phases: {
 			label: 'HOW THE COMPETITION RUNS',
-			position: (name: string) => `${name}, you are currently on step`,
 			PROFILE: {
-				lead: 'Welcome to the Datathon. Your next step is:',
 				statement: 'We will take the Datathon one step at a time',
-				step: 'Create your profile',
-				hint: 'You have not sent us your application yet. Fill in the profile and send it.'
+				step: 'Create your profile'
 			},
 			REVIEW: {
-				lead: 'Welcome to the Datathon. Your next step is:',
 				statement: 'Our team is reviewing your application. Want to edit your profile meanwhile?',
-				step: 'Being verified',
-				hint: 'Your application reached our team. You can keep editing your profile.'
+				step: 'Being verified'
 			},
 			TEAM: {
-				lead: 'Time to form your group. Your next step is:',
 				statement: 'You are verified. Now find the team you will build this with',
-				step: 'Create or join a team',
-				hint: 'Create a team, join one with a code, or ask us to place you in one.'
+				step: 'Create or join a team'
 			},
 			WAIT: {
-				lead: 'Now you wait for the Datathon. Want to keep looking around?',
 				statement: 'Everything is set, so now comes the hard part: waiting. Time to prepare',
-				step: 'Wait for the competition',
-				hint: 'All in order. Generate your QR so you have it ready on the day.'
+				step: 'Wait for the competition'
 			},
 			COMPETE: {
-				lead: 'The Datathon challenge starts now!',
 				statement: 'Ready... Steady... Go!',
-				step: 'Start the challenge',
-				hint: 'Our team will ask for your personal QR at the door.'
+				step: 'Start the challenge'
 			}
 		},
 
 		actions: {
 			createProfile: 'Create profile',
 			editProfile: 'Edit profile',
-			verification: 'Verification status',
 			team: 'Create or join a team',
 			teamStatus: 'Team status',
 			generateQr: 'Generate QR',
@@ -310,31 +304,6 @@ export const en: Dictionary = {
 			statement: 'Go from analysis to real impact'
 		},
 
-		verification: {
-			title: 'Verification status',
-			draft: {
-				title: 'Profile not finished',
-				body: 'You have not finished creating your profile, so our team cannot assess your application yet.',
-				cta: 'Complete your profile'
-			},
-			pending: {
-				title: 'Being verified',
-				body: 'Our team is assessing your profile.',
-				cta: 'Want to edit your profile?'
-			},
-			verified: {
-				title: 'Account verified',
-				body: 'Your profile has been verified.',
-				cta: 'Want to edit your profile?'
-			},
-			rejected: {
-				title: 'Application not accepted',
-				body: 'We could not offer you a place this time. Write to us if you would like to know why.',
-				cta: 'Write to us'
-			},
-			fields: { degree: 'Degree', university: 'University', course: 'Year' }
-		},
-
 		profile: {
 			title: 'Profile',
 			createTitle: 'Create profile',
@@ -348,13 +317,7 @@ export const en: Dictionary = {
 			submitting: 'Sending…',
 			incomplete: (n: number) =>
 				n === 1 ? '1 required answer missing' : `${n} required answers missing`,
-			missingIntro: 'To send your application you still need to answer:',
-			photo: {
-				title: 'Profile picture',
-				upload: 'Upload image',
-				remove: 'Remove',
-				help: 'PNG or JPG, up to 5 MB'
-			}
+			missingIntro: 'To send your application you still need to answer:'
 		},
 
 		team: {
@@ -365,14 +328,13 @@ export const en: Dictionary = {
 				badgeNone: 'NO TEAM YET',
 				badgeTeam: 'TEAM FORMED',
 				badgeSolo: 'ENTERING ALONE',
-				badgeRandom: 'AWAITING PLACEMENT',
 				next: 'From here you can:',
-				alternatives: 'You can also enter on your own, or ask us to place you in a random team.'
+				alternatives: 'If you do not have a team yet, you can also sign up on your own.'
 			},
 			blocked: {
 				inTeam: 'You are already in a team. Leave it first to choose another option.',
-				solo: 'You are entered on your own. Undo that declaration to choose another option.',
-				random: 'You asked to be placed in a team. Undo that declaration to choose another option.'
+				leading: 'You lead a team. Disband it before choosing another option.',
+				solo: 'You signed up without a team. Undo that to choose another option.'
 			},
 			create: {
 				title: 'Create a team',
@@ -382,14 +344,7 @@ export const en: Dictionary = {
 				copied: 'Code copied',
 				nameLabel: 'Team name',
 				namePlaceholder: 'Your team name',
-				inviteLabel: 'Invite people',
-				inviteHelp: (n: number) => (n === 1 ? '1 seat left' : `${n} seats left`),
-				invitePlaceholder: 'Comma-separated addresses',
-				sendInvites: 'Send invitations',
-				invited: 'Invited',
-				revoke: 'Cancel invitation',
-				submit: 'Create team',
-				full: 'The team is full'
+				submit: 'Create team'
 			},
 			join: {
 				title: 'Join a team',
@@ -404,20 +359,10 @@ export const en: Dictionary = {
 				}
 			},
 			solo: {
-				title: 'Entering alone',
-				declare: 'I declare that I want to take part on my own',
-				confirm: 'Confirm solo entry',
-				help: 'This declaration keeps you out of the Datathon teams: you will compete individually.',
-				nameLabel: 'Entry name',
-				namePlaceholder: 'The name you will compete under',
-				submit: 'Send'
-			},
-			random: {
-				title: 'Random team placement',
-				declare: 'I declare that I want to be placed in a random team',
-				confirm: 'Confirm random placement',
-				help: 'This declaration keeps you out of the Datathon teams: we will place you in a random one once the competition begins.',
-				submit: 'Send'
+				title: 'No team yet?',
+				declare: 'No problem! You can sign up on your own.',
+				help: 'We will help you form a team with other participants who are also looking for teammates.',
+				confirm: 'Sign up without a team'
 			},
 			mine: {
 				codeLabel: 'Team code',
@@ -437,6 +382,13 @@ export const en: Dictionary = {
 				leave: 'Leave the team',
 				disband: 'Disband the team',
 				confirmLeave: 'Leave this team?',
+				remove: 'Remove',
+				removed: 'Removed from the team',
+				confirmRemove: (name: string) => `Remove ${name} from the team?`,
+				shareCode: (n: number) =>
+					n === 1
+						? '1 seat left. Pass the code to whoever should join.'
+						: `${n} seats left. Pass the code to whoever should join.`,
 				confirmDisband: 'Disbanding removes everyone. Are you sure?'
 			},
 			cancel: 'Cancel',
@@ -470,7 +422,7 @@ export const en: Dictionary = {
 					help: 'You must be 18 or over on the day of the event.'
 				},
 				gender: { label: 'Gender you identify with' },
-				country: { label: 'Country', help: 'Two-letter code, for example ES.' },
+				country: { label: 'Country', help: 'Type the first few letters and pick from the list.' },
 				city: { label: 'City' },
 				study_level: { label: 'Level of study you are doing RIGHT NOW' },
 				email_academic: { label: 'University email' },
@@ -479,7 +431,7 @@ export const en: Dictionary = {
 				degree_raw: { label: 'Name of your degree' },
 				study_year: { label: 'Current year' },
 				first_hackathon: { label: 'Is this your first datathon or hackathon?' },
-				skill_level: { label: 'Your programming and data science level' },
+				skill_level: { label: 'What is your programming and data science level?' },
 				motivation: { label: 'Why should you have a place?' },
 				cv: { label: 'CV', help: 'PDF only.' },
 				linkedIn: { label: 'LinkedIn' },
@@ -495,13 +447,17 @@ export const en: Dictionary = {
 				heard_about: { label: 'How did you hear about the Datathon?' },
 				heard_about_other: { label: 'Where did you hear about it?' },
 				comments: { label: 'Comments' },
-				photo: { label: 'Profile picture', help: 'PNG or JPG, up to 5 MB.' },
 				privacy_accepted_at: { label: 'I accept the {privacy} and the {terms}' },
 				consent_catering: {
 					label: 'I allow my dietary and accessibility needs to be shared with the catering company'
 				},
-				consent_image: {
-					label: 'I allow my image to be used in event photographs and video'
+				image_notice: {
+					label:
+						'There will be photographers at the Datathon and the event will be filmed. ' +
+						'The images will be published on the AED and Datathon channels, and may ' +
+						'include our sponsors. If you would rather not appear, or want a ' +
+						'particular image taken down, write to us at {contact} — before or after ' +
+						'the event.'
 				},
 				consent_cv_sponsors: {
 					label: 'I allow my CV to be shared with the sponsors'
@@ -535,7 +491,14 @@ export const en: Dictionary = {
 					UDL: 'Universitat de Lleida (UdL)',
 					OTHER: 'Another one'
 				},
-				study_year: { '1': 'First', '2': 'Second', '3': 'Third', '4': 'Fourth', '5': 'Fifth' },
+				study_year: {
+					'1': 'First',
+					'2': 'Second',
+					'3': 'Third',
+					'4': 'Fourth',
+					'5': 'Fifth',
+					'6': 'Sixth'
+				},
 				first_hackathon: { YES: 'Yes', NO: 'No' },
 				shirt_size: { XS: 'XS', S: 'S', M: 'M', L: 'L', XL: 'XL', XXL: 'XXL' },
 				diet: {
@@ -559,14 +522,19 @@ export const en: Dictionary = {
 
 			date: { day: 'Day', month: 'Month', year: 'Year' },
 			none: '-',
+			/* Read by every file question, not only the one that used to be a photo. */
+			file: { upload: 'Upload a file', remove: 'Remove' },
+			searchCountry: 'Type to search',
+			noMatches: 'No matches',
 			requiredError: 'This answer is required',
 			policy: { privacy: 'privacy policy', terms: 'terms of use' },
 			optional: 'Optional'
 		},
 
 		login: {
-			title: 'Sign in',
-			lead: 'Sign in to finish your registration and follow where you stand.',
+			title: 'Sign up!',
+			lead: 'Use whichever platform suits you. No new password: we only use your email address to get in touch.',
+			photoAlt: 'Datathon participants working on their laptops in a classroom at the FME',
 			loading: 'Loading your options...',
 			withProvider: (name: string) => `Continue with ${name}`,
 			unreachable: 'We could not reach the server.',
@@ -579,8 +547,23 @@ export const en: Dictionary = {
 			password: 'Password',
 			submit: 'Sign in',
 			submitting: 'Signing in...',
-			none: 'No way in is configured. Set OAUTH_*_CLIENT_ID and OAUTH_*_CLIENT_SECRET, or PB_DEV_SEED, in .env.',
-			back: 'Back to the home page'
+			none: 'No way in is configured. Set OAUTH_*_CLIENT_ID and OAUTH_*_CLIENT_SECRET, or PB_DEV_SEED, in .env.'
+		},
+
+		adminLogin: {
+			title: 'Staff access',
+			lead: 'This door is for the organising team. We will email you a one-time code.',
+			sent: (email: string) => `We sent a code to ${email}. It expires shortly.`,
+			email: 'Staff email',
+			send: 'Send the code',
+			sending: 'Sending…',
+			code: 'One-time code',
+			verify: 'Sign in',
+			verifying: 'Checking…',
+			changeEmail: 'Use a different address',
+			sendFailed: 'We could not send the code. Check the address.',
+			codeFailed: 'That code is wrong or has expired.',
+			participantDoor: 'Taking part? Sign in here'
 		},
 		common: {
 			loading: 'Loading…',

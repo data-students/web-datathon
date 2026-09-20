@@ -27,7 +27,10 @@ export interface GuardOptions {
  * public-site-only build does not have one.
  */
 export function createGuard({ allowed, redirectTo, verifySession = false }: GuardOptions) {
-	let ready = $state(false);
+	// Settled here when it can be. `ready` only has to start false where the
+	// answer takes a round trip; assuming it always does costs every other
+	// guarded layout a render pass with nothing in it.
+	let ready = $state(REGISTRATION_OPEN && !verifySession && allowed());
 
 	$effect(() => {
 		if (!REGISTRATION_OPEN) {
@@ -54,8 +57,10 @@ export function createGuard({ allowed, redirectTo, verifySession = false }: Guar
 			})
 			.catch(() => {
 				if (cancelled) return;
+				// Clearing the store notifies the auth stores synchronously, which
+				// invalidates `allowed()` and re-runs this effect into the branch
+				// above. Redirecting here as well would race that one.
 				pb.authStore.clear();
-				goto(redirectTo, { replaceState: true });
 			});
 
 		return () => {

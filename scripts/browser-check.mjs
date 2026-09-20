@@ -93,10 +93,15 @@ await wait(6000);
 
 console.log('REGISTRATION FORM IN A BROWSER');
 check('the page reaches /profile', (await evaluate('location.pathname')) === '/profile');
-check('the form replaces the loading state', (await evaluate("document.querySelectorAll('form').length")) === 1);
+// A draft sees the form as a four-step wizard: the progress bar only renders
+// once the profile has loaded, and the first step asks for the personal data.
 check(
-	'the fields render',
-	(await evaluate("document.querySelectorAll('input,select,textarea').length")) > 20
+	'the form replaces the loading state',
+	(await evaluate("document.querySelectorAll('[role=progressbar]').length")) === 1
+);
+check(
+	'the first step renders its fields',
+	(await evaluate("document.querySelectorAll('input,select,textarea').length")) > 5
 );
 check(
 	'a stored date reaches the date input',

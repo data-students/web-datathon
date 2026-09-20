@@ -13,9 +13,17 @@
 
 	let { status, size = 'md' }: { status: string; size?: 'sm' | 'md' } = $props();
 
+	/**
+	 * A parked decision reads in its outcome's colour, dashed. The hue says
+	 * which way it went; the dash says it has not been sent, which is the only
+	 * thing that separates it from the row below it and the only thing staff can
+	 * still change.
+	 */
 	const tones: Record<string, string> = {
 		[UsersStatusOptions.DRAFT]: 'border-black/15 text-ink-muted',
 		[UsersStatusOptions.PENDING]: 'border-signal-ink/40 text-signal-ink',
+		[UsersStatusOptions.ACCEPTED]: 'border-dashed border-teal-700/50 text-teal-700',
+		[UsersStatusOptions.DECLINED]: 'border-dashed border-danger/45 text-danger',
 		[UsersStatusOptions.VERIFIED]: 'border-teal-700/40 text-teal-700',
 		[UsersStatusOptions.REJECTED]: 'border-danger/35 text-danger'
 	};

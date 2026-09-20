@@ -36,7 +36,7 @@ export interface PhaseInput {
 	status: string | undefined;
 	/** True once they lead or belong to a team. */
 	hasTeam: boolean;
-	/** SOLO or RANDOM, once declared. */
+	/** SOLO, once declared. */
 	participation: string | undefined;
 	now?: Date;
 }
@@ -46,15 +46,25 @@ export interface PhaseInput {
  * a step on the way to competing, so it is not a phase; the verification screen
  * handles it on its own.
  */
+/**
+ * Submitted, and nothing sent back yet.
+ *
+ * ACCEPTED and DECLINED are decisions staff have parked in the pool and not yet
+ * dispatched. The applicant must not be able to tell them from PENDING — that
+ * privacy is what lets staff change their mind — so every one of the three
+ * reads as the same phase here.
+ */
+const awaitingDecision = (status: string | undefined): boolean =>
+	status === UsersStatusOptions.PENDING ||
+	status === UsersStatusOptions.ACCEPTED ||
+	status === UsersStatusOptions.DECLINED;
+
 export function phaseOf({ status, hasTeam, participation, now }: PhaseInput): Phase {
 	if (status !== UsersStatusOptions.VERIFIED) {
-		return status === UsersStatusOptions.PENDING ? 'REVIEW' : 'PROFILE';
+		return awaitingDecision(status) ? 'REVIEW' : 'PROFILE';
 	}
 
-	const settled =
-		hasTeam ||
-		participation === ProfilesParticipationOptions.SOLO ||
-		participation === ProfilesParticipationOptions.RANDOM;
+	const settled = hasTeam || participation === ProfilesParticipationOptions.SOLO;
 
 	if (!settled) return 'TEAM';
 	return eventHasStarted(now) ? 'COMPETE' : 'WAIT';
@@ -68,29 +78,15 @@ export function phaseOf({ status, hasTeam, participation, now }: PhaseInput): Ph
  */
 export interface PhaseAction {
 	href: string;
-	label:
-		| 'createProfile'
-		| 'editProfile'
-		| 'verification'
-		| 'team'
-		| 'teamStatus'
-		| 'generateQr'
-		| 'goToQr';
+	label: 'createProfile' | 'editProfile' | 'team' | 'teamStatus' | 'generateQr' | 'goToQr';
 }
 
 export const phaseActions: Record<Phase, readonly PhaseAction[]> = {
-	PROFILE: [
-		{ href: '/profile', label: 'createProfile' },
-		{ href: '/verification', label: 'verification' }
-	],
-	REVIEW: [
-		{ href: '/profile', label: 'editProfile' },
-		{ href: '/verification', label: 'verification' }
-	],
-	TEAM: [
-		{ href: '/teams', label: 'team' },
-		{ href: '/verification', label: 'verification' }
-	],
+	// One step, not two: before the form is sent there is no verification to
+	// look at, and offering it implies there is.
+	PROFILE: [{ href: '/profile', label: 'createProfile' }],
+	REVIEW: [{ href: '/profile', label: 'editProfile' }],
+	TEAM: [{ href: '/teams', label: 'team' }],
 	WAIT: [
 		{ href: '/qr', label: 'generateQr' },
 		{ href: '/teams', label: 'teamStatus' }

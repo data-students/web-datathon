@@ -14,8 +14,19 @@
 
 	let {
 		extent = { x0: 1, x1: 6, y0: -2, y1: 5 },
-		class: klass = ''
-	}: { extent?: PlanExtent; class?: string } = $props();
+		class: klass = '',
+		fade = 'to top right'
+	}: {
+		extent?: PlanExtent;
+		class?: string;
+		/**
+		 * Which way the drawing dissolves, as a gradient direction. The default
+		 * clears the bottom-left for the plate and the error page. A panel with
+		 * copy beside it wants `to right`, so the plan thins out where it meets
+		 * the text instead of stopping at a ruled edge.
+		 */
+		fade?: string;
+	} = $props();
 
 	const view = $derived(
 		`${extent.x0 - 0.5} ${extent.y0 - 0.5} ${extent.x1 - extent.x0 + 1} ${extent.y1 - extent.y0 + 1}`
@@ -25,6 +36,7 @@
 
 <svg
 	class="plan pointer-events-none absolute inset-0 h-full w-full text-teal-500 {klass}"
+	style="--plan-fade: {fade}"
 	viewBox={view}
 	preserveAspectRatio="xMidYMid slice"
 	fill="none"
@@ -42,7 +54,7 @@
 
 <style>
 	.plan {
-		-webkit-mask-image: linear-gradient(to top right, transparent 14%, black 64%);
-		mask-image: linear-gradient(to top right, transparent 14%, black 64%);
+		-webkit-mask-image: linear-gradient(var(--plan-fade), transparent 14%, black 64%);
+		mask-image: linear-gradient(var(--plan-fade), transparent 14%, black 64%);
 	}
 </style>

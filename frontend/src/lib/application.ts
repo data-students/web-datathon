@@ -38,10 +38,26 @@ export function emptyFileMap(): Record<string, File | null> {
  */
 const PRIVACY_FIELD = 'privacy_accepted_at';
 
-/** Turns a stored profile into the shape the form binds to. */
-export function toFormValues(profile: ProfilesResponse | null): FormValues {
+/** Prefilled from the account on a blank form; see `toFormValues`. */
+const ACADEMIC_EMAIL_FIELD = 'email_academic';
+
+/**
+ * Turns a stored profile into the shape the form binds to.
+ *
+ * `account` is the signed-in user, and exists for one reason: an applicant has
+ * just typed an address to sign in with, and the next screen asks them for an
+ * address again. Offering the one we already have saves the retyping, and it
+ * is only ever *offered* — a stored answer always wins, so nothing anybody
+ * has saved can be overwritten by this.
+ */
+export function toFormValues(
+	profile: ProfilesResponse | null,
+	account?: { email?: string } | null
+): FormValues {
 	const values: FormValues = {};
 	for (const field of registrationFields) {
+		if (field.kind === 'notice') continue;
+
 		const stored = profile?.[field.name as keyof ProfilesResponse];
 
 		if (field.name === PRIVACY_FIELD) {
@@ -52,6 +68,11 @@ export function toFormValues(profile: ProfilesResponse | null): FormValues {
 			values[field.name] = stored ?? '';
 		}
 	}
+
+	if (!values[ACADEMIC_EMAIL_FIELD] && account?.email) {
+		values[ACADEMIC_EMAIL_FIELD] = account.email;
+	}
+
 	return values;
 }
 
@@ -68,7 +89,9 @@ export async function saveProfile(
 	const body = new FormData();
 
 	for (const field of registrationFields) {
-		if (field.kind === 'file') continue;
+		// Uploads travel in their own loop below; a notice has no answer and no
+		// column behind it.
+		if (field.kind === 'file' || field.kind === 'notice') continue;
 
 		const value = values[field.name];
 

@@ -40,10 +40,26 @@ export function getCurrentUser(): UsersResponse | null {
 	return pb.authStore.record as UsersResponse;
 }
 
-// Helper function to log out the user and redirect to a specified path
-export function logout(redirect = '/') {
-	pb.authStore.clear();
-	goto(redirect, { replaceState: true });
+/**
+ * Signs the visitor out and takes them where they asked to go.
+ *
+ * Leaving before clearing, not after, and that order is the whole point.
+ * Clearing first notifies the auth stores synchronously, which invalidates the
+ * mounted guard's `allowed()`; the guard then redirects to its own sign-in
+ * route and wins the race, so somebody who chose "log out" from the portal
+ * landed on /login — invited straight back into the account they had just
+ * left. Navigating first unmounts the guarded layout, so there is no guard
+ * alive to argue when the store empties.
+ *
+ * The clear is in a `finally` because a failed navigation must not leave
+ * somebody signed in after they asked not to be.
+ */
+export async function logout(redirect = '/') {
+	try {
+		await goto(redirect, { replaceState: true });
+	} finally {
+		pb.authStore.clear();
+	}
 }
 
 export async function refreshAuth() {

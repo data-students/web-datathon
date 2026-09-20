@@ -33,9 +33,7 @@
 		<div class={reverse ? 'md:order-2' : ''}>
 			<div class="mx-auto max-w-[29rem] md:px-2">
 				<p class="kicker text-signal-ink">{n}.</p>
-				<h2
-					class="mt-4 text-[clamp(1.75rem,3.4vw,3rem)] leading-[1.05] font-normal tracking-[-0.03em] text-balance"
-				>
+				<h2 class="type-section mt-4 text-balance">
 					{title}
 				</h2>
 				<div class="mt-5 text-[1rem] leading-[1.55] text-slate">
