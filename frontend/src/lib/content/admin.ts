@@ -20,8 +20,23 @@ export const admin = {
 	status: {
 		DRAFT: 'Draft',
 		PENDING: 'Waiting',
+		/* Decided, not sent. The applicant cannot tell these from PENDING. */
+		ACCEPTED: 'Accepted · unsent',
+		DECLINED: 'Declined · unsent',
 		VERIFIED: 'Verified',
 		REJECTED: 'Turned down'
+	},
+
+	/* The dashboard reads the event, not the people: every figure is a way in. */
+	overview: {
+		title: 'Overview',
+		waiting: 'Waiting on us',
+		pool: 'Decided, unsent',
+		verified: 'Verified',
+		drafts: 'Started, not sent',
+		teams: 'Teams',
+		next: 'Next in the queue',
+		seeAll: 'See all {n}'
 	},
 
 	queue: {
@@ -36,30 +51,49 @@ export const admin = {
 		failed: 'Could not load the queue.',
 		decisionFailed: 'Could not save the decision.',
 		retry: 'Try again',
-		skip: 'Skip for now',
-		skipHint: 'Leaves it in the queue and moves on.',
+		prev: 'Previous',
+		next: 'Next',
 		decide: 'Decision',
-		final: 'Approving or turning down is final: the applicant cannot be reviewed twice.',
-		confirmVerified: 'Approve this application?',
-		confirmRejected: 'Turn this application down?',
-		confirmYes: 'Yes, save it',
-		confirmNo: 'Cancel',
+		/* The opposite of the old "this is final" warning, and the reason the
+		   screen has no confirmation step left. */
+		reversible: 'Nothing is sent yet. Change any decision until you send the batch.',
 		decisions: {
-			VERIFIED: 'Approve',
-			REJECTED: 'Turn down',
-			DRAFT: 'Send back for changes'
+			ACCEPTED: 'Accept',
+			DECLINED: 'Decline'
 		},
 		decisionHints: {
-			VERIFIED: 'They can form a team and check in at the door.',
-			REJECTED: 'Final. They keep their account but cannot take part.',
-			DRAFT: 'Reopens their form so they can fix it and resubmit.'
+			ACCEPTED: 'Goes to the pool. They hear when you send the batch.',
+			DECLINED: 'Goes to the pool. They hear when you send the batch.'
 		},
-		shortcuts: 'Keys: A approve · T turn down · S send back · → skip'
+		shortcuts: 'Keys: A accept · D decline · ← → move through the queue'
+	},
+
+	/* The pool: decisions made and not yet sent, shared by every reviewer. */
+	pool: {
+		title: 'Ready to send',
+		body: 'Decisions made and not sent. Everyone hears on the day you send them, and until then any of these can be changed.',
+		empty: 'No decisions waiting.',
+		emptyBody: 'Applications you accept or decline in the queue collect here.',
+		accepted: 'Accepted',
+		declined: 'Declined',
+		requeue: 'Back to the queue',
+		flipToAccepted: 'Move to accepted',
+		flipToDeclined: 'Move to declined',
+		send: 'Send {n} decisions',
+		sendOne: 'Send 1 decision',
+		sending: 'Sending',
+		confirm:
+			'Send {accepted} acceptances and {declined} refusals? Everyone in the pool is emailed now, and that cannot be undone.',
+		sent: 'Sent: {verified} accepted, {rejected} turned down.',
+		partial: '{failed} could not be sent and are still in the pool.',
+		failed: 'Could not send the batch.'
 	},
 
 	register: {
 		title: 'Register',
 		tabs: { people: 'People', teams: 'Teams' },
+		all: 'All',
+		review: 'Review',
 		search: 'Search name or email',
 		searchLabel: 'Search applicants',
 		university: 'University',

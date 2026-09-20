@@ -49,15 +49,34 @@
 	const errors = $derived({
 		audience: submitted && !audience,
 		name: submitted && !name.trim(),
-		email: submitted && !emailValid,
-		phone: submitted && !phone.trim()
+		email: submitted && !emailValid
 	});
 
 	const channels = $derived([
-		{ icon: 'mail' as const, label: t.contact.channels.general, value: EMAILS.general, href: `mailto:${EMAILS.general}` },
-		{ icon: 'mail' as const, label: t.contact.channels.sponsors, value: EMAILS.sponsors, href: `mailto:${EMAILS.sponsors}` },
-		{ icon: 'mail' as const, label: t.contact.channels.registrations, value: EMAILS.registrations, href: `mailto:${EMAILS.registrations}` },
-		{ icon: 'pin' as const, label: t.contact.channels.office, value: VENUE.street, href: VENUE.mapUrl }
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.general,
+			value: EMAILS.general,
+			href: `mailto:${EMAILS.general}`
+		},
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.sponsors,
+			value: EMAILS.sponsors,
+			href: `mailto:${EMAILS.sponsors}`
+		},
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.registrations,
+			value: EMAILS.registrations,
+			href: `mailto:${EMAILS.registrations}`
+		},
+		{
+			icon: 'pin' as const,
+			label: t.contact.channels.office,
+			value: VENUE.street,
+			href: VENUE.mapUrl
+		}
 	]);
 
 	const q = encodeURIComponent;
@@ -68,7 +87,14 @@
 		return {
 			to: audiences.find((a) => a.value === audience)!.to,
 			subject: `[Datathon FME] ${f.audienceOptions[audience]}`,
-			body: [`${f.name}: ${name}`, `${f.email}: ${email}`, `${f.phone}: ${phone}`, '', message]
+			// The phone is optional, so its line is only there when there is one.
+			body: [
+				`${f.name}: ${name}`,
+				`${f.email}: ${email}`,
+				...(phone.trim() ? [`${f.phone}: ${phone.trim()}`] : []),
+				'',
+				message
+			]
 				.join('\n')
 				.trim()
 		};
@@ -84,7 +110,7 @@
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		submitted = true;
-		if (!draft || !name.trim() || !emailValid || !phone.trim()) return;
+		if (!draft || !name.trim() || !emailValid) return;
 
 		offered = true;
 		copied = false;
@@ -154,22 +180,33 @@
 					<label for="c-audience" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.audience}<span class="text-teal-700">*</span>
 					</label>
-					<select id="c-audience" bind:value={audience} class="{field} appearance-none pr-9"
-						aria-invalid={errors.audience || undefined}>
+					<select
+						id="c-audience"
+						bind:value={audience}
+						class="{field} appearance-none pr-9"
+						aria-invalid={errors.audience || undefined}
+					>
 						<option value="" disabled>{f.audiencePlaceholder}</option>
 						{#each audiences as option (option.value)}
 							<option value={option.value}>{f.audienceOptions[option.value]}</option>
 						{/each}
 					</select>
-					{#if errors.audience}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
+					{#if errors.audience}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">
+							{f.required}
+						</p>{/if}
 				</div>
 
 				<div>
 					<label for="c-name" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.name}<span class="text-teal-700">*</span>
 					</label>
-					<input id="c-name" bind:value={name} class={field} autocomplete="name"
-						aria-invalid={errors.name || undefined} />
+					<input
+						id="c-name"
+						bind:value={name}
+						class={field}
+						autocomplete="name"
+						aria-invalid={errors.name || undefined}
+					/>
 					{#if errors.name}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
 				</div>
 
@@ -177,8 +214,14 @@
 					<label for="c-email" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.email}<span class="text-teal-700">*</span>
 					</label>
-					<input id="c-email" type="email" bind:value={email} class={field} autocomplete="email"
-						aria-invalid={errors.email || undefined} />
+					<input
+						id="c-email"
+						type="email"
+						bind:value={email}
+						class={field}
+						autocomplete="email"
+						aria-invalid={errors.email || undefined}
+					/>
 					{#if errors.email}
 						<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">
 							{email.trim() ? f.invalidEmail : f.required}
@@ -187,12 +230,12 @@
 				</div>
 
 				<div>
+					<!-- Optional: an email address is enough to answer anyone, so the form
+					     does not collect a phone number it has no use for. -->
 					<label for="c-phone" class="mb-2 block text-[0.9375rem] font-medium">
-						{f.phone}<span class="text-teal-700">*</span>
+						{f.phone} <span class="text-slate">{f.optional}</span>
 					</label>
-					<input id="c-phone" type="tel" bind:value={phone} class={field} autocomplete="tel"
-						aria-invalid={errors.phone || undefined} />
-					{#if errors.phone}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
+					<input id="c-phone" type="tel" bind:value={phone} class={field} autocomplete="tel" />
 				</div>
 
 				<div>
@@ -216,7 +259,9 @@
 				{#if offered && draft && compose}
 					<div class="rounded-md bg-paper-sunk px-4 py-4 text-center" role="status">
 						<p class="text-[0.9375rem] font-medium">{f.fallback.title}</p>
-						<p class="mt-1 text-[0.8125rem] leading-[1.45] text-slate">{f.fallback.body(draft.to)}</p>
+						<p class="mt-1 text-[0.8125rem] leading-[1.45] text-slate">
+							{f.fallback.body(draft.to)}
+						</p>
 						<div class="mt-3.5 flex flex-wrap justify-center gap-2">
 							<a href={compose.gmail} target="_blank" rel="noreferrer" class={chip}>
 								{f.fallback.gmail}

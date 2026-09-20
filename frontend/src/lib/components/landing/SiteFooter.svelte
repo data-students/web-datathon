@@ -29,7 +29,6 @@
 						links: [
 							{ label: t.footer.nav.profile, href: portal('/profile') },
 							{ label: t.footer.nav.team, href: portal('/teams') },
-							{ label: t.footer.nav.challenges, href: portal('/challenges') },
 							{ label: t.footer.nav.qr, href: portal('/qr') }
 						]
 					}

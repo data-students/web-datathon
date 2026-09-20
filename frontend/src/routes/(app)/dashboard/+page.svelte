@@ -33,6 +33,16 @@
 	const copy = $derived(d.phases[phase]);
 	const actions = $derived(phaseActions[phase]);
 	const name = $derived(participant.firstName);
+
+	/**
+	 * Read once, on arrival from the form. A route change is not a
+	 * confirmation: somebody who has just spent ten minutes on a questionnaire
+	 * and pressed a button has to be told, in words, that it arrived.
+	 */
+	const announced = participant.justSubmitted;
+	$effect(() => {
+		participant.justSubmitted = false;
+	});
 	const verified = $derived(participant.status === UsersStatusOptions.VERIFIED);
 </script>
 
@@ -40,14 +50,14 @@
 	<title>{name ? d.greeting(name) : t.meta.title} | Datathon FME</title>
 </svelte:head>
 
-<!-- 1. The terrain, and who you are on it -->
+<!-- 1. Where you are, in one screen -->
 <section
-	class="on-night relative isolate flex min-h-[46rem] flex-col overflow-hidden bg-night text-white lg:min-h-[100svh]"
+	class="on-night relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-night text-white"
 >
 	<HeroCanvas label={t.hero.artAlt} />
 
-	<!-- The wordmark and the greeting need a floor to sit on; the terrain is
-	     brightest at the top left, which is exactly where the hint card goes. -->
+	<!-- The nav and the greeting need a floor to sit on: the terrain is at its
+	     brightest exactly where they sit. -->
 	<div
 		class="pointer-events-none absolute inset-0 -z-0 bg-[linear-gradient(180deg,rgba(4,10,11,0.55)_0%,rgba(4,10,11,0.05)_38%,rgba(4,10,11,0.75)_100%)]"
 		aria-hidden="true"
@@ -55,35 +65,77 @@
 
 	<PortalNav tone="night" name={participant.fullName} />
 
-	<div class="shell relative z-10 pt-6">
-		<p class="rounded-tile max-w-sm bg-night/45 p-4 backdrop-blur-md">
-			<span class="kicker block text-teal-500">{copy.step}</span>
-			<span class="mt-2 block text-[0.9375rem] leading-snug text-white/85">{copy.hint}</span>
-		</p>
-	</div>
+	<!--
+		Everything that answers "where am I and what do I do next" now sits in the
+		first screen, which is what it is for. The phase used to open a second
+		section below the fold, so the answer was one scroll away from the question.
 
+		The actions appear once. They used to be repeated four times down this page
+		— hero, phase, logistics heading and close — which is the same offer made
+		four times rather than a page with four things on it.
+	-->
 	<div
-		class="shell relative z-10 flex flex-1 flex-col items-center justify-center py-12 text-center sm:py-16"
+		class="shell relative z-10 flex flex-1 flex-col items-center justify-center py-10 text-center sm:py-12"
 	>
+		{#if announced}
+			<p
+				role="status"
+				class="rounded-tile mb-7 max-w-lg border border-teal-500/35 bg-night/55 px-5 py-4 backdrop-blur-md"
+			>
+				<span class="block font-medium text-teal-500">{d.sent.title}</span>
+				<span class="mt-1 block text-[0.9375rem] text-white/80">{d.sent.body}</span>
+			</p>
+		{/if}
+
 		<Badge icon={verified ? 'shield-check' : 'shield-off'} tone="neutral">
 			{verified ? d.account.verified : d.account.unverified}
 		</Badge>
 
-		<h1
-			class="mt-7 text-[clamp(2.75rem,11vw,7rem)] leading-[0.95] font-semibold tracking-[-0.045em]"
-		>
+		<!-- The only heading on the site whose text is data rather than copy. A
+		     long name has to wrap and, failing that, break: at this scale one
+		     unbreakable word runs off both edges of the screen. -->
+		<h1 class="type-hero mt-6 max-w-full [overflow-wrap:anywhere] text-balance">
 			{name ? d.greeting(name) : d.greetingAnonymous}
 		</h1>
 
 		{#if participant.team?.record.name}
-			<p class="kicker mt-4 text-teal-500">{d.teamLine(participant.team.record.name)}</p>
+			<!-- `type-hero` sets leading below 1, so the descenders reach past the line
+			     box and a 16px gap reads as almost none. -->
+			<p class="kicker mt-6 text-teal-500">{d.teamLine(participant.team.record.name)}</p>
 		{/if}
 
-		<p class="mt-5 max-w-xl text-[clamp(1rem,2.2vw,1.25rem)] text-white/85 text-balance">
-			{copy.lead}
+		<p class="text-cooling type-section mt-6 max-w-3xl text-balance">
+			{copy.statement}
 		</p>
 
-		<div class="mt-8 flex flex-wrap justify-center gap-3">
+		<div class="mt-10 w-full max-w-xl">
+			<p class="kicker text-white/55">{d.phases.label}</p>
+
+			<p class="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
+				<span
+					class="text-[clamp(2rem,5vw,3rem)] leading-none font-normal tracking-[-0.05em] text-teal-500 tabular-nums"
+				>
+					{String(phaseNumber(phase)).padStart(2, '0')}
+				</span>
+				<span class="text-[clamp(1.05rem,2.4vw,1.5rem)] tracking-[-0.02em]">{copy.step}</span>
+			</p>
+
+			<div
+				class="mt-6 h-[5px] w-full overflow-hidden rounded-full bg-white/15"
+				role="progressbar"
+				aria-valuenow={phaseNumber(phase)}
+				aria-valuemin="1"
+				aria-valuemax={PHASES.length}
+				aria-label={d.phases.label}
+			>
+				<div
+					class="h-full rounded-full bg-[linear-gradient(90deg,#b1def2_0%,#0cbcc2_100%)] transition-[width] duration-700 ease-out-expo"
+					style="width: {phaseProgress(phase) * 100}%"
+				></div>
+			</div>
+		</div>
+
+		<div class="mt-9 flex flex-wrap justify-center gap-3">
 			{#each actions as action, index (action.href)}
 				<Pill href={action.href} variant={index === 0 ? 'light' : 'outline-light'}>
 					{d.actions[action.label]}
@@ -93,54 +145,8 @@
 	</div>
 </section>
 
-<!-- 2. Where you are in the competition -->
+<!-- 2. Who backed the last edition -->
 <section class="on-night bg-night text-white">
-	<div class="shell py-[clamp(3rem,6vw,5.5rem)] text-center">
-		<p
-			class="text-cooling mx-auto max-w-4xl text-[clamp(1.5rem,4.4vw,3.4rem)] leading-[1.08] font-normal tracking-[-0.035em] text-balance"
-		>
-			{copy.statement}
-		</p>
-	</div>
-
-	<div class="shell pb-[clamp(3rem,6vw,5rem)]">
-		<p class="kicker text-white/55">{d.phases.label}</p>
-		<p class="mt-2 text-[0.9375rem] text-white/70">{d.phases.position(name)}</p>
-
-		<div class="mt-5 flex flex-wrap items-end justify-between gap-6">
-			<p class="flex items-baseline gap-4">
-				<span
-					class="text-[clamp(2.25rem,6vw,3.5rem)] leading-none font-semibold tracking-[-0.05em] text-teal-500 tabular-nums"
-				>
-					{String(phaseNumber(phase)).padStart(2, '0')}
-				</span>
-				<span class="text-[clamp(1.1rem,2.6vw,1.6rem)] tracking-[-0.02em]">{copy.step}</span>
-			</p>
-
-			<div class="flex flex-wrap gap-2">
-				{#each actions as action, index (action.href)}
-					<Pill href={action.href} size="sm" variant={index === 0 ? 'light' : 'outline-light'}>
-						{d.actions[action.label]}
-					</Pill>
-				{/each}
-			</div>
-		</div>
-
-		<div
-			class="mt-8 h-[5px] w-full overflow-hidden rounded-full bg-white/15"
-			role="progressbar"
-			aria-valuenow={phaseNumber(phase)}
-			aria-valuemin="1"
-			aria-valuemax={PHASES.length}
-			aria-label={d.phases.label}
-		>
-			<div
-				class="h-full rounded-full bg-[linear-gradient(90deg,#b1def2_0%,#0cbcc2_100%)] transition-[width] duration-700 ease-out-expo"
-				style="width: {phaseProgress(phase) * 100}%"
-			></div>
-		</div>
-	</div>
-
 	<SponsorWall tone="night" />
 </section>
 
@@ -148,16 +154,9 @@
 <section class="bg-paper py-[clamp(3.5rem,8vw,7rem)]">
 	<div class="shell grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
 		<div>
-			<h2
-				class="text-cooling text-[clamp(1.75rem,3.4vw,3rem)] leading-[1.05] font-medium tracking-[-0.03em]"
-			>
+			<h2 class="text-cooling type-section">
 				{d.logistics.title}
 			</h2>
-			<div class="mt-7">
-				<Pill href={actions[0].href} variant="outline" size="sm">
-					{d.actions[actions[0].label]}
-				</Pill>
-			</div>
 		</div>
 		<p class="measure text-[0.9375rem] leading-relaxed text-slate">{d.logistics.intro}</p>
 	</div>
@@ -208,13 +207,6 @@
 		>
 			{d.closing.statement}
 		</p>
-		<div class="mt-8 flex flex-wrap justify-center gap-3">
-			{#each actions as action, index (action.href)}
-				<Pill href={action.href} variant={index === 0 ? 'outline' : 'dark'} size="sm">
-					{d.actions[action.label]}
-				</Pill>
-			{/each}
-		</div>
 	</div>
 </section>
 

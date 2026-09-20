@@ -13,7 +13,8 @@ export const ca = {
 		description:
 			"Sisena edició de la Datathon FME. Un cap de setmana, 3 reptes reals d'IA i ciència de dades a la Facultat de Matemàtiques i Estadística de la UPC. Gratuït.",
 		skip: 'Salta al contingut principal',
-		imageAlt: "Participant programant en un portàtil durant la Datathon FME, amb el nom i les dates de l'edició"
+		imageAlt:
+			"Participant programant en un portàtil durant la Datathon FME, amb el nom i les dates de l'edició"
 	},
 
 	// Stands in for a missing page, or for one that failed to render.
@@ -240,11 +241,12 @@ export const ca = {
 	portal: {
 		nav: {
 			landmark: 'Àrea de participant',
+			dashboard: 'Inici',
 			profile: 'Perfil',
 			team: 'Equip',
-			challenges: 'Reptes',
 			qr: 'QR',
-			verification: 'Estat de Verificació',
+			/** Names the menu behind the name chip, for a screen reader. */
+			accountMenu: 'El teu compte',
 			openMenu: 'Obre el menú',
 			closeMenu: 'Tanca el menú',
 			logout: 'Tanca la sessió', // FIXED: comp reads the English "Log out"
@@ -266,46 +268,40 @@ export const ca = {
 		greetingAnonymous: 'Hola!',
 		teamLine: (name: string) => `EQUIP: ${name}`,
 
+		sent: {
+			title: 'Sol·licitud enviada',
+			body: "Ja la tenim. T'escriurem per correu quan l'haguem revisada."
+		},
 		/** The five steps of the competition, in order. */
 		phases: {
 			label: 'PROCÉS DE LA COMPETICIÓ',
-			position: (name: string) => `Hola ${name}, ara mateix anem per la fase`,
 			PROFILE: {
-				lead: 'Benvingut/da a la Datathon. El teu següent pas és:', // FIXED: "Benvingut a la Datathon el teu seguent pas es:"
+				// FIXED: "Benvingut a la Datathon el teu seguent pas es:"
 				statement: 'Per completar la Datathon, anirem pas a pas', // FIXED: comp reads "anirem guiente en els passos"
-				step: 'Crear el teu perfil',
-				hint: 'Encara no ens has enviat la sol·licitud. Omple el perfil i envia-la.'
+				step: 'Crear el teu perfil'
 			},
 			REVIEW: {
-				lead: 'Benvingut/da a la Datathon. El teu següent pas és:',
 				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
-				step: 'En procés de verificació', // FIXED: comp reads "Procés de Vericiat" (sic)
-				hint: 'La teva sol·licitud ha arribat al nostre equip. Pots seguir editant el perfil.'
+				step: 'En procés de verificació' // FIXED: comp reads "Procés de Vericiat" (sic)
 			},
 			TEAM: {
-				lead: 'És el moment de formar el grup. El teu següent pas és:', // FIXED: "Moment crear el grup per la Datathon"
+				// FIXED: "Moment crear el grup per la Datathon"
 				statement: "Ja estàs verificat/da. És hora d'unir-te a l'equip amb qui ho faràs possible", // FIXED: "Verifica/da! Moment de unirse a l'equip amb el que fer aixó possible"
-				step: 'Crea un equip o uneix-te a un',
-				hint: "Crea un equip, uneix-t'hi amb un codi, o demana que t'assignem un."
+				step: 'Crea un equip o uneix-te a un'
 			},
 			WAIT: {
-				lead: 'Ara toca esperar a la Datathon. Vols seguir navegant?',
 				statement: 'Ara que està tot llest toca el més difícil: esperar. A preparar el repte!', // FIXED: "esta tot llest toca el mes dificil, esperar"
-				step: 'Espera la competició',
-				hint: "Tot en ordre. Genera el QR per tenir-lo a mà el dia de l'esdeveniment."
+				step: 'Espera la competició'
 			},
 			COMPETE: {
-				lead: 'Comença el repte Datathon!',
 				statement: 'Preparats... Llestos... Ja!',
-				step: 'Comença el repte',
-				hint: "El nostre equip et demanarà el QR personal a l'entrada."
+				step: 'Comença el repte'
 			}
 		},
 
 		actions: {
 			createProfile: 'Crear perfil',
 			editProfile: 'Editar perfil',
-			verification: 'Estat de verificació',
 			team: 'Crear o unir-me a un equip',
 			teamStatus: "Estat de l'equip",
 			generateQr: 'Generar QR',
@@ -336,33 +332,6 @@ export const ca = {
 			statement: "Passa de l'anàlisi a l'impacte real"
 		},
 
-		verification: {
-			title: 'Estat de verificació',
-			draft: {
-				title: 'Procés de creació del perfil',
-				body: 'Encara no has acabat de crear el perfil, així que el nostre equip no pot avaluar la teva sol·licitud.', // FIXED: "No has acabt de crear l'usuari"
-				cta: 'Completa el teu perfil'
-			},
-			pending: {
-				title: 'En procés de verificació',
-				body: 'El nostre equip està avaluant el teu perfil.', // FIXED: "esta sent evaluat"
-				cta: 'Vols editar el perfil?'
-			},
-			verified: {
-				title: 'Compte verificat', // FIXED: comp reads "Conta Verificada"
-				body: 'El teu perfil ha estat verificat.',
-				cta: 'Vols editar el perfil?'
-			},
-			// The comps do not cover rejection. This copy is ours and needs your
-			// approval — see the note in the handover.
-			rejected: {
-				title: 'Sol·licitud no acceptada',
-				body: 'Aquesta vegada no hem pogut donar-te una plaça. Escriu-nos si vols saber-ne el motiu.',
-				cta: 'Escriu-nos'
-			},
-			fields: { degree: 'Estudis', university: 'Universitat', course: 'Curs' }
-		},
-
 		profile: {
 			title: 'Perfil',
 			createTitle: 'Crear perfil',
@@ -376,13 +345,7 @@ export const ca = {
 			submitting: 'Enviant…',
 			incomplete: (n: number) =>
 				n === 1 ? 'Falta 1 resposta obligatòria' : `Falten ${n} respostes obligatòries`,
-			missingIntro: 'Per enviar la sol·licitud has de respondre:',
-			photo: {
-				title: 'Fotografia de perfil',
-				upload: 'Puja una imatge',
-				remove: 'Treu-la',
-				help: 'PNG o JPG, fins a 5 MB'
-			}
+			missingIntro: 'Per enviar la sol·licitud has de respondre:'
 		},
 
 		team: {
@@ -393,16 +356,15 @@ export const ca = {
 				badgeNone: 'EQUIP NO ADJUDICAT',
 				badgeTeam: 'EQUIP FORMAT',
 				badgeSolo: 'PARTICIPACIÓ INDIVIDUAL',
-				badgeRandom: "PENDENT D'ASSIGNACIÓ",
 				next: 'A continuació pots:',
-				alternatives:
-					"També tens l'opció de participar en solitari o que t'assignem a un equip aleatori."
+				alternatives: "Si encara no tens equip, també pots inscriure't pel teu compte."
 			},
 			blocked: {
 				inTeam: "Ja formes part d'un equip. Surt-ne primer si vols una altra opció.",
-				solo: 'Participes en solitari. Desfés la declaració per triar una altra opció.',
-				random:
-					"Has demanat que t'assignem un equip. Desfés la declaració per triar una altra opció."
+				// Per a qui lidera, "sortir" vol dir desfer l'equip i treure'n tothom.
+				// El missatge ho diu, perquè el botó que ho fa és a l'altra targeta.
+				leading: "Lideres un equip. L'has de desfer abans de triar una altra opció.",
+				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció."
 			},
 			create: {
 				title: 'Crear equip',
@@ -413,15 +375,7 @@ export const ca = {
 				copied: 'Codi copiat',
 				nameLabel: "Nom de l'equip",
 				namePlaceholder: 'El nom del teu equip',
-				inviteLabel: 'Convidar a unir-se',
-				inviteHelp: (n: number) =>
-					n === 1 ? "Queda 1 plaça a l'equip" : `Queden ${n} places a l'equip`,
-				invitePlaceholder: 'Adreces separades per comes',
-				sendInvites: 'Enviar invitacions',
-				invited: 'Convidats',
-				revoke: 'Anul·lar la invitació',
-				submit: 'Crear equip',
-				full: "L'equip és ple"
+				submit: 'Crear equip'
 			},
 			join: {
 				title: 'Unir-me a un equip',
@@ -435,21 +389,13 @@ export const ca = {
 					shape: 'Un codi té cinc lletres o xifres'
 				}
 			},
+			/* The FAQ's own answer to "what if I have no team?", because it is the
+			   true one and people have already read it on the way in. */
 			solo: {
-				title: 'Participo en solitari',
-				declare: 'Declaro que vull participar en solitari',
-				confirm: 'Confirmar participació individual',
-				help: 'Aquesta declaració et separa dels equips de la Datathon: participaràs de forma individual.',
-				nameLabel: 'Nom de participació',
-				namePlaceholder: 'El nom amb què competiràs',
-				submit: 'Enviar'
-			},
-			random: {
-				title: 'Assignació a un equip aleatori',
-				declare: 'Declaro que vull participar en un equip aleatori',
-				confirm: "Confirmar l'assignació aleatòria",
-				help: "Aquesta declaració et separa dels equips de la Datathon: t'assignarem un equip aleatori un cop comenci la competició.",
-				submit: 'Enviar'
+				title: 'Encara no tens equip?',
+				declare: "Cap problema! Pots inscriure't individualment.",
+				help: "T'ajudarem a formar un equip amb altres participants que també busquen companys.",
+				confirm: "Inscriure'm sense equip"
 			},
 			mine: {
 				codeLabel: "Codi d'equip",
@@ -473,6 +419,13 @@ export const ca = {
 				leave: "Sortir de l'equip",
 				disband: "Desfer l'equip",
 				confirmLeave: "Segur que vols sortir de l'equip?",
+				remove: 'Treure',
+				removed: "S'ha tret del grup",
+				confirmRemove: (name: string) => `Treure ${name} del grup?`,
+				shareCode: (n: number) =>
+					n === 1
+						? "Queda 1 plaça. Passa el codi a qui vulguis que s'hi uneixi."
+						: `Queden ${n} places. Passa el codi a qui vulguis que s'hi uneixi.`,
 				confirmDisband: "Desfer l'equip el treu a tothom. Segur?"
 			},
 			cancel: 'Cancel·lar',
@@ -515,7 +468,7 @@ export const ca = {
 					help: "Has de tenir 18 anys o més el dia de l'esdeveniment."
 				},
 				gender: { label: "Gènere amb què t'identifiques" },
-				country: { label: 'País', help: 'Codi de dues lletres, per exemple ES.' },
+				country: { label: 'País', help: 'Escriu les primeres lletres i tria de la llista.' },
 				city: { label: 'Ciutat' },
 				study_level: { label: "Nivell d'estudis que estàs cursant ARA MATEIX" },
 				email_academic: { label: 'Correu universitari' },
@@ -524,7 +477,7 @@ export const ca = {
 				degree_raw: { label: 'Nom dels teus estudis' },
 				study_year: { label: 'Curs actual' },
 				first_hackathon: { label: 'És la teva primera datathon o hackathon?' },
-				skill_level: { label: 'El teu nivell de programació i ciència de dades' },
+				skill_level: { label: 'Quin és el teu nivell de programació i ciència de dades?' },
 				motivation: { label: 'Per què hauries de tenir una plaça?' },
 				cv: { label: 'CV', help: 'Només PDF.' },
 				linkedIn: { label: 'LinkedIn' },
@@ -540,14 +493,18 @@ export const ca = {
 				heard_about: { label: 'Com has conegut la Datathon?' },
 				heard_about_other: { label: 'On la vas conèixer?' },
 				comments: { label: 'Comentaris' },
-				photo: { label: 'Fotografia de perfil', help: 'PNG o JPG, fins a 5 MB.' },
 				privacy_accepted_at: { label: 'Accepto la {privacy} i les {terms}' },
 				consent_catering: {
 					label:
 						"Autoritzo que les meves necessitats alimentàries i d'accessibilitat es comparteixin amb el càtering"
 				},
-				consent_image: {
-					label: "Autoritzo l'ús de la meva imatge en fotografies i vídeos de l'esdeveniment"
+				image_notice: {
+					label:
+						'Durant la Datathon hi haurà fotògrafs i es gravarà vídeo. Les imatges es ' +
+						"publicaran als canals de l'AED i de la Datathon, i poden incloure els " +
+						'patrocinadors. Si prefereixes no aparèixer-hi, o vols que en retirem una de ' +
+						'concreta, escriu-nos a {contact}: pots fer-ho abans o després de ' +
+						"l'esdeveniment."
 				},
 				consent_cv_sponsors: {
 					label: 'Autoritzo que el meu CV es comparteixi amb els patrocinadors'
@@ -581,7 +538,14 @@ export const ca = {
 					UDL: 'Universitat de Lleida (UdL)',
 					OTHER: 'Una altra'
 				},
-				study_year: { '1': 'Primer', '2': 'Segon', '3': 'Tercer', '4': 'Quart', '5': 'Cinquè' },
+				study_year: {
+					'1': 'Primer',
+					'2': 'Segon',
+					'3': 'Tercer',
+					'4': 'Quart',
+					'5': 'Cinquè',
+					'6': 'Sisè'
+				},
 				first_hackathon: { YES: 'Sí', NO: 'No' },
 				shirt_size: { XS: 'XS', S: 'S', M: 'M', L: 'L', XL: 'XL', XXL: 'XXL' },
 				diet: {
@@ -605,6 +569,10 @@ export const ca = {
 
 			date: { day: 'Dia', month: 'Mes', year: 'Any' },
 			none: '-',
+			/* Read by every file question, not only the one that used to be a photo. */
+			file: { upload: 'Puja un fitxer', remove: 'Treu-lo' },
+			searchCountry: 'Escriu per buscar',
+			noMatches: 'Cap resultat',
 			requiredError: 'Aquesta resposta és obligatòria',
 			/* The readings of the two documents the consent links to. They are
 			   placeholders in the consent label rather than a fixed sentence, so each
@@ -621,8 +589,9 @@ export const ca = {
 		 * controls.
 		 */
 		login: {
-			title: 'Entra',
-			lead: 'Entra per completar la inscripció i seguir la teva participació.',
+			title: 'Inscriu-te!',
+			lead: 'Accedeix de la manera més còmoda a través de les plataformes. Sense contrasenyes noves: només farem servir el teu correu per posar-nos en contacte amb tu.',
+			photoAlt: "Participants de la Datathon treballant amb els portàtils en una aula de l'FME",
 			loading: 'Carregant les opcions...',
 			withProvider: (name: string) => `Entra amb ${name}`,
 			unreachable: 'No hem pogut contactar amb el servidor.',
@@ -637,8 +606,28 @@ export const ca = {
 			password: 'Contrasenya',
 			submit: 'Entra',
 			submitting: 'Entrant...',
-			none: "No hi ha cap manera d'entrar configurada. Defineix OAUTH_*_CLIENT_ID i OAUTH_*_CLIENT_SECRET, o PB_DEV_SEED, al fitxer .env.",
-			back: 'Torna a la portada'
+			none: "No hi ha cap manera d'entrar configurada. Defineix OAUTH_*_CLIENT_ID i OAUTH_*_CLIENT_SECRET, o PB_DEV_SEED, al fitxer .env."
+		},
+
+		/**
+		 * The staff door. English-only in spirit — staff tooling still is — but
+		 * keyed like everything else, so the pass that makes the admin screens
+		 * bilingual is an edit here rather than a rewrite of the markup.
+		 */
+		adminLogin: {
+			title: 'Accés staff',
+			lead: "Aquesta porta és per a l'organització. T'enviarem un codi d'un sol ús al teu correu.",
+			sent: (email: string) => `Hem enviat un codi a ${email}. Caduca de seguida.`,
+			email: 'Correu de staff',
+			send: 'Envia el codi',
+			sending: 'Enviant…',
+			code: "Codi d'un sol ús",
+			verify: 'Entra',
+			verifying: 'Comprovant…',
+			changeEmail: 'Fes servir un altre correu',
+			sendFailed: 'No hem pogut enviar el codi. Comprova l’adreça.',
+			codeFailed: 'El codi no és correcte o ja ha caducat.',
+			participantDoor: 'Ets participant? Entra per aquí'
 		},
 		common: {
 			loading: 'Carregant…',

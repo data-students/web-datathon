@@ -18,9 +18,12 @@ RUN apk add --no-cache ca-certificates libc6-compat
 
 WORKDIR /app
 
-# Only the binary: the email templates in extensions/templates are
-# //go:embed-ed into it, so the image needs no template directory.
+# The binary, with the email templates //go:embed-ed into it, and the schema.
+# `serve` applies pb_migrations/ on start, so an image run without a checkout
+# next to it still boots into the right schema. docker-compose.yml mounts the
+# folder over this copy in development, so edits land without a rebuild.
 COPY --from=builder /app/pocketbase .
+COPY pb_migrations ./pb_migrations
 
 RUN chmod +x /app/pocketbase
 

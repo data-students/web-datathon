@@ -11,7 +11,7 @@
  * portal notices without a reload.
  */
 
-import { pb } from '$lib/utils/pocketbase';
+import { pb, refreshAuth } from '$lib/utils/pocketbase';
 import { loadProfile } from '$lib/application';
 import { loadTeam, type TeamView } from '$lib/participation';
 import { phaseOf, type Phase } from '$lib/config/participant';
@@ -23,12 +23,40 @@ class ParticipantState {
 	loading = $state(true);
 	error = $state('');
 
+	/**
+	 * Set by the form the moment it sends the application, read once by the
+	 * verification screen and cleared there.
+	 *
+	 * A route change is not a confirmation. Somebody who has just spent ten
+	 * minutes on a form and pressed a button has to be told, in words, that it
+	 * arrived — and "being verified" is the state afterwards, not the news.
+	 */
+	justSubmitted = $state(false);
+
 	/** The id the current data belongs to, so a re-login cannot show stale rows. */
 	#loadedFor: string | null = null;
 
+	/**
+	 * The signed-in record, mirrored into reactive state.
+	 *
+	 * `pb.authStore.record` is a plain property on an object Svelte knows
+	 * nothing about, so reading it straight out of a getter put `status` — and
+	 * with it `phase`, the greeting and every guard that reads them — outside
+	 * the reactive graph. The screens only caught up on a reload: sending the
+	 * application moved `users.status` to PENDING on the server and the
+	 * dashboard went on drawing phase 01 until the page was refreshed by hand.
+	 * The mirror below is fed by `authStore.onChange`, which fires for a sign-in,
+	 * a sign-out and every `authRefresh`.
+	 */
+	#account = $state<UsersResponse | null>(readAccount());
+
 	get user(): UsersResponse | null {
-		const record = pb.authStore.record;
-		return record?.collectionName === 'users' ? (record as unknown as UsersResponse) : null;
+		return this.#account;
+	}
+
+	/** Called by the store's own `authStore.onChange` subscription. */
+	syncAccount(): void {
+		this.#account = readAccount();
 	}
 
 	get status(): string | undefined {
@@ -80,17 +108,37 @@ class ParticipantState {
 		}
 	}
 
-	refresh(): Promise<void> {
-		return this.load(true);
+	/**
+	 * Re-read everything after something the participant did changed it.
+	 *
+	 * `users.status` is the spine of the whole portal and it does not live in
+	 * the two collections below — it rides the auth record, which only a token
+	 * refresh brings back from the server. Sending the application, joining a
+	 * team and being verified by staff all move it, so a refresh that skipped it
+	 * left every screen a phase behind.
+	 */
+	async refresh(): Promise<void> {
+		// A failure here is not fatal: the profile and the team are still worth
+		// re-reading, and the guard is what owns an expired session.
+		await refreshAuth().catch(() => {});
+		await this.load(true);
 	}
 
 	reset(): void {
+		this.#account = null;
 		this.profile = null;
 		this.team = null;
 		this.error = '';
+		this.justSubmitted = false;
 		this.loading = false;
 		this.#loadedFor = null;
 	}
+}
+
+/** The signed-in participant, or null when the record belongs to staff. */
+function readAccount(): UsersResponse | null {
+	const record = pb.authStore.record;
+	return record?.collectionName === 'users' ? (record as unknown as UsersResponse) : null;
 }
 
 export const participant = new ParticipantState();
@@ -98,5 +146,9 @@ export const participant = new ParticipantState();
 // A sign-out or an account switch must not leave the previous person's name on
 // screen for the instant before the redirect lands.
 pb.authStore.onChange(() => {
-	if (!pb.authStore.record) participant.reset();
+	if (!pb.authStore.record) {
+		participant.reset();
+		return;
+	}
+	participant.syncAccount();
 });
