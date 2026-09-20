@@ -68,6 +68,10 @@ PROFILE_ID=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$US
 	-H "Authorization: $TOKEN" | json 'd["items"][0]["id"]')
 
 # --- reset to a blank DRAFT application ------------------------------------
+PENDING_ID=$(curl -s -m 15 "$PB/api/collections/users/records?filter=email='pending@datathon.test'" \
+	-H "Authorization: $SU" | json 'd["items"][0]["id"]')
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"PENDING"}' -o /dev/null
 curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d '{"status":"DRAFT"}' -o /dev/null
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $SU" \
@@ -77,6 +81,15 @@ curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Au
 		"skill_level":"","motivation":"","shirt_size":"","heard_about":"","diet":[],
 		"dietary_notes":"","accessibility_notes":"","privacy_accepted_at":"","consent_catering":false
 	}' -o /dev/null
+
+echo "SIGNUP"
+
+# Participants arrive through OAuth2 only. Before users.createRule was set, an
+# anonymous POST created an account with whatever status it named — a way past
+# staff review, and a way to squat somebody else's address before they sign up.
+check "an account cannot be created without OAuth2" 400 \
+	"$(code -X POST "$PB/api/collections/users/records" -H 'Content-Type: application/json' \
+		-d '{"email":"squatter@datathon.test","password":"12345678","passwordConfirm":"12345678","status":"VERIFIED"}')"
 
 echo "REGISTRATION RULES"
 
@@ -128,6 +141,14 @@ check "a complete application submits" 200 \
 check "an application cannot be submitted twice" 400 \
 	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 
+# mailed <address> <subject fragment> -> "yes" when mailpit holds such a message.
+# Both go through the environment: a subject like "You're in" would otherwise
+# end the quoted string it is spliced into.
+mailed() {
+	curl -s -m 15 "$MAIL/api/v1/messages?limit=200" | TO="$1" SUBJECT="$2" \
+		json '"yes" if any(any(t["Address"] == __import__("os").environ["TO"] for t in m["To"]) and __import__("os").environ["SUBJECT"] in m["Subject"] for m in d["messages"]) else "no"'
+}
+
 echo "STAFF REVIEW"
 
 OTP_ID=$(curl -s -m 20 -X POST "$PB/api/collections/admins/request-otp" \
@@ -145,19 +166,67 @@ check "staff cannot PATCH a participant directly" 404 \
 
 check "a participant cannot use the review endpoint" 403 \
 	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $TOKEN" \
-		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+		-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}')"
 
 check "an invalid decision is refused" 400 \
 	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"decision":"NONSENSE"}')"
 
-check "staff approve the application" 200 \
+# A decision is no longer sent when it is made: it parks, and only the dispatch
+# may write a terminal status.
+check "a terminal status is not a decision" 400 \
 	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
 
-check "an already decided application cannot be re-reviewed" 400 \
+check "sending an application back for changes is gone" 400 \
+	"$(code -X POST "$PB/api/applications/$PENDING_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"DRAFT"}')"
+
+check "staff park an acceptance" 200 \
 	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"REJECTED"}')"
+		-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}')"
+
+check "a parked decision is not yet verified" ACCEPTED \
+	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"
+
+check "nothing is mailed while a decision is parked" no "$(mailed draft@datathon.test "You're in")"
+
+# Parking is reversible. That is the whole point of the pool.
+check "a parked decision can be changed" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}')"
+
+check "a parked decision can go back to the queue" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"PENDING"}')"
+
+# Park one of each, then send the batch.
+code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+	-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}' >/dev/null
+code -X POST "$PB/api/applications/$PENDING_ID/review" -H "Authorization: $STAFF" \
+	-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}' >/dev/null
+
+check "a participant cannot dispatch the pool" 403 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $TOKEN")"
+
+check "staff dispatch the pool" 200 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF")"
+
+check "the acceptance became verified" VERIFIED \
+	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"
+
+check "the refusal became rejected" REJECTED \
+	"$(curl -s -m 15 "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" | json 'd["status"]')"
+
+check "a sent decision cannot be reviewed again" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}')"
+
+# The decision is only half of a review: the applicant has to hear about it, and
+# now hears exactly once, when the batch goes out.
+sleep 2
+check "an approved applicant is told they are in" yes "$(mailed draft@datathon.test "You're in")"
+check "a turned-down applicant hears too" yes "$(mailed pending@datathon.test "About your application")"
 
 echo "ATTENDANCE"
 
@@ -173,6 +242,11 @@ for record in $(curl -s -m 15 "$PB/api/collections/attendance/records?filter=uid
 done
 
 QR=$(curl -s -m 15 "$PB/api/attendance/qr-token" -H "Authorization: $VERIFIED" | json 'd["token"]')
+
+OUTSIDER=$(authenticate users "pending@datathon.test" "$DEV_PASSWORD" | json 'd["token"]')
+OUTSIDER_ID=$(authenticate users "pending@datathon.test" "$DEV_PASSWORD" | json 'd["record"]["id"]')
+check "an unverified participant has no entry QR" 403 \
+	"$(code "$PB/api/attendance/qr-token" -H "Authorization: $OUTSIDER")"
 
 check "first scan records attendance" confirmed \
 	"$(curl -s -m 15 -X POST "$PB/api/attendance/confirm/$QR" -H "Authorization: $STAFF" | json 'd["status"]')"
@@ -196,13 +270,21 @@ done
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d '{"participation":"","participation_name":""}' -o /dev/null
 
-check "a solo entry needs a name to compete under" 400 \
+# Nobody competes alone: somebody without a team is paired up on the day, so the
+# mode no longer asks for a name to compete under.
+check "entering without a team needs no name" 200 \
 	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":""}')"
 
-check "a participant may enter alone" 200 \
+# RANDOM was a second way to say the same thing, for a placement the organisers
+# do not run. The schema no longer offers it and the hook no longer accepts it.
+check "the random placement mode is gone" 400 \
 	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
-		-H 'Content-Type: application/json' -d '{"participation":"SOLO","participation_name":"Anna"}')"
+		-H 'Content-Type: application/json' -d '{"participation":"RANDOM"}')"
+
+check "a participant may enter without a team" 200 \
+	"$(code -X PATCH "$PB/api/collections/profiles/records/$VERIFIED_PROFILE" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"participation":"SOLO"}')"
 
 check "no founding a team while entered alone" 400 \
 	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $VERIFIED" \
@@ -229,6 +311,25 @@ curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$TEAM_ID" -H "Authori
 
 check "a stranger cannot rename or delete someone else's team" "Els Frikis" \
 	"$(curl -s -m 15 "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $SU" | json 'd["name"]')"
+
+check "an unverified participant cannot found a team" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $OUTSIDER" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Early\",\"leader\":\"$OUTSIDER_ID\"}")"
+
+check "a team cannot be founded with other people written in" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Press gang\",\"leader\":\"$USER_ID\",\"team_members\":[\"$OUTSIDER_ID\"]}")"
+
+# The code is the key to POST /api/teams/join/{code}, so a team is visible to
+# the people on it and to staff, and to nobody else.
+check "someone outside a team cannot list it or its code" 0 \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" | json 'd["totalItems"]')"
+
+check "staff still see every team" 1 \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records" -H "Authorization: $STAFF" | json 'd["totalItems"]')"
+
+check "an unverified participant cannot join with a code" 403 \
+	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $OUTSIDER")"
 
 check "a team cannot be founded on someone else's behalf" 400 \
 	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
@@ -300,13 +401,50 @@ code "$PB/api/teams/mine/members" -H "Authorization: $TOKEN" > /dev/null
 check "the roster still holds each person once" 2 \
 	"$(json 'len(d["members"]) if len({m["id"] for m in d["members"]}) == len(d["members"]) else "duplicated"' < /tmp/smoke-body.json)"
 
-OUTSIDER=$(authenticate users "pending@datathon.test" "$DEV_PASSWORD" | json 'd["token"]')
 check "someone outside the team gets no roster" 404 \
 	"$(code "$PB/api/teams/mine/members" -H "Authorization: $OUTSIDER")"
 
 check "the roster is refused without authentication" 401 \
 	"$(code "$PB/api/teams/mine/members")"
 
+# teams.updateRule lets members through because a member must be able to leave;
+# checkTeamEdit is what stops them doing anything else.
+check "a member cannot make themselves leader" 403 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"leader\":\"$USER_ID\"}")"
+
+check "a member cannot rename the team" 403 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"name":"Mine now"}')"
+
+check "the team's code cannot be changed" 403 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d '{"code":"abcde"}')"
+
+check "a member can leave" 200 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"team_members":[]}')"
+
+check "the leader cannot write somebody into the team" 400 \
+	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
+		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\"]}")"
+
+# --- leave the stack as it was found ----------------------------------------
+#
+# The seeded accounts are named after the state they exist to demonstrate, and
+# this run moved two of them on: draft@ was approved, pending@ was sent back.
+# Someone walking through the app by hand right after a smoke run should find
+# them where the docs say they are, so they go back. (Restarting the backend
+# does the same thing — see applyDevelopmentAccess in bootstrap.go.)
+for pair in "$USER_ID:DRAFT" "$PENDING_ID:PENDING"; do
+	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/${pair%:*}" -H "Authorization: $SU" \
+		-H 'Content-Type: application/json' -d "{\"status\":\"${pair#*:}\"}" -o /dev/null
+done
+
+for record in $(curl -s -m 15 "$PB/api/collections/teams/records?perPage=200" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$record" -H "Authorization: $SU" -o /dev/null
+done
 
 echo
 echo "=== $pass passed, $fail failed ==="

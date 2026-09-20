@@ -7,7 +7,7 @@ type AuthUser = UsersResponse | AdminsResponse | null;
 export const user = writable<AuthUser>(pb.authStore.record as AuthUser);
 
 pb.authStore.onChange(() => {
-    user.set(pb.authStore.record as AuthUser);
+	user.set(pb.authStore.record as AuthUser);
 });
 
 export const isLoggedIn = derived(user, ($user) => !!$user);
@@ -15,6 +15,7 @@ export const isLoggedIn = derived(user, ($user) => !!$user);
 export const isUser = derived(user, ($user) => $user?.collectionName === 'users');
 export const isAdmin = derived(user, ($user) => $user?.collectionName === 'admins');
 
-export const isVerified = derived(user, ($user) => 
-    $user?.collectionName === 'users' && ($user as UsersResponse)?.status === 'VERIFIED'
+export const isVerified = derived(
+	user,
+	($user) => $user?.collectionName === 'users' && ($user as UsersResponse)?.status === 'VERIFIED'
 );

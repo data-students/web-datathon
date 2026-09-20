@@ -48,7 +48,12 @@ function parseInline(source: string): Inline[] {
 }
 
 const HEADING = /^(#{1,3})\s+(.*)$/;
-const BULLET = /^\*\s+(.*)$/;
+/**
+ * Either marker opens a bullet. The texts are written with `- `, and accepting
+ * only `* ` rendered every list in them as one run-on paragraph with the dashes
+ * left inline.
+ */
+const BULLET = /^[*-]\s+(.*)$/;
 const ORDERED = /^\d+\.\s+(.*)$/;
 
 export function parseMarkdown(source: string): Block[] {

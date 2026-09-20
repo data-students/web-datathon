@@ -185,6 +185,7 @@ export enum ProfilesStudyYearOptions {
 	"E3" = "3",
 	"E4" = "4",
 	"E5" = "5",
+	"E6" = "6",
 }
 
 export enum ProfilesFirstHackathonOptions {
@@ -213,7 +214,6 @@ export enum ProfilesHeardAboutOptions {
 export enum ProfilesParticipationOptions {
 	"TEAM" = "TEAM",
 	"SOLO" = "SOLO",
-	"RANDOM" = "RANDOM",
 }
 export type ProfilesRecord = {
 	accessibility_notes?: string
@@ -277,6 +277,8 @@ export type TeamsRecord = {
 export enum UsersStatusOptions {
 	"DRAFT" = "DRAFT",
 	"PENDING" = "PENDING",
+	"ACCEPTED" = "ACCEPTED",
+	"DECLINED" = "DECLINED",
 	"VERIFIED" = "VERIFIED",
 	"REJECTED" = "REJECTED",
 }

@@ -18,21 +18,22 @@ export type NavGroup = 'profile' | 'account' | 'settings';
 export interface NavItem {
 	href: string;
 	/** Key in `t.portal.nav`. */
-	label: 'profile' | 'team' | 'challenges' | 'qr' | 'verification';
+	label: 'dashboard' | 'profile' | 'team' | 'qr';
 	requires: AccessTier;
 	group: NavGroup;
-	icon: 'user' | 'users' | 'shuffle' | 'qr' | 'shield-check';
+	icon: 'home' | 'user' | 'users' | 'qr';
 	/** Shown in the compact top bar as well as the sidebar. */
 	topBar?: boolean;
 }
 
 export const participantNav: readonly NavItem[] = [
 	{
-		href: '/verification',
-		label: 'verification',
+		href: '/dashboard',
+		label: 'dashboard',
 		requires: 'user',
 		group: 'profile',
-		icon: 'shield-check'
+		icon: 'home',
+		topBar: true
 	},
 	{
 		href: '/profile',
@@ -50,20 +51,27 @@ export const participantNav: readonly NavItem[] = [
 		icon: 'users',
 		topBar: true
 	},
-	{
-		href: '/challenges',
-		label: 'challenges',
-		requires: 'verified',
-		group: 'account',
-		icon: 'shuffle',
-		topBar: true
-	},
 	{ href: '/qr', label: 'qr', requires: 'verified', group: 'account', icon: 'qr', topBar: true }
 ];
 
+/** What the visitor's own record says about which tiers they have reached. */
+export interface NavAudience {
+	isVerified: boolean;
+}
+
+/**
+ * Whether this visitor should be offered this route.
+ *
+ * The top bar, the mobile sheet and the sidebar each used to inline their own
+ * copy of this test, which is three places for one rule to drift.
+ */
+export function canSee(item: NavItem, who: NavAudience): boolean {
+	return item.requires === 'verified' ? who.isVerified : true;
+}
+
 /** Staff routes. These are English-only: staff are the people who built it. */
 export const adminNav = [
-	{ href: '/admin/dashboard', label: 'Dashboard' },
-	{ href: '/admin/review', label: 'Review applications' },
+	{ href: '/admin/dashboard', label: 'Overview' },
+	{ href: '/admin/review', label: 'Applications' },
 	{ href: '/admin/attendance', label: 'Scan attendance' }
 ] as const;

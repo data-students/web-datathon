@@ -29,6 +29,7 @@ services:
       - SMTP_TLS=${SMTP_TLS:-false}
       - MAIL_SENDER_ADDRESS=${MAIL_SENDER_ADDRESS:-no-reply@datathon.test}
       - MAIL_SENDER_NAME=${MAIL_SENDER_NAME:-Datathon}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-}
 
       # Participant OAuth2. Until these are set there is no OAuth2 login.
       - OAUTH_GOOGLE_CLIENT_ID=${OAUTH_GOOGLE_CLIENT_ID:-}
@@ -55,15 +56,19 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      # A static build: these are written into the files, so they are build
+      # arguments and changing one needs `docker compose up --build`.
+      args:
+        # Read by the SPA in the browser, so it must be reachable from the host —
+        # http://pocketbase:8090 only resolves inside this network.
+        - PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://127.0.0.1:8090}
+        - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
+        # This stack runs the backend, so it opens registration unless told not to.
+        - PUBLIC_REGISTRATION_OPEN=${PUBLIC_REGISTRATION_OPEN:-true}
     container_name: sveltekit
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      # Read by the SPA in the browser, so it must be reachable from the host —
-      # http://pocketbase:8090 only resolves inside this network.
-      - PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://127.0.0.1:8090}
-      - ORIGIN=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
     depends_on:
       pocketbase:
         condition: service_healthy

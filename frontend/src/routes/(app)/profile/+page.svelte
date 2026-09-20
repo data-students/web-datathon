@@ -26,6 +26,7 @@
 		type FormSection,
 		type FormValues
 	} from '$lib/config/registration';
+	import { plainLabel } from '$lib/labels';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import Card from '$lib/components/portal/Card.svelte';
@@ -60,7 +61,7 @@
 	$effect(() => {
 		const id = participant.profile?.id ?? (participant.loading ? null : 'none');
 		if (!id || seededFor === id) return;
-		values = toFormValues(participant.profile);
+		values = toFormValues(participant.profile, participant.user);
 		files = emptyFileMap();
 		seededFor = id;
 	});
@@ -73,6 +74,7 @@
 	// has to walk in again. The heading takes focus instead, and the step is
 	// announced, so the change is perceivable without seeing the bar move.
 	let heading = $state<HTMLElement | null>(null);
+	let missingBox = $state<HTMLElement | null>(null);
 
 	/** Which step holds a field. Consents are appended to the last one. */
 	function stepOf(name: string): number {
@@ -102,6 +104,14 @@
 		}))
 	);
 
+	/**
+	 * How a question is named in the list of what is still unanswered. The
+	 * consent labels carry placeholders for the documents they link to, and this
+	 * list wants the words, not the links.
+	 */
+	const nameOf = (name: string) =>
+		plainLabel(formCopy.fields[name as keyof typeof formCopy.fields].label, formCopy.policy);
+
 	const visibleFields = (section: FormSection) =>
 		section.fields.filter((field) => isFieldActive(field, values));
 
@@ -128,14 +138,25 @@
 
 	async function onSubmit() {
 		showMissing = true;
-		if (missing.length) return;
+
+		// The list of what is still blank renders *above* the button that was just
+		// pressed, so on a long last step it appeared off-screen and the press
+		// looked like it had done nothing at all. Say so where the press happened.
+		if (missing.length) {
+			await tick();
+			missingBox?.focus();
+			missingBox?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+			return;
+		}
+
 		if (!(await persist())) return;
 
 		busy = true;
 		try {
 			await submitApplication();
 			await participant.refresh();
-			await goto('/verification');
+			participant.justSubmitted = true;
+			await goto('/dashboard');
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : t.portal.common.error;
 		} finally {
@@ -164,7 +185,7 @@
 </script>
 
 <svelte:head>
-	<title>{isDraft ? p.createTitle : p.title} — Datathon FME</title>
+	<title>{isDraft ? p.createTitle : p.title} | Datathon FME</title>
 </svelte:head>
 
 {#if isDraft}
@@ -226,7 +247,12 @@
 				{/if}
 
 				{#if showMissing && missing.length && step === steps.length - 1}
-					<div class="rounded-tile mt-7 bg-paper-sunk p-5" role="alert">
+					<div
+						bind:this={missingBox}
+						tabindex="-1"
+						class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
+						role="alert"
+					>
 						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
 						<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
 							{#each missing as field (field.name)}
@@ -236,7 +262,7 @@
 										onclick={() => goToField(field.name)}
 										class="text-left text-danger underline underline-offset-2"
 									>
-										{formCopy.fields[field.name as keyof typeof formCopy.fields].label}
+										{nameOf(field.name)}
 									</button>
 								</li>
 							{/each}

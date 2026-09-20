@@ -10,11 +10,12 @@
 	 * itself, the wordmark and the primary action never move.
 	 */
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { locale } from '$lib/i18n/index.svelte';
-	import { ANCHORS } from '$lib/config/site';
-	import { isLoggedIn } from '$lib/stores/auth';
+	import { ANCHORS, landingSection } from '$lib/config/site';
 	import Icon from './Icon.svelte';
 	import Pill from './Pill.svelte';
+	import RegisterCta from './RegisterCta.svelte';
 
 	let scrolled = $state(false);
 	let open = $state(false);
@@ -22,13 +23,13 @@
 
 	const t = $derived(locale.t);
 	const links = $derived([
-		{ href: `#${ANCHORS.sponsors}`, label: t.nav.sponsors },
-		{ href: `#${ANCHORS.schedule}`, label: t.nav.schedule },
-		{ href: `#${ANCHORS.about}`, label: t.nav.about },
-		{ href: `#${ANCHORS.contribute}`, label: t.nav.contribute },
-		{ href: `#${ANCHORS.volunteers}`, label: t.nav.volunteers },
-		{ href: `#${ANCHORS.faq}`, label: t.nav.faq },
-		{ href: `#${ANCHORS.contact}`, label: t.nav.contact }
+		{ href: landingSection('sponsors'), label: t.nav.sponsors },
+		{ href: landingSection('schedule'), label: t.nav.schedule },
+		{ href: landingSection('about'), label: t.nav.about },
+		{ href: landingSection('contribute'), label: t.nav.contribute },
+		{ href: landingSection('volunteers'), label: t.nav.volunteers },
+		{ href: landingSection('faq'), label: t.nav.faq },
+		{ href: landingSection('contact'), label: t.nav.contact }
 	]);
 
 	onMount(() => {
@@ -52,9 +53,13 @@
 		};
 	});
 
-	/** The nav's magnifier is the FAQ search; there is nothing else to search. */
-	function toFaq() {
+	/**
+	 * The nav's magnifier is the FAQ search; there is nothing else to search. The
+	 * nav also sits on the legal pages, where the FAQ is a page away.
+	 */
+	async function toFaq() {
 		open = false;
+		if (!document.getElementById(ANCHORS.faq)) await goto(landingSection('faq'));
 		document.getElementById(ANCHORS.faq)?.scrollIntoView({ behavior: 'smooth' });
 		window.setTimeout(() => document.getElementById('faq-search')?.focus({ preventScroll: true }), 620);
 	}
@@ -68,7 +73,7 @@
 			: 'bg-[#12161699]'}"
 	>
 		<a
-			href="#top"
+			href={landingSection('top')}
 			class="mr-1 shrink-0 rounded-full px-1 text-[0.9375rem] font-semibold tracking-[-0.02em] text-white sm:mr-4 sm:text-lg xl:text-xl"
 		>
 			Datathon&nbsp;FME
@@ -106,9 +111,7 @@
 				<Icon name="chevron-right" size="0.85rem" />
 			</button>
 
-			<Pill variant="light" size="sm" href={$isLoggedIn ? '/dashboard' : '/login'}>
-				{$isLoggedIn ? t.nav.dashboard : t.nav.register}
-			</Pill>
+			<RegisterCta variant="light" size="sm" account />
 
 			<button
 				type="button"
@@ -144,9 +147,7 @@
 		</ul>
 
 		<div class="mx-auto mt-8 flex max-w-md flex-col gap-3">
-			<Pill variant="light" href={$isLoggedIn ? '/dashboard' : '/login'} class="w-full">
-				{$isLoggedIn ? t.nav.dashboard : t.nav.register}
-			</Pill>
+			<RegisterCta variant="light" account class="w-full" />
 			<Pill variant="outline-light" onclick={() => locale.toggle()} class="w-full">
 				{locale.otherLabel}
 			</Pill>

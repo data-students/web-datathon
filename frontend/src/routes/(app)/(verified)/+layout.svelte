@@ -11,7 +11,7 @@
 
 	let { children } = $props();
 
-	const guard = createGuard({ allowed: () => $isVerified, redirectTo: '/verification' });
+	const guard = createGuard({ allowed: () => $isVerified, redirectTo: '/dashboard' });
 </script>
 
 {#if guard.ready}

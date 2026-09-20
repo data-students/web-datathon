@@ -18,8 +18,11 @@ func main() {
 		MigrationsDir: "pb_migrations",
 	})
 
+	// Automigrate writes a migration file whenever the schema is edited from the
+	// admin UI. Development only: a production server must never write to its
+	// own source tree.
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{
-		Automigrate:  true,
+		Automigrate:  extensions.EnvBool("PB_AUTOMIGRATE"),
 		TemplateLang: migratecmd.TemplateLangJS,
 		Dir:          "pb_migrations",
 	})

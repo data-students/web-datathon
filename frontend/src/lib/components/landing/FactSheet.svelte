@@ -10,7 +10,8 @@
 	 * from them.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { EVENT, VENUE } from '$lib/config/site';
+	import { EVENT, VENUE, REGISTRATION_OPEN, REGISTRATION_ANNOUNCEMENTS } from '$lib/config/site';
+	import { CALENDAR_PATH } from '$lib/calendar';
 	import mapImage from '$lib/assets/photos/fme-map.png';
 	import Icon from './Icon.svelte';
 
@@ -38,22 +39,30 @@
 	<div
 		class="on-night mx-auto max-w-[var(--shell)] rounded-[clamp(1.25rem,2.6vw,2.5rem)] bg-night px-[clamp(1.5rem,6.4vw,6rem)] py-[clamp(2.75rem,6vw,5rem)] text-white"
 	>
-		<h2 class="kicker text-white/40">{t.factsheet.kicker}</h2>
+		<!-- No visible label: the lead says what this slab is. The heading stays for
+		     screen readers, so the where/when/who headings below keep a parent. -->
+		<h2 class="sr-only">{t.factsheet.kicker}</h2>
 
-		<div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,0.72fr)] lg:gap-14">
+		<!-- Centred on the slab's axis, the same one the where/when/who columns below
+		     are centred on: flush left, a one-column block left the right half empty. -->
+		<div class="flex flex-col items-center gap-8 text-center">
 			<p
-				class="text-cooling max-w-[52rem] text-[clamp(1.35rem,3vw,2.75rem)] leading-[1.14] font-normal tracking-[-0.028em]"
+				class="text-cooling max-w-[52rem] text-[clamp(1.35rem,3vw,2.75rem)] leading-[1.14] font-normal tracking-[-0.028em] text-balance"
 			>
 				{t.factsheet.lead}
 			</p>
 
-			<div class="flex flex-col items-start gap-4 self-end">
-				<p class="text-[0.9375rem] leading-[1.55] text-white/55">{t.factsheet.aside}</p>
+			<div class="flex max-w-[34rem] flex-col items-center gap-4">
+				<p class="text-[0.9375rem] leading-[1.55] text-white/55">
+					{REGISTRATION_OPEN ? t.factsheet.aside : t.factsheet.asideSoon}
+				</p>
 				<a
-					href="/login"
+					href={REGISTRATION_OPEN ? '/login' : REGISTRATION_ANNOUNCEMENTS}
+					target={REGISTRATION_OPEN ? undefined : '_blank'}
+					rel={REGISTRATION_OPEN ? undefined : 'noreferrer'}
 					class="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white transition-colors hover:text-teal-500"
 				>
-					{t.factsheet.asideCta}
+					{REGISTRATION_OPEN ? t.factsheet.asideCta : t.factsheet.asideSoonCta}
 					<Icon name="arrow-up-right" size="0.9rem" />
 				</a>
 			</div>
@@ -98,10 +107,23 @@
 			<!-- When -->
 			<div class="flex flex-col items-center px-0 text-center md:px-6">
 				<h3 class="text-[0.9375rem] font-semibold">{t.factsheet.when.title}</h3>
-				<div
-					class="mt-6 w-full max-w-[15.6rem] rounded-tile bg-night-raised p-4 text-left ring-1 ring-white/12"
+				<!-- The calendar is the way to save the date: it opens the event file, which a
+				     phone hands straight to its calendar app. A full page load, not the
+				     client router, because the file is not a page. -->
+				<a
+					href={CALENDAR_PATH}
+					data-sveltekit-reload
+					aria-label={t.factsheet.when.addToCalendar}
+					title={t.factsheet.when.addToCalendar}
+					class="group mt-6 block w-full max-w-[15.6rem] rounded-tile bg-night-raised p-4 text-left ring-1 ring-white/12 transition-shadow duration-300 hover:ring-white/35"
 				>
-					<p class="mb-3 text-[0.875rem] font-medium">{t.factsheet.when.monthLabel}</p>
+					<p class="mb-3 flex items-center justify-between text-[0.875rem] font-medium">
+						{t.factsheet.when.monthLabel}
+						<span
+							class="text-white/45 transition-colors duration-300 group-hover:text-teal-500"
+							aria-hidden="true"><Icon name="download" size="0.95rem" /></span
+						>
+					</p>
 					<div class="grid grid-cols-7 gap-y-1 text-center text-[0.625rem] tabular-nums">
 						{#each t.factsheet.when.weekdays as day (day)}
 							<abbr class="pb-1 text-white/35 no-underline">{day}</abbr>
@@ -125,7 +147,7 @@
 							{/if}
 						{/each}
 					</div>
-				</div>
+				</a>
 				<p class="mt-6 max-w-[16rem] text-[0.875rem] leading-[1.45] text-white/80">
 					{t.factsheet.when.primary}
 				</p>

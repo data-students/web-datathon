@@ -17,6 +17,8 @@ import restb from '$lib/assets/sponsors/restbLogo.svg';
 import t2c from '$lib/assets/sponsors/t2cLogo.svg';
 import dorahacks from '$lib/assets/sponsors/dorahacksLogo.png';
 
+import { env } from '$env/dynamic/public';
+
 import linkedinIcon from '$lib/assets/social/linkedin.svg';
 import instagramIcon from '$lib/assets/social/instagram.svg';
 import youtubeIcon from '$lib/assets/social/youtube.svg';
@@ -28,6 +30,8 @@ export const EMAILS = {
 } as const;
 
 export const VENUE = {
+	/** The building's own name, which is the same in every language. */
+	name: 'Facultat de Matemàtiques i Estadística (FME-UPC)',
 	street: 'C/ Pau Gargallo 14, Barcelona.',
 	/** Opens the FME in the visitor's own map app rather than embedding a tracker. */
 	mapUrl: 'https://maps.app.goo.gl/14XKLDg4Jk5bdcZj6'
@@ -43,6 +47,23 @@ export const EVENT = {
 	recapVideoId: 'Vg8pNo1d5jg'
 } as const;
 
+/**
+ * Whether participants can sign up yet, set per deployment by
+ * `PUBLIC_REGISTRATION_OPEN` and fixed when the site is built.
+ *
+ * Closed unless the variable says exactly `true`, so a build that states nothing
+ * publishes the public site only: every route behind a sign-in sends the visitor
+ * home (see `createGuard`) and the frontend needs no backend to exist.
+ */
+export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
+
+/**
+ * The public address of this deployment, from `PUBLIC_APP_URL`, without a
+ * trailing slash. Empty in a development setup that does not state one; the
+ * things that cannot work without it — robots.txt, the sitemap — say so.
+ */
+export const SITE_URL = (env.PUBLIC_APP_URL ?? '').replace(/\/+$/, '');
+
 export const AED_URL = 'https://aed.cat/';
 export const DSE_URL = 'https://dse.upc.edu/';
 
@@ -51,6 +72,14 @@ export const SOCIAL = [
 	{ key: 'instagram', href: 'https://www.instagram.com/datastudents', icon: instagramIcon },
 	{ key: 'youtube', href: 'https://www.youtube.com/@datastudents', icon: youtubeIcon }
 ] as const;
+
+/**
+ * Where a visitor is sent while registration is closed: the account the opening
+ * will be announced on.
+ */
+export const REGISTRATION_ANNOUNCEMENTS = SOCIAL.find(
+	(network) => network.key === 'instagram'
+)!.href;
 
 /**
  * The fifth edition's sponsors. The 2026 roster is not closed, so these are
@@ -76,6 +105,7 @@ export const SPONSORS = [
 
 /** In-page anchors, so the nav and the footer cannot drift apart. */
 export const ANCHORS = {
+	top: 'top',
 	sponsors: 'patrocinadors',
 	schedule: 'horari',
 	about: 'nosaltres',
@@ -84,3 +114,10 @@ export const ANCHORS = {
 	faq: 'faq',
 	contact: 'contacte'
 } as const;
+
+/**
+ * A section of the landing page, as a link that works from any page carrying the
+ * nav or the footer. A bare `#faq` only resolves on `/`; on a legal page it
+ * pointed at nothing.
+ */
+export const landingSection = (key: keyof typeof ANCHORS) => `/#${ANCHORS[key]}`;
