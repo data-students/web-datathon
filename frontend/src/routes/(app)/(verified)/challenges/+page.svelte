@@ -31,7 +31,7 @@
 					<a href="/challenges/{challenge.id}">
 						<strong>{challenge.name || 'Unnamed Challenge'}</strong>
 						{#if challenge.description}
-							<span> — {challenge.description}</span>
+							<span>: {challenge.description}</span>
 						{/if}
 					</a>
 				</li>

@@ -58,7 +58,16 @@
 	 * the ring around it. `danger` is the red Contact.svelte already hardcoded
 	 * four times inline; it lives here now and nowhere else. */
 	--color-danger: #b3261e;
+	/* The same meaning on the other ground. `danger` measures 3.05:1 on `night`,
+	   which is under the floor for a sentence, and the gap is why a failed
+	   sign-in on the staff door was reaching for the headline's teal instead —
+	   the one colour on that screen that must never mean "wrong". 7.8:1. */
+	--color-danger-night: #ff7a6b;
 	--color-success: #1c6b46;
+	/* The door has a third outcome that is neither: a participant who has already
+	   been scanned is not an error, so it cannot be red, and it is not a pass, so
+	   it cannot be green. White on this measures 5.1:1. */
+	--color-caution: #8a5a00;
 
 	/* ---- landing: type ----
 	 * Bai Jamjuree is the face datathon.cat has used since the fifth edition. It
@@ -93,6 +102,21 @@
 		font-optical-sizing: auto;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
+	}
+
+	/*
+	 * Smooth scrolling belongs to in-page anchors and to nothing else.
+	 *
+	 * On the root element it also catches the router: SvelteKit resets scroll
+	 * with a bare `scrollTo(0, 0)` after every client-side navigation and does
+	 * not suspend this property, so arriving at a page from halfway down the
+	 * landing animated the new screen into place over a document whose height
+	 * had just collapsed — it clamped, re-clamped as the page filled, and read
+	 * as the page glitching. Scoping it to `:target` keeps the section nav's
+	 * easing, because a route change has dropped the hash by the time the
+	 * router scrolls and this matches nothing.
+	 */
+	html:has(:target) {
 		scroll-behavior: smooth;
 	}
 
@@ -118,13 +142,68 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		html {
+		html:has(:target) {
 			scroll-behavior: auto;
 		}
 	}
 }
 
 @layer components {
+	/*
+	 * The heading scale, in four roles.
+	 *
+	 * Every value here is lifted from the landing, which is built to the approved
+	 * comp and is therefore the reference; nothing is invented. The portal had
+	 * drifted away from it one screen at a time — the same role arrived as w400,
+	 * w500 and w600 depending on which file you opened, and the dashboard's
+	 * greeting was a third page-title treatment nobody had decided on.
+	 *
+	 * **Weight is the rule the landing already kept and the portal broke.**
+	 * Headings are 400. The single exception is the wordmark in `Hero.svelte`,
+	 * which is 500 because it is the brand name set as an object rather than a
+	 * heading, and it stays a one-off on purpose.
+	 *
+	 * Size is the tier, and the tiers nest: hero over an inner page's title over
+	 * a section over a card. A screen picks the role, never a `clamp()` of its
+	 * own — that is how the sixth size gets invented.
+	 */
+
+	/* The one big thing on a full-bleed screen: the dashboard greeting, the
+	   sign-up ask. Sized from the auth comp, which is the only comp that draws
+	   this role. */
+	.type-hero {
+		font-size: clamp(2.9rem, 8.4vw, 7.9rem);
+		font-weight: 400;
+		line-height: 0.95;
+		letter-spacing: -0.045em;
+	}
+
+	/* An inner page's own name, riding the teal wash. */
+	.type-title {
+		font-size: clamp(1.9rem, 4.5vw, 3rem);
+		font-weight: 400;
+		line-height: 1.05;
+		letter-spacing: -0.035em;
+	}
+
+	/* A section heading. This is `FeatureRow`'s value, which is the one DESIGN.md
+	   records, so the landing and the portal now read from the same declaration. */
+	.type-section {
+		font-size: clamp(1.75rem, 3.4vw, 3rem);
+		font-weight: 400;
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+	}
+
+	/* A card's heading, deliberately a step under the page title it sits beneath:
+	   at the same size the two would compete and the page would read flat. */
+	.type-card {
+		font-size: clamp(1.5rem, 3vw, 2.35rem);
+		font-weight: 400;
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+	}
+
 	/*
 	 * The portal's one text control. Every field in the participant comps is the
 	 * same capsule: white, a hairline, teal when focused. Placeholder ink is
@@ -215,6 +294,39 @@
 	textarea.input,
 	select.input {
 		border-radius: var(--radius-tile);
+	}
+
+	/*
+	 * The same control on the night ground.
+	 *
+	 * A white box on black is a hole punched in the page, so the field is the
+	 * ground with a lifted hairline instead, the way the dashboard's tiles sit on
+	 * `night-raised`. The placeholder and the caret come with it: a browser
+	 * default caret is near-black and invisible here.
+	 *
+	 * It is opt-in, by class. It was once spliced into the grouped rule above,
+	 * which handed every textarea in the product a black box on a white page and
+	 * cost them their tile radius at the same time.
+	 */
+	.input-night {
+		/* 3.6:1 against `night`. At 0.26 the boundary measured 2.1:1 and the field
+		   read as a smudge until it took focus. */
+		border-color: rgba(255, 255, 255, 0.4);
+		background: var(--color-night-raised);
+		color: #ffffff;
+		caret-color: var(--color-teal-500);
+	}
+
+	.input-night::placeholder {
+		color: rgba(255, 255, 255, 0.45);
+	}
+
+	.input-night:hover:not(:disabled) {
+		border-color: rgba(255, 255, 255, 0.55);
+	}
+
+	.input-night:focus-visible {
+		border-color: var(--color-teal-500);
 	}
 
 	textarea.input {

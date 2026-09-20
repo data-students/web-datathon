@@ -43,7 +43,11 @@ export type FieldKind =
 	| 'email'
 	| 'url'
 	| 'file'
-	| 'checkbox';
+	| 'checkbox'
+	/** A searched list too long to scroll. Only `country` needs one. */
+	| 'country'
+	/** Something the applicant is told, not asked. Carries no answer. */
+	| 'notice';
 
 /** The answers so far, keyed by field name. */
 export type FormValues = Record<string, unknown>;
@@ -83,10 +87,6 @@ export const registrationForm: readonly FormSection[] = [
 	{
 		id: 'personal',
 		fields: [
-			// Not part of what makes an application complete — `application.go`
-			// never asks for it — but it is a question on this form, so it is
-			// declared here with the rest.
-			{ name: 'photo', kind: 'file', accept: 'image/png,image/jpeg', help: true },
 			{ name: 'name', kind: 'text', required: true, maxLength: 150 },
 			{
 				name: 'birthdate',
@@ -102,11 +102,13 @@ export const registrationForm: readonly FormSection[] = [
 				options: options(ProfilesGenderOptions)
 			},
 			{
+				// The schema stores an ISO 3166-1 alpha-2 code and enforces
+				// `^[A-Z]{2}$`. Asked as a text box, that rule was unmeetable by
+				// anyone who did not already know their country's code; asked as a
+				// picker, it holds by construction.
 				name: 'country',
-				kind: 'text',
-				required: true,
-				maxLength: 2,
-				help: true
+				kind: 'country',
+				required: true
 			},
 			{ name: 'city', kind: 'text', required: true, maxLength: 100 }
 		]
@@ -247,8 +249,13 @@ export const registrationForm: readonly FormSection[] = [
 					((values.diet as string[]) ?? []).length > 0
 			},
 			{
-				name: 'consent_image',
-				kind: 'checkbox'
+				// Not a question. Two photographers and a video crew cannot check a
+				// list of who ticked a box, so asking for permission would promise
+				// a discretion nobody could keep. What we can do is say plainly
+				// what will happen and give an address to object to — which the
+				// copy does, for before the event as well as after.
+				name: 'image_notice',
+				kind: 'notice'
 			},
 			{
 				name: 'consent_cv_sponsors',

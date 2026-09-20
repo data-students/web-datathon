@@ -8,10 +8,12 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { pb } from '$lib/utils/pocketbase';
+	import { countryList } from '$lib/config/countries';
 	import type { FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
-	import { POLICY_ROUTES } from '$lib/policies';
+	import { labelParts } from '$lib/labels';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import Combobox from '$lib/components/portal/Combobox.svelte';
 
 	let {
 		field,
@@ -50,26 +52,16 @@
 	 */
 	const requiredFlag = $derived(field.required ? true : undefined);
 
-	/**
-	 * The consent label carries `{privacy}` and `{terms}` placeholders rather than
-	 * one fixed sentence, so each language keeps its own word order — and the two
-	 * documents are reachable from the checkbox that asks you to accept them.
-	 */
-	const labelSegments = $derived.by(() => {
-		const parts: { text: string; href?: string }[] = [];
-		let last = 0;
+	const labelSegments = $derived(labelParts(label, t.policy));
 
-		for (const match of label.matchAll(/\{(privacy|terms)\}/g)) {
-			const at = match.index ?? 0;
-			if (at > last) parts.push({ text: label.slice(last, at) });
-			const key = match[1] as 'privacy' | 'terms';
-			parts.push({ text: t.policy[key], href: POLICY_ROUTES[key] });
-			last = at + match[0].length;
-		}
-
-		if (last < label.length) parts.push({ text: label.slice(last) });
-		return parts;
-	});
+	/** Named in the reader's own language, and re-sorted when they switch it. */
+	const countries = $derived(
+		countryList(locale.current).map(({ code, name, search }) => ({
+			value: code,
+			label: name,
+			search
+		}))
+	);
 
 	/** The reading of a stored option value, falling back to the value itself. */
 	const optionMap = $derived(
@@ -132,7 +124,17 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	{#if field.kind === 'checkbox'}
+	{#if field.kind === 'notice'}
+		<!-- Told, not asked. It sits in the consents section because that is where
+		     somebody reads what they are agreeing to, but it takes no answer and
+		     has no column behind it. -->
+		<p class="rounded-tile bg-paper-sunk p-5 text-[0.9375rem] leading-snug text-graphite">
+			{#each labelSegments as segment, i (i)}{#if segment.href}<a
+						href={segment.href}
+						class="text-teal-700 underline">{segment.text}</a
+					>{:else}{segment.text}{/if}{/each}
+		</p>
+	{:else if field.kind === 'checkbox'}
 		<label class="flex items-start gap-3 text-[0.9375rem] leading-snug text-graphite">
 			<input
 				{id}
@@ -232,7 +234,23 @@
 					<Icon name="chevron-down" size="1rem" />
 				</span>
 			</div>
+		{:else if field.kind === 'country'}
+			<Combobox
+				{id}
+				bind:value={value as string | undefined}
+				options={countries}
+				placeholder={t.searchCountry}
+				empty={t.noMatches}
+				{invalid}
+				required={!!field.required}
+				{describedBy}
+			/>
 		{:else if field.kind === 'textarea'}
+			<!-- Wider than a single-line answer, because these are paragraphs, but
+			     still to a measure. Uncapped it ran the full card at ~99 characters
+			     a line, which is past the point where a line is comfortable to read
+			     back, and it sat beside 45-character fields with nothing explaining
+			     the jump. -->
 			<textarea
 				{id}
 				bind:value={value as string}
@@ -240,7 +258,7 @@
 				aria-invalid={invalid ? 'true' : undefined}
 				aria-required={requiredFlag}
 				aria-describedby={describedBy}
-				class="input w-full"
+				class="input w-full max-w-2xl"
 			></textarea>
 		{:else if field.kind === 'file'}
 			<div class="flex flex-wrap items-center gap-3">
@@ -258,7 +276,7 @@
 					class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-teal-700 px-4 text-[0.8125rem] font-medium text-white transition-colors hover:bg-teal-600"
 				>
 					<Icon name="upload" size="0.95rem" />
-					{locale.t.portal.profile.photo.upload}
+					{t.file.upload}
 					<input
 						{id}
 						type="file"
@@ -279,7 +297,7 @@
 						onclick={() => (file = null)}
 						class="text-[0.8125rem] text-teal-700 hover:underline"
 					>
-						{locale.t.portal.profile.photo.remove}
+						{t.file.remove}
 					</button>
 				{:else if storedName}
 					<a

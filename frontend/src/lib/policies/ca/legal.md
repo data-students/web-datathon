@@ -4,7 +4,12 @@ Aquest Avís Legal té com a objectiu regular l'accés i ús, i en general, la r
 
 ## 1. IDENTITAT DEL PRESTADOR DE SERVEIS
 
-El propietari d'aquest Lloc Web és l'Associació d'Estudiants de Dades (en endavant, "AED") amb adreça a C/ Pau Gargallo 14, D.413, 08028, Barcelona (Espanya) i adreça de correu electrònic de contacte [hola@aed.cat](mailto:hola@aed.cat).
+El propietari d'aquest Lloc Web és l'Associació d'Estudiants de Dades (en endavant, "AED"), una associació sense ànim de lucre amb les dades següents:
+
+- **CIF:** G13823588
+- **Registre:** inscrita al Registre d'Associacions de la Generalitat de Catalunya amb el número 69819, en data 30 de juliol de 2021.
+- **Domicili:** C/ Pau Gargallo 14, despatx 413, 08028 Barcelona (Espanya).
+- **Correu electrònic:** [hola@aed.cat](mailto:hola@aed.cat)
 
 Aquest Lloc Web és informatiu, obert i disponible per al públic. L'accés al Lloc Web atorga a la persona que hi accedeix la condició d'Usuari, qui accepta des d'aquell moment, plenament i sense cap reserva, les condicions contingudes en aquest Avís Legal.
 
@@ -66,4 +71,4 @@ La informació continguda en aquestes pàgines està actualitzada a la data de l
 
 AED es reserva el dret de modificar aquest Avís Legal en qualsevol moment i de restringir l'accés temporalment o permanentment, indicant al final d'aquest Avís Legal la data de l'última modificació.
 
-**Última revisió:** 19 de setembre de 2024.
+**Última revisió:** 14 de setembre de 2026.

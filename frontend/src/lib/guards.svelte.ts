@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { pb, refreshAuth } from '$lib/utils/pocketbase';
+import { REGISTRATION_OPEN } from '$lib/config/site';
 
 export interface GuardOptions {
 	/** Reactive predicate — read the auth stores inside it. */
@@ -20,11 +21,23 @@ export interface GuardOptions {
  *
  * `ready` stays false until access is settled, so a layout can withhold its
  * children instead of flashing protected content before the redirect lands.
+ *
+ * While registration is closed every guarded route sends the visitor home,
+ * whoever they are: sign-in, portal and staff screens all need a backend, and a
+ * public-site-only build does not have one.
  */
 export function createGuard({ allowed, redirectTo, verifySession = false }: GuardOptions) {
-	let ready = $state(false);
+	// Settled here when it can be. `ready` only has to start false where the
+	// answer takes a round trip; assuming it always does costs every other
+	// guarded layout a render pass with nothing in it.
+	let ready = $state(REGISTRATION_OPEN && !verifySession && allowed());
 
 	$effect(() => {
+		if (!REGISTRATION_OPEN) {
+			goto('/', { replaceState: true });
+			return;
+		}
+
 		if (!allowed()) {
 			ready = false;
 			goto(redirectTo, { replaceState: true });
@@ -44,8 +57,10 @@ export function createGuard({ allowed, redirectTo, verifySession = false }: Guar
 			})
 			.catch(() => {
 				if (cancelled) return;
+				// Clearing the store notifies the auth stores synchronously, which
+				// invalidates `allowed()` and re-runs this effect into the branch
+				// above. Redirecting here as well would race that one.
 				pb.authStore.clear();
-				goto(redirectTo, { replaceState: true });
 			});
 
 		return () => {

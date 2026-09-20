@@ -1,0 +1,51 @@
+# Production backend: PocketBase, published at the backend hostname by a
+# Cloudflare Tunnel. deploy/README.md has the whole procedure.
+#
+#   cp deploy/.env.example deploy/.env      # then fill it in
+#   docker compose -f deploy/compose.yaml up -d --build
+#
+# Nothing here listens on the host. cloudflared dials out to Cloudflare, and
+# Cloudflare forwards the public hostname to http://pocketbase:8090 inside this
+# network, so the server needs no open port, no certificate and no public IP.
+#
+# The development stack is ../docker-compose.yml; it publishes ports, mounts the
+# migrations and runs a mail catcher, none of which belongs here.
+
+name: datathon
+
+services:
+  pocketbase:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    # CORS: only the frontend's own origins may call the API from a browser.
+    command:
+      - /app/pocketbase
+      - serve
+      - --http=0.0.0.0:8090
+      - --origins=${PB_ORIGINS:?set PB_ORIGINS in deploy/.env}
+    env_file: .env
+    environment:
+      # Pinned rather than read from .env: a production server must never
+      # write migrations into its own image, nor open password login.
+      - PB_AUTOMIGRATE=false
+      - PB_DEV_SEED=false
+    volumes:
+      # The database and every uploaded file. Backed up by PocketBase itself
+      # (PB_BACKUPS_* in .env); this folder is what a restore replaces.
+      - ./pb_data:/app/pb_data
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8090/api/health || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
+    depends_on:
+      pocketbase:
+        condition: service_healthy

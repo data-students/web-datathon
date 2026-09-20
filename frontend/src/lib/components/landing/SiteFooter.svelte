@@ -8,7 +8,7 @@
 	 * more than a perfectly kerned picture of one.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { SOCIAL, ANCHORS, AED_URL } from '$lib/config/site';
+	import { SOCIAL, AED_URL, REGISTRATION_OPEN, landingSection } from '$lib/config/site';
 	import { isLoggedIn } from '$lib/stores/auth';
 
 	const t = $derived(locale.t);
@@ -20,22 +20,30 @@
 	 */
 	const portal = (href: string) => ($isLoggedIn ? href : '/login');
 
+	/** While registration is closed those screens do not exist, so neither does the column. */
+	const portalColumn = $derived(
+		REGISTRATION_OPEN
+			? [
+					{
+						title: t.footer.columns.nav,
+						links: [
+							{ label: t.footer.nav.profile, href: portal('/profile') },
+							{ label: t.footer.nav.team, href: portal('/teams') },
+							{ label: t.footer.nav.qr, href: portal('/qr') }
+						]
+					}
+				]
+			: []
+	);
+
 	const columns = $derived([
-		{
-			title: t.footer.columns.nav,
-			links: [
-				{ label: t.footer.nav.profile, href: portal('/profile') },
-				{ label: t.footer.nav.team, href: portal('/teams') },
-				{ label: t.footer.nav.challenges, href: portal('/challenges') },
-				{ label: t.footer.nav.qr, href: portal('/qr') }
-			]
-		},
+		...portalColumn,
 		{
 			title: t.footer.columns.about,
 			links: [
-				{ label: t.footer.about.aboutUs, href: `#${ANCHORS.about}` },
-				{ label: t.footer.about.volunteers, href: `#${ANCHORS.volunteers}` },
-				{ label: t.footer.about.contribute, href: `#${ANCHORS.contribute}` },
+				{ label: t.footer.about.aboutUs, href: landingSection('about') },
+				{ label: t.footer.about.volunteers, href: landingSection('volunteers') },
+				{ label: t.footer.about.contribute, href: landingSection('contribute') },
 				{ label: t.footer.about.aed, href: AED_URL, external: true }
 			]
 		},
@@ -56,7 +64,11 @@
 	></div>
 
 	<div class="shell pt-[clamp(12rem,17vw,15rem)]">
-		<div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(3,1fr)]">
+		<div
+			class="grid gap-10 sm:grid-cols-2 {columns.length === 3
+				? 'lg:grid-cols-[1.5fr_repeat(3,1fr)]'
+				: 'lg:grid-cols-[1.5fr_repeat(2,1fr)]'}"
+		>
 			<div>
 				<h2 class="kicker text-white/85">{t.footer.follow}</h2>
 				<ul class="mt-6 flex gap-3">

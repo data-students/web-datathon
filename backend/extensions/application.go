@@ -1,15 +1,19 @@
 package extensions
 
 import (
+	"bytes"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
+	"net/mail"
 	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/mailer"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -243,12 +247,20 @@ func ageOn(birth, at time.Time) int {
 
 // --- Staff review ----------------------------------------------------------
 
-// reviewDecisions are the transitions staff may apply to a submitted
-// application: approve, turn down, or hand it back for changes.
+// reviewDecisions are what staff may park against a submitted application.
+//
+// Two outcomes, and neither is sent here: a decision goes to the pool and the
+// applicant hears nothing until the batch is dispatched. PENDING is in the list
+// because taking a decision back is itself a decision — it returns somebody to
+// the queue — and it is the move that makes the pool safe to work in.
+//
+// "Hand it back for changes" used to be a third outcome. It asked staff to pick
+// between four buttons where the job has two answers, and it mailed somebody to
+// say their form needed something without anywhere to say what.
 var reviewDecisions = map[string]bool{
-	StatusVerified: true,
-	StatusRejected: true,
-	StatusDraft:    true,
+	StatusAccepted: true,
+	StatusDeclined: true,
+	StatusPending:  true,
 }
 
 // registerReviewAPI exposes the review decision as its own endpoint rather than
@@ -271,7 +283,7 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 			if !reviewDecisions[body.Decision] {
 				return re.BadRequestError(
 					fmt.Sprintf("Decision must be one of %s, %s or %s",
-						StatusVerified, StatusRejected, StatusDraft), nil)
+						StatusAccepted, StatusDeclined, StatusPending), nil)
 			}
 
 			user, err := re.App.FindRecordById("users", re.Request.PathValue("id"))
@@ -279,8 +291,10 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 				return re.NotFoundError("No such applicant", err)
 			}
 
-			if user.GetString("status") != StatusPending {
-				return re.BadRequestError("Only submitted applications can be reviewed", nil)
+			// A sent decision is final. Everything short of sent can be moved
+			// between the queue and either pool as often as staff like.
+			if !underReview(user.GetString("status")) {
+				return re.BadRequestError("Only an unsent application can be reviewed", nil)
 			}
 
 			user.Set("status", body.Decision)
@@ -288,12 +302,130 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 				return re.InternalServerError("Could not save the decision", err)
 			}
 
+			// No mail here, by design. The applicant hears once, when the batch
+			// is dispatched, and until then this is staff changing their own
+			// mind in private.
 			return re.JSON(http.StatusOK, map[string]string{
 				"id":     user.Id,
 				"status": body.Decision,
 			})
 		}).Bind(apis.RequireAuth("admins"))
 
+		// Sends every parked decision, and is the only thing on this server that
+		// mails an applicant about one.
+		//
+		// It is deliberately all-or-nothing over the pool rather than a list of
+		// ids: the pool *is* the batch, staff curate it until it reads right,
+		// and a second selection step at the moment of sending would be a second
+		// chance to send half of it by accident.
+		e.Router.POST("/api/applications/dispatch", func(re *core.RequestEvent) error {
+			sent := map[string]int{StatusVerified: 0, StatusRejected: 0}
+			failed := 0
+
+			for parked, outcome := range decisionOutcome {
+				users, err := re.App.FindRecordsByFilter("users", "status = {:status}", "created", 0, 0,
+					map[string]any{"status": parked})
+				if err != nil {
+					return re.InternalServerError("Could not read the decision pool", err)
+				}
+
+				for _, user := range users {
+					user.Set("status", outcome)
+					if err := re.App.Save(user); err != nil {
+						// One bad record must not strand the rest of the batch;
+						// it stays parked and the count says so.
+						log.Println("Could not dispatch decision for", user.Id, err)
+						failed++
+						continue
+					}
+					sent[outcome]++
+
+					// The decision stands even if the mail does not: it is
+					// recorded, and the applicant sees it on their next visit.
+					if err := sendReviewEmail(re.App, user, outcome); err != nil {
+						log.Println("Failed to send review email:", err)
+					}
+				}
+			}
+
+			return re.JSON(http.StatusOK, map[string]int{
+				"verified": sent[StatusVerified],
+				"rejected": sent[StatusRejected],
+				"failed":   failed,
+			})
+		}).Bind(apis.RequireAuth("admins"))
+
 		return e.Next()
+	})
+}
+
+// --- Review email ----------------------------------------------------------
+
+// reviewOutcome is what an applicant is told about one staff decision.
+type reviewOutcome struct {
+	subject  string
+	template *template.Template
+}
+
+// reviewOutcomes has one row per *sent* status, which is the set of things an
+// applicant is ever told. A parked decision has no mail because it makes no
+// claim yet. review_email_test.go fails when this table and decisionOutcome
+// stop matching.
+var reviewOutcomes = map[string]reviewOutcome{
+	StatusVerified: {"You're in", template.Must(template.ParseFS(templatesFS, "templates/review_verified.html"))},
+	StatusRejected: {"About your application", template.Must(template.ParseFS(templatesFS, "templates/review_rejected.html"))},
+}
+
+// reviewEmailData is everything the review templates interpolate.
+type reviewEmailData struct {
+	Name    string
+	Event   string
+	AppURL  string
+	Contact string
+}
+
+// renderReviewEmail is kept free of the app so the tests can reach it without
+// a server or an SMTP host.
+func renderReviewEmail(decision string, data reviewEmailData) (subject, html string, err error) {
+	outcome, ok := reviewOutcomes[decision]
+	if !ok {
+		return "", "", fmt.Errorf("no review email for decision %q", decision)
+	}
+
+	var body bytes.Buffer
+	if err := outcome.template.Execute(&body, data); err != nil {
+		return "", "", err
+	}
+
+	return data.Event + ": " + outcome.subject, body.String(), nil
+}
+
+// sendReviewEmail tells an applicant what staff decided. The name comes from
+// the profile, which is where the form writes it; an applicant without one is
+// greeted by their address rather than by nothing.
+func sendReviewEmail(app core.App, user *core.Record, decision string) error {
+	name := user.GetString("email")
+	if profile, err := app.FindFirstRecordByData("profiles", "uid", user.Id); err == nil {
+		if profileName := strings.TrimSpace(profile.GetString("name")); profileName != "" {
+			name = profileName
+		}
+	}
+
+	meta := app.Settings().Meta
+	subject, html, err := renderReviewEmail(decision, reviewEmailData{
+		Name:    name,
+		Event:   meta.AppName,
+		AppURL:  strings.TrimRight(meta.AppURL, "/"),
+		Contact: envOr("CONTACT_EMAIL", meta.SenderAddress),
+	})
+	if err != nil {
+		return err
+	}
+
+	return app.NewMailClient().Send(&mailer.Message{
+		From:    sender(app),
+		To:      []mail.Address{{Address: user.GetString("email")}},
+		Subject: subject,
+		HTML:    html,
 	})
 }

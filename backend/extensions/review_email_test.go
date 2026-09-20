@@ -20,24 +20,32 @@ func sample() reviewEmailData {
 	}
 }
 
-// Every transition staff can make must produce a mail. This is the test that
-// fails when someone adds a decision to the endpoint and forgets the applicant.
-func TestEveryReviewDecisionHasAnEmail(t *testing.T) {
-	for _, decision := range []string{StatusVerified, StatusRejected, StatusDraft} {
-		if _, ok := reviewOutcomes[decision]; !ok {
-			t.Errorf("decision %q is reviewable but has no email", decision)
+// Every decision the batch can send must produce a mail. This is the test that
+// fails when someone adds an outcome and forgets the applicant.
+func TestEveryDispatchedDecisionHasAnEmail(t *testing.T) {
+	for parked, sent := range decisionOutcome {
+		if _, ok := reviewOutcomes[sent]; !ok {
+			t.Errorf("%q dispatches to %q, which has no email", parked, sent)
 		}
 	}
 
-	if len(reviewOutcomes) != 3 {
-		t.Errorf("reviewOutcomes has %d entries, expected exactly the 3 review decisions", len(reviewOutcomes))
+	if len(reviewOutcomes) != len(decisionOutcome) {
+		t.Errorf("reviewOutcomes has %d entries, expected one per dispatched decision (%d)",
+			len(reviewOutcomes), len(decisionOutcome))
 	}
 
-	// PENDING is where an application arrives, not somewhere staff can send it.
-	// If it ever enters this table the endpoint accepts a review that changes
-	// nothing, and mails the applicant for it.
+	// A parked decision makes no claim to the applicant yet, so it must have no
+	// mail: a template here would be one the dispatch never reaches and the
+	// review endpoint might.
+	for _, parked := range []string{StatusAccepted, StatusDeclined} {
+		if _, ok := reviewOutcomes[parked]; ok {
+			t.Errorf("%q is a parked decision and must not have an email", parked)
+		}
+	}
+
+	// PENDING is where an application waits, not somewhere staff can send it.
 	if _, ok := reviewOutcomes[StatusPending]; ok {
-		t.Error("PENDING is not a review decision and must not be reviewable")
+		t.Error("PENDING is not a sent decision and must not have an email")
 	}
 }
 
@@ -47,7 +55,6 @@ func TestReviewEmailSaysWhatWasDecided(t *testing.T) {
 	cases := map[string]string{
 		StatusVerified: "You're in",
 		StatusRejected: "About your application",
-		StatusDraft:    "needs a change",
 	}
 
 	for decision, want := range cases {
@@ -76,8 +83,10 @@ func TestReviewEmailSaysWhatWasDecided(t *testing.T) {
 // done its job.
 func TestReviewEmailLinksToTheNextStep(t *testing.T) {
 	cases := map[string][]string{
-		StatusVerified: {"https://datathon.cat/teams", "https://datathon.cat/challenges", "https://datathon.cat/qr"},
-		StatusDraft:    {"https://datathon.cat/profile"},
+		// Not /challenges: the screen behind it is still the prototype and it is
+		// no longer in the participant's nav, so the mail does not send anybody
+		// to a page the product itself has stopped offering.
+		StatusVerified: {"https://datathon.cat/teams", "https://datathon.cat/qr"},
 		StatusRejected: {"mailto:registrations.datathon@aed.cat"},
 	}
 

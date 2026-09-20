@@ -6,14 +6,16 @@
 	 * sinks into.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
+	import { ANCHORS, REGISTRATION_OPEN } from '$lib/config/site';
 	import { isLoggedIn } from '$lib/stores/auth';
 	import HeroCanvas from './HeroCanvas.svelte';
 	import Pill from './Pill.svelte';
+	import RegisterCta from './RegisterCta.svelte';
 
 	const t = $derived(locale.t);
 </script>
 
-<section id="top" class="on-night relative isolate bg-night text-white">
+<section id={ANCHORS.top} class="on-night relative isolate bg-night text-white">
 	<div class="relative isolate min-h-[100svh] overflow-hidden">
 		<HeroCanvas label={t.hero.artAlt} />
 
@@ -25,7 +27,7 @@
 					class="kicker flex flex-wrap gap-x-2.5 gap-y-1 text-[clamp(0.72rem,0.88vw,0.95rem)] text-teal-500"
 				>
 					<!-- Split on the separator so a narrow screen breaks between facts and
-					     never inside "14–15 novembre 2026". -->
+					     never inside "14-15 novembre 2026". -->
 					{#each t.hero.dateline.split(' · ') as part, i (part)}
 						{#if i > 0}<span aria-hidden="true" class="text-teal-500/45">·</span>{/if}
 						<span class="whitespace-nowrap">{part}</span>
@@ -50,10 +52,12 @@
 						{t.hero.lede}
 					</p>
 					<div class="flex shrink-0 flex-wrap gap-2.5">
-						<Pill variant="light" href="/login">{t.nav.register}</Pill>
-						<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>
-							{t.nav.dashboard}
-						</Pill>
+						<RegisterCta variant="light" />
+						{#if REGISTRATION_OPEN}
+							<Pill variant="dark" href={$isLoggedIn ? '/dashboard' : '/login'}>
+								{t.nav.dashboard}
+							</Pill>
+						{/if}
 					</div>
 				</div>
 			</div>

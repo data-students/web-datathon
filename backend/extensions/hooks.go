@@ -52,6 +52,17 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		return e.Next()
 	})
 
+	// The create-side twin of the update guard below. A new participant starts
+	// at DRAFT whatever the request says, because OAuth2 signup forwards the
+	// client's `createData` into this record and the schema cannot restrict a
+	// field's value by who is writing it.
+	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
+		if !isStaff(e) {
+			e.Record.Set("status", StatusDraft)
+		}
+		return e.Next()
+	})
+
 	// users.updateRule is "id = @request.auth.id", and `status` is an ordinary
 	// field of that collection, so without this guard any participant could
 	// PATCH their own record to VERIFIED and walk straight past staff review.
@@ -102,13 +113,21 @@ func createProfile(app *pocketbase.PocketBase, user *core.Record) error {
 	return app.Save(profile)
 }
 
+// sender is who every message the app sends comes from: the configured address,
+// under the configured display name, so a participant's inbox shows the event
+// rather than a bare address.
+func sender(app core.App) mail.Address {
+	meta := app.Settings().Meta
+	return mail.Address{Address: meta.SenderAddress, Name: meta.SenderName}
+}
+
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 	var body bytes.Buffer
 	if err := welcomeTemplate.Execute(&body, map[string]any{"Email": email}); err != nil {
 		return err
 	}
 	return app.NewMailClient().Send(&mailer.Message{
-		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
+		From:    sender(app),
 		To:      []mail.Address{{Address: email}},
 		Subject: "Welcome!",
 		HTML:    body.String(),
@@ -130,7 +149,7 @@ func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core
 	}
 
 	return app.NewMailClient().Send(&mailer.Message{
-		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
+		From:    sender(app),
 		To:      []mail.Address{{Address: user.GetString("email")}},
 		Subject: "Registration Successful",
 		HTML:    body.String(),
@@ -151,6 +170,9 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 	app.OnRecordUpdateRequest("teams").BindFunc(func(e *core.RecordRequestEvent) error {
 		original, err := app.FindRecordById("teams", e.Record.Id)
 		if err != nil {
+			return err
+		}
+		if err := checkTeamEdit(e, original); err != nil {
 			return err
 		}
 		added := diffSlice(
@@ -182,6 +204,49 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 	registerTeamJoinAPI(app)
 }
 
+// checkTeamEdit decides who may change what on a team. teams.updateRule lets
+// the leader and every member through, because a member has to be able to
+// leave; a rule cannot say "only by removing yourself", so this does.
+//
+//   - Nobody changes `leader` or `code`: the first is who answers for the team,
+//     the second is what the team has already handed out.
+//   - Nobody is added by a PATCH. People join through POST /api/teams/join,
+//     which checks them; writing someone in would enrol them without asking.
+//   - The leader may rename, pick a challenge and remove members.
+//   - A member may do one thing: take themselves off the list.
+func checkTeamEdit(e *core.RecordRequestEvent, original *core.Record) error {
+	if isStaff(e) {
+		return nil
+	}
+
+	for _, field := range []string{"leader", "code"} {
+		if e.Record.GetString(field) != original.GetString(field) {
+			return apis.NewForbiddenError("A team's leader and code cannot be changed", nil)
+		}
+	}
+
+	before := original.GetStringSlice("team_members")
+	after := e.Record.GetStringSlice("team_members")
+
+	if len(diffSlice(before, after)) > 0 {
+		return apis.NewBadRequestError("Members join a team with its code", nil)
+	}
+
+	if e.Auth.Id == original.GetString("leader") {
+		return nil
+	}
+
+	removed := diffSlice(after, before)
+	onlyLeaving := len(removed) == 1 && removed[0] == e.Auth.Id &&
+		e.Record.GetString("name") == original.GetString("name") &&
+		e.Record.GetString("challenge") == original.GetString("challenge")
+
+	if !onlyLeaving {
+		return apis.NewForbiddenError("Only the team leader can change the team; a member can only leave it", nil)
+	}
+	return nil
+}
+
 // registerTeamJoinAPI exposes joining a team as its own endpoint rather than
 // opening teams.updateRule to non-members. updateRule is scoped to the leader
 // and existing members (see 1786722302_fix_teams.js), which is correct for
@@ -201,6 +266,10 @@ func registerTeamJoinAPI(app *pocketbase.PocketBase) {
 // update-request hooks above, so every one of those rules is repeated here
 // rather than assumed.
 func joinTeamByCode(re *core.RequestEvent) error {
+	if re.Auth.GetString("status") != StatusVerified {
+		return re.ForbiddenError("Only verified participants can join a team", nil)
+	}
+
 	code := re.Request.PathValue("code")
 
 	teams, err := re.App.FindRecordsByFilter("teams", "code = {:code}", "", 1, 0,

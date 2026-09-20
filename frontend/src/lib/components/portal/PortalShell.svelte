@@ -10,12 +10,17 @@
 	 * `sections` are the in-page anchors the sidebar lists. Below `md` the sidebar
 	 * is not a drawer: it becomes the comp's scrolling chip row directly under the
 	 * title, which is where a thumb can reach it.
+	 *
+	 * Signing out is not here. It used to sit in a settings panel at the foot of
+	 * this sidebar, which meant it existed only on the screens that draw one —
+	 * not the dashboard, and not the first-run wizard, which drops the sidebar on
+	 * purpose. It belongs to the nav's account menu, which every portal screen
+	 * has; repeating it here would state the same thing twice on one screen.
 	 */
 	import type { Snippet } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
-	import { participantNav } from '$lib/config/navigation';
+	import { canSee, participantNav } from '$lib/config/navigation';
 	import { isVerified } from '$lib/stores/auth';
-	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import PortalNav from './PortalNav.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
@@ -82,7 +87,7 @@
 
 	const profileItems = $derived(
 		participantNav.filter(
-			(item) => item.group === 'profile' && (item.requires !== 'verified' || $isVerified)
+			(item) => item.group === 'profile' && canSee(item, { isVerified: $isVerified })
 		)
 	);
 </script>
@@ -103,9 +108,7 @@
 	<PortalNav {name} />
 
 	<header class="shell pt-9 pb-7">
-		<h1
-			class="text-[clamp(1.9rem,4.5vw,3rem)] leading-[1.05] font-medium tracking-[-0.035em] text-white"
-		>
+		<h1 class="type-title text-white">
 			{title}
 		</h1>
 
@@ -191,18 +194,6 @@
 							</ul>
 						</nav>
 					{/if}
-
-					<div class="rounded-tile bg-white/45 p-4 backdrop-blur-sm">
-						<h2 class="kicker text-graphite/60">{t.portal.nav.groups.settings}</h2>
-						<button
-							type="button"
-							onclick={() => logout()}
-							class="mt-3 flex items-center gap-2.5 text-[0.875rem] text-graphite/85 transition-colors hover:text-teal-700"
-						>
-							<Icon name="log-out" size="1rem" />
-							{t.portal.nav.logout}
-						</button>
-					</div>
 				</div>
 			</aside>
 		{/if}

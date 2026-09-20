@@ -7,6 +7,11 @@
 	 * button that silently does nothing, submitting composes a real mail to the
 	 * address the visitor picked, with the fields already written into it. The
 	 * addresses beside the form are the same ones, so nobody is forced through it.
+	 *
+	 * A `mailto:` link opens nothing on a machine with no mail app set up, which
+	 * is most people who read their mail in a browser, and the page cannot tell
+	 * whether it worked. So every valid submit also shows the same draft three
+	 * other ways: composed in Gmail, composed in Outlook, or copied.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { EMAILS, VENUE, ANCHORS } from '$lib/config/site';
@@ -36,36 +41,95 @@
 	let phone = $state('');
 	let message = $state('');
 	let submitted = $state(false);
+	/** A valid submit has happened, so the other ways to send are on offer. */
+	let offered = $state(false);
+	let copied = $state(false);
 
 	const emailValid = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
 	const errors = $derived({
 		audience: submitted && !audience,
 		name: submitted && !name.trim(),
-		email: submitted && !emailValid,
-		phone: submitted && !phone.trim()
+		email: submitted && !emailValid
 	});
 
 	const channels = $derived([
-		{ icon: 'mail' as const, label: t.contact.channels.general, value: EMAILS.general, href: `mailto:${EMAILS.general}` },
-		{ icon: 'mail' as const, label: t.contact.channels.sponsors, value: EMAILS.sponsors, href: `mailto:${EMAILS.sponsors}` },
-		{ icon: 'mail' as const, label: t.contact.channels.registrations, value: EMAILS.registrations, href: `mailto:${EMAILS.registrations}` },
-		{ icon: 'pin' as const, label: t.contact.channels.office, value: VENUE.street, href: VENUE.mapUrl }
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.general,
+			value: EMAILS.general,
+			href: `mailto:${EMAILS.general}`
+		},
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.sponsors,
+			value: EMAILS.sponsors,
+			href: `mailto:${EMAILS.sponsors}`
+		},
+		{
+			icon: 'mail' as const,
+			label: t.contact.channels.registrations,
+			value: EMAILS.registrations,
+			href: `mailto:${EMAILS.registrations}`
+		},
+		{
+			icon: 'pin' as const,
+			label: t.contact.channels.office,
+			value: VENUE.street,
+			href: VENUE.mapUrl
+		}
 	]);
+
+	const q = encodeURIComponent;
+
+	/** The message as it stands, so every way of sending it carries the latest edit. */
+	const draft = $derived.by(() => {
+		if (!audience) return null;
+		return {
+			to: audiences.find((a) => a.value === audience)!.to,
+			subject: `[Datathon FME] ${f.audienceOptions[audience]}`,
+			// The phone is optional, so its line is only there when there is one.
+			body: [
+				`${f.name}: ${name}`,
+				`${f.email}: ${email}`,
+				...(phone.trim() ? [`${f.phone}: ${phone.trim()}`] : []),
+				'',
+				message
+			]
+				.join('\n')
+				.trim()
+		};
+	});
+
+	const compose = $derived(
+		draft && {
+			gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${q(draft.to)}&su=${q(draft.subject)}&body=${q(draft.body)}`,
+			outlook: `https://outlook.office.com/mail/deeplink/compose?to=${q(draft.to)}&subject=${q(draft.subject)}&body=${q(draft.body)}`
+		}
+	);
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		submitted = true;
-		if (!audience || !name.trim() || !emailValid || !phone.trim()) return;
+		if (!draft || !name.trim() || !emailValid) return;
 
-		const to = audiences.find((a) => a.value === audience)!.to;
-		const subjectFor = f.audienceOptions[audience];
-		const body = [`${f.name}: ${name}`, `${f.email}: ${email}`, `${f.phone}: ${phone}`, '', message]
-			.join('\n')
-			.trim();
-		window.location.href =
-			`mailto:${to}?subject=${encodeURIComponent(`[Datathon FME] ${subjectFor}`)}` +
-			`&body=${encodeURIComponent(body)}`;
+		offered = true;
+		copied = false;
+		window.location.href = `mailto:${draft.to}?subject=${q(draft.subject)}&body=${q(draft.body)}`;
 	}
+
+	async function copy() {
+		if (!draft) return;
+		const text = `${f.fallback.to}: ${draft.to}\n${f.fallback.subject}: ${draft.subject}\n\n${draft.body}`;
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = true;
+		} catch {
+			copied = false;
+		}
+	}
+
+	const chip =
+		'inline-flex h-9 items-center gap-1.5 rounded-full border border-black/15 bg-white px-3.5 text-[0.8125rem] font-medium transition-colors hover:border-black/45';
 
 	const field =
 		'h-11 w-full rounded-md border border-black/15 bg-white px-3.5 text-[0.9375rem] transition-colors hover:border-black/30 focus:border-teal-700 focus:outline-none';
@@ -116,22 +180,33 @@
 					<label for="c-audience" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.audience}<span class="text-teal-700">*</span>
 					</label>
-					<select id="c-audience" bind:value={audience} class="{field} appearance-none pr-9"
-						aria-invalid={errors.audience || undefined}>
+					<select
+						id="c-audience"
+						bind:value={audience}
+						class="{field} appearance-none pr-9"
+						aria-invalid={errors.audience || undefined}
+					>
 						<option value="" disabled>{f.audiencePlaceholder}</option>
 						{#each audiences as option (option.value)}
 							<option value={option.value}>{f.audienceOptions[option.value]}</option>
 						{/each}
 					</select>
-					{#if errors.audience}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
+					{#if errors.audience}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">
+							{f.required}
+						</p>{/if}
 				</div>
 
 				<div>
 					<label for="c-name" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.name}<span class="text-teal-700">*</span>
 					</label>
-					<input id="c-name" bind:value={name} class={field} autocomplete="name"
-						aria-invalid={errors.name || undefined} />
+					<input
+						id="c-name"
+						bind:value={name}
+						class={field}
+						autocomplete="name"
+						aria-invalid={errors.name || undefined}
+					/>
 					{#if errors.name}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
 				</div>
 
@@ -139,8 +214,14 @@
 					<label for="c-email" class="mb-2 block text-[0.9375rem] font-medium">
 						{f.email}<span class="text-teal-700">*</span>
 					</label>
-					<input id="c-email" type="email" bind:value={email} class={field} autocomplete="email"
-						aria-invalid={errors.email || undefined} />
+					<input
+						id="c-email"
+						type="email"
+						bind:value={email}
+						class={field}
+						autocomplete="email"
+						aria-invalid={errors.email || undefined}
+					/>
 					{#if errors.email}
 						<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">
 							{email.trim() ? f.invalidEmail : f.required}
@@ -149,12 +230,12 @@
 				</div>
 
 				<div>
+					<!-- Optional: an email address is enough to answer anyone, so the form
+					     does not collect a phone number it has no use for. -->
 					<label for="c-phone" class="mb-2 block text-[0.9375rem] font-medium">
-						{f.phone}<span class="text-teal-700">*</span>
+						{f.phone} <span class="text-slate">{f.optional}</span>
 					</label>
-					<input id="c-phone" type="tel" bind:value={phone} class={field} autocomplete="tel"
-						aria-invalid={errors.phone || undefined} />
-					{#if errors.phone}<p class="mt-1.5 text-[0.8125rem] text-[#b3261e]">{f.required}</p>{/if}
+					<input id="c-phone" type="tel" bind:value={phone} class={field} autocomplete="tel" />
 				</div>
 
 				<div>
@@ -175,7 +256,30 @@
 				>
 					{f.submit}
 				</button>
-				<p class="text-center text-[0.8125rem] text-slate">{f.submitHint}</p>
+				{#if offered && draft && compose}
+					<div class="rounded-md bg-paper-sunk px-4 py-4 text-center" role="status">
+						<p class="text-[0.9375rem] font-medium">{f.fallback.title}</p>
+						<p class="mt-1 text-[0.8125rem] leading-[1.45] text-slate">
+							{f.fallback.body(draft.to)}
+						</p>
+						<div class="mt-3.5 flex flex-wrap justify-center gap-2">
+							<a href={compose.gmail} target="_blank" rel="noreferrer" class={chip}>
+								{f.fallback.gmail}
+								<Icon name="arrow-up-right" size="0.85rem" />
+							</a>
+							<a href={compose.outlook} target="_blank" rel="noreferrer" class={chip}>
+								{f.fallback.outlook}
+								<Icon name="arrow-up-right" size="0.85rem" />
+							</a>
+							<button type="button" onclick={copy} class={chip}>
+								<Icon name={copied ? 'check' : 'copy'} size="0.85rem" />
+								{copied ? f.fallback.copied : f.fallback.copy}
+							</button>
+						</div>
+					</div>
+				{:else}
+					<p class="text-center text-[0.8125rem] text-slate">{f.submitHint}</p>
+				{/if}
 			</form>
 		</div>
 	</div>

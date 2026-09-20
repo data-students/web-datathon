@@ -31,7 +31,7 @@
 </script>
 
 <svelte:head>
-	<title>{title} — Datathon FME</title>
+	<title>{title} | Datathon FME</title>
 </svelte:head>
 
 <SiteNav />
