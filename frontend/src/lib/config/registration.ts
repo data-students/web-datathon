@@ -115,12 +115,7 @@ export const registrationForm: readonly FormSection[] = [
 		id: 'personal',
 		fields: [
 			{ name: 'name', kind: 'text', required: true, maxLength: 150 },
-			{
-				name: 'birthdate',
-				kind: 'date',
-				required: true,
-				help: true
-			},
+			{ name: 'birthdate', kind: 'date', required: true },
 			{
 				name: 'gender',
 				kind: 'select',

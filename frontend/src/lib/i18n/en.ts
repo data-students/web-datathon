@@ -417,10 +417,7 @@ export const en: Dictionary = {
 
 			fields: {
 				name: { label: 'Full name' },
-				birthdate: {
-					label: 'Date of birth',
-					help: 'You must be 18 or over on the day of the event.'
-				},
+				birthdate: { label: 'Date of birth' },
 				gender: { label: 'Gender you identify with' },
 				country: { label: 'Country', help: 'Type the first few letters and pick from the list.' },
 				city: { label: 'City' },
@@ -527,6 +524,9 @@ export const en: Dictionary = {
 			searchCountry: 'Type to search',
 			noMatches: 'No matches',
 			requiredError: 'This answer is required',
+			rejected: 'The server did not accept these answers:',
+			timedOut:
+				'The server did not answer in time. Check your connection and try again: your answers have not been lost.',
 			policy: { privacy: 'privacy policy', terms: 'terms of use' },
 			optional: 'Optional'
 		},

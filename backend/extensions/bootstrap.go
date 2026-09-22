@@ -86,16 +86,37 @@ func applyInstanceSettings(app core.App) error {
 	settings.Meta.SenderName = envOr("MAIL_SENDER_NAME", settings.Meta.SenderName)
 	settings.Meta.SenderAddress = envOr("MAIL_SENDER_ADDRESS", settings.Meta.SenderAddress)
 
-	if host := env("SMTP_HOST"); host != "" {
+	host := env("SMTP_HOST")
+	username := env("SMTP_USERNAME")
+	password := env("SMTP_PASSWORD")
+
+	switch {
+	case host == "":
+		log.Print("bootstrap: SMTP_HOST unset, leaving mail delivery untouched")
+
+	// A username with no password is not a configuration, it is half of one.
+	// deploy/.env.example ships a real host and a real username, so a server
+	// brought up before the mailbox exists — which is the order the runbook
+	// puts them in — enabled SMTP against Gmail with an empty password. Every
+	// send was refused, the admin OTP never arrived, and the boot log said
+	// "SMTP enabled". Skipping the block also keeps an empty variable from
+	// overwriting a password somebody set by hand in the admin UI.
+	//
+	// Only a username makes a password compulsory: mailpit, which the
+	// development stack and scripts/smoke.sh talk to, has neither.
+	case username != "" && password == "":
+		log.Printf(
+			"bootstrap: SMTP_USERNAME is set but SMTP_PASSWORD is empty — mail is NOT configured, %s left untouched",
+			host)
+
+	default:
 		settings.SMTP.Enabled = true
 		settings.SMTP.Host = host
 		settings.SMTP.Port = envInt("SMTP_PORT", 587)
-		settings.SMTP.Username = env("SMTP_USERNAME")
-		settings.SMTP.Password = env("SMTP_PASSWORD")
+		settings.SMTP.Username = username
+		settings.SMTP.Password = password
 		settings.SMTP.TLS = EnvBool("SMTP_TLS")
 		log.Printf("bootstrap: SMTP enabled via %s:%d", host, settings.SMTP.Port)
-	} else {
-		log.Print("bootstrap: SMTP_HOST unset, leaving mail delivery untouched")
 	}
 
 	return app.Save(settings)
