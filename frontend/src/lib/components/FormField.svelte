@@ -147,6 +147,32 @@
 	const storedUrl = $derived(profile && storedName ? pb.files.getURL(profile, storedName) : '');
 	const isImage = $derived(field.accept?.includes('image') ?? false);
 
+	/**
+	 * For a file question, `value` carries whether there *is* a file — the stored
+	 * name, the name of one just picked, or empty once it is taken off. The bytes
+	 * travel in `file`; this is what the form's own rules read.
+	 *
+	 * They have to read something. `consent_cv_sponsors` appears `when` there is
+	 * a CV, and a CV chosen but not yet saved lives only in `file`, so the tick
+	 * box stayed hidden, the applicant submitted, and the server refused them for
+	 * a consent the form had never offered. Re-seeding does not happen on a save
+	 * either, so the dead end was permanent.
+	 */
+	const hasFile = $derived(!!file || !!(value && storedName));
+
+	function pickFile(chosen: File | null) {
+		file = chosen;
+		value = chosen ? chosen.name : storedName;
+	}
+
+	/** Takes the answer off: a pending pick, or a file already on the record. */
+	function clearFile() {
+		file = null;
+		// Empty tells saveProfile to clear the stored file, and tells every rule
+		// that this question is unanswered again.
+		value = '';
+	}
+
 	function toggleOption(option: string, checked: boolean) {
 		const current = (value as string[]) ?? [];
 		value = checked ? [...current, option] : current.filter((entry) => entry !== option);
@@ -292,7 +318,7 @@
 			></textarea>
 		{:else if field.kind === 'file'}
 			<div class="flex flex-wrap items-center gap-3">
-				{#if isImage && (file || storedUrl)}
+				{#if isImage && (file || (value && storedUrl))}
 					<img
 						src={file ? URL.createObjectURL(file) : storedUrl}
 						alt=""
@@ -312,7 +338,7 @@
 						type="file"
 						accept={field.accept}
 						aria-describedby={describedBy}
-						onchange={(event) => (file = event.currentTarget.files?.[0] ?? null)}
+						onchange={(event) => pickFile(event.currentTarget.files?.[0] ?? null)}
 						class="sr-only"
 					/>
 				</label>
@@ -322,14 +348,7 @@
 						<Icon name="file" size="0.95rem" />
 						{file.name}
 					</span>
-					<button
-						type="button"
-						onclick={() => (file = null)}
-						class="text-[0.8125rem] text-teal-700 hover:underline"
-					>
-						{t.file.remove}
-					</button>
-				{:else if storedName}
+				{:else if value && storedName}
 					<a
 						href={storedUrl}
 						target="_blank"
@@ -339,6 +358,20 @@
 						<Icon name="file" size="0.95rem" />
 						{storedName}
 					</a>
+				{/if}
+
+				<!-- Offered for a file already on the record as much as for one just
+				     picked. Without it an upload was final: a CV attached by mistake
+				     could not be taken off, and the consent it drags in with it could
+				     not be withdrawn either. -->
+				{#if hasFile}
+					<button
+						type="button"
+						onclick={clearFile}
+						class="text-[0.8125rem] text-teal-700 hover:underline"
+					>
+						{t.file.remove}
+					</button>
 				{/if}
 			</div>
 		{:else if field.kind === 'date'}

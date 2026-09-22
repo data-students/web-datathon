@@ -70,8 +70,15 @@
 		try {
 			await pb.collection('users').authWithOAuth2({ provider });
 			goto('/dashboard');
-		} catch {
-			error = l.failed;
+		} catch (cause) {
+			// A sign-in that will not complete is the one failure nobody can work
+			// around, and `catch {}` threw away the only thing that said why: the
+			// provider's own complaint — a mismatched redirect, a rejected client
+			// secret — never reached the console, so the screen said "try again"
+			// and trying again could not possibly help.
+			console.error(`OAuth2 sign-in with ${provider} failed`, cause);
+			const detail = (cause as { message?: string })?.message ?? '';
+			error = detail ? `${l.failed} (${detail})` : l.failed;
 		} finally {
 			submitting = false;
 		}

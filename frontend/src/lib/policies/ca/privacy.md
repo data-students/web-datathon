@@ -14,10 +14,10 @@ AED tractarà les següents dades personals: (i) qualsevol dada inicial que prop
 
 A continuació es detallen quines dades personals es poden recollir quan us registreu com a Participant:
 
-- Dades identificatives: Nom, cognoms, ciutat, país, imatges o vídeos de vosaltres mateixos.
-- Dades de contacte: correu electrònic.
-- Dades sobre característiques personals: Gènere, edat, talla de samarreta i preferències de menú.
-- Dades acadèmiques i professionals: CV, universitat, estudis actuals, any actual d'estudis.
+- Dades identificatives: Nom, cognoms, ciutat, país, fotografia de perfil, imatges o vídeos de vosaltres mateixos.
+- Dades de contacte: correu electrònic i, si en teniu, correu electrònic del vostre centre d'estudis.
+- Dades sobre característiques personals: Gènere, data de naixement, talla de samarreta, restriccions o preferències alimentàries i necessitats d'accessibilitat.
+- Dades acadèmiques i professionals: CV, centre d'estudis, nivell i nom dels estudis actuals, any actual d'estudis, el vostre nivell de programació i experiència prèvia, els enllaços a perfils o projectes que vulgueu compartir (LinkedIn, GitHub i altres) i el text de motivació que ens escriviu.
 
 A continuació es detallen quines dades personals es poden recollir quan us registreu com a Jutge, Mentor o Voluntari:
 
@@ -70,7 +70,7 @@ Quan us registreu com a Patrocinador:
 
 - El tractament de les vostres dades de contacte empresarial relatives al manteniment de la relació entre els organitzadors i l'empresa, entitat o organització per a la qual treballeu o col·laboreu respon a un interès legítim de la nostra organització, específicament reconegut en la normativa de privacitat.
 - Pel que fa a les comunicacions comercials enviades sobre activitats, serveis o productes oferts pels organitzadors de naturalesa similar als que motiven la relació existent entre la nostra entitat i l'empresa, entitat o organització per a la qual treballeu o col·laboreu, el tractament de les vostres dades personals respon a un interès legítim dels organitzadors, expressament reconegut per la normativa de protecció de dades així com per la normativa sobre serveis de la societat de la informació.
-- Ara o en qualsevol moment en el futur podeu oposar-vos a rebre comunicacions comercials sobre activitats, serveis o productes oferts per AED enviant un correu electrònic a [datathon.fme@upc.edu](mailto:datathon.fme@upc.edu).
+- Ara o en qualsevol moment en el futur podeu oposar-vos a rebre comunicacions comercials sobre activitats, serveis o productes oferts per AED enviant un correu electrònic a [hola@aed.cat](mailto:hola@aed.cat).
 
 Quan es recullen dades personals per comprovar si s'ha produït trampa (consulteu la secció "Trampes" en els nostres [termes i condicions](/condicions)):
 
@@ -80,9 +80,9 @@ Pel que fa a les imatges i vídeos de vosaltres mateixos:
 
 - AED està legalment autoritzada a tractar les vostres dades personals per mostrar, difondre i/o publicar-les perquè heu donat el vostre consentiment exprés.
 
-Pel que fa a les preferències alimentàries:
+Pel que fa a les restriccions o preferències alimentàries i a les necessitats d'accessibilitat:
 
-- AED tractarà les vostres dades personals per gestionar el servei de càtering perquè heu donat el vostre consentiment exprés.
+- AED tractarà aquestes dades per gestionar el servei de càtering i l'accessibilitat de l'esdeveniment perquè heu donat el vostre consentiment exprés, que podeu retirar en qualsevol moment escrivint a les adreces indicades.
 
 ## 5. QUAN I PER QUÈ PODEM TRANSFERIR LES VOSTRES DADES A TERCERS
 
@@ -118,8 +118,8 @@ A més, si considereu que el tractament de les vostres dades personals infringei
 
 ## 9. AVÍS PER A MENORS
 
-AED us informa que els menors de 14 anys no poden registrar-se en aquest lloc web i, per tant, no poden participar en les campanyes promocionals que AED pugui dur a terme en relació amb la seva activitat.
+Per participar a la Datathon FME cal tenir com a mínim 18 anys. El formulari d'inscripció comprova la data de naixement i no admet les sol·licituds de persones menors d'edat, de manera que AED no tracta dades de menors de 18 anys per a la participació a l'esdeveniment.
 
-A més, se us informa que si teniu més de 14 anys però menys de 18, es recomana que informeu els vostres pares o tutors legals que teniu la intenció d'accedir al lloc web abans de fer-ho, perquè aquests us expliquin les implicacions dels nostres [Termes i Condicions](/condicions) i, específicament, de la Política de Privacitat continguda en aquest document, així com per aclarir-vos els possibles usos que es poden fer d'aquest lloc web, sense perjudici dels casos específics en què per llei els pares o tutors legals dels menors entre 14 i 18 anys han de donar el seu consentiment perquè les seves dades personals siguin tractades.
+Si sou menors de 18 anys i voleu navegar per aquest lloc web, us recomanem que informeu els vostres pares o tutors legals abans de fer-ho, perquè us expliquin les implicacions dels nostres [Termes i Condicions](/condicions) i, específicament, de la Política de Privacitat continguda en aquest document.
 
-**Última revisió:** 19 de setembre de 2024.
+**Última revisió:** 22 de setembre de 2026.

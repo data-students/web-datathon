@@ -28,6 +28,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerApplicationHooks(app)
 	registerTeamHooks(app)
 	registerParticipationHooks(app)
+	registerRealtimeKeepalive(app)
 	RegisterAPIRoutes(app)
 }
 
