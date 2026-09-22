@@ -140,9 +140,17 @@ export async function saveProfile(
 	const body = new FormData();
 
 	for (const field of registrationFields) {
-		// Uploads travel in their own loop below; a notice has no answer and no
-		// column behind it.
-		if (field.kind === 'file' || field.kind === 'notice') continue;
+		if (field.kind === 'notice') continue;
+
+		if (field.kind === 'file') {
+			// The bytes of a new upload travel in their own loop below. What this
+			// branch is for is the opposite: an empty answer means the file was
+			// taken off, and PocketBase clears a file field when it is sent empty.
+			// Skipping the field entirely, as this loop used to, left a removed CV
+			// on the record — and with it the consent the applicant had withdrawn.
+			if (!files[field.name] && !values[field.name]) body.append(field.name, '');
+			continue;
+		}
 
 		const value = values[field.name];
 

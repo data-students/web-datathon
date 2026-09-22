@@ -23,7 +23,7 @@ A efectes d'aquest Acord, les parts acorden que, quan s'utilitzin en majúscules
 
 ## 1. OBJECTE
 
-En virtut d'aquest Acord, el Participant o Assistente accepta participar en l'esdeveniment Datathon FME organitzat pels Organitzadors.
+En virtut d'aquest Acord, el Participant o Assistent accepta participar en l'esdeveniment Datathon FME organitzat pels Organitzadors.
 
 Aquests T&C s'apliquen tant als Participants com als Assistents, tot i que algunes de les seves clàusules poden ser aplicables només al Participant donat el seu rol en la Datathon.
 
@@ -35,7 +35,7 @@ Aquestes són les regles de la competició Datathon FME. Són una versió person
 
 1. No hi ha una mida mínima d'equip, però la mida màxima és de 4 persones. Hi haurà 1 premi per a cada membre de l'equip, independentment de la mida de l'equip.
 2. Els equips han d'estar formats exclusivament per estudiants que no siguin organitzadors, jutges, patrocinadors o en qualsevol altra posició privilegiada a l'esdeveniment.
-3. Tots els membres de l'equip han de ser acceptats a la Datathon per l'organització i registrats a les plataformes/formularis en línia utilitzats avant i durant l'esdeveniment.
+3. Tots els membres de l'equip han de ser acceptats a la Datathon per l'organització i registrats a les plataformes/formularis en línia utilitzats abans i durant l'esdeveniment.
 4. Tots els membres de l'equip han de ser accessibles per qualsevol membre de l'equip d'organització durant l'esdeveniment.
 5. Els equips poden, per descomptat, obtenir consells i suport dels organitzadors, voluntaris, patrocinadors, mentors i altres persones relacionades amb la Datathon.
 6. Tota la feina en un projecte s'ha de fer la Datathon.
@@ -135,7 +135,7 @@ El Codi de Conducta s'estén a tots els assistents, incloent hackers, voluntaris
 
 ## 4. SWAG
 
-- L'organització pot enviar swag als patrocinadors i assistents. Les despeses incorregudes pels membres de l'equip com a resultat de enviar marxandatge, així com l'acceptació del premi, seran a càrrec del guanyador del premi.
+- L'organització pot enviar swag als patrocinadors i assistents. Les despeses incorregudes pels membres de l'equip com a resultat d'enviar marxandatge, així com l'acceptació del premi, seran a càrrec del guanyador del premi.
 - Tot i així, l'organització es reserva el dret de decidir quins assistents i patrocinadors rebran swag. Sense l'obligació o necessitat de fer públic el criteri seguit.
 
 ## 5. TERMINACIÓ I CANCEL·LACIÓ
@@ -232,4 +232,4 @@ Aquest Acord pot ser executat en contrapartides o en línia que, preses juntes, 
 
 Aquest Acord serà vinculant i redundarà exclusivament en benefici de les parts aquí presents i els seus cessionaris permesos, i res aquí, expressat o implícit, es pretén o conferirà a qualsevol altra persona cap dret legal o equitatiu, benefici o recurs de cap naturalesa sota o per raó d'aquest Acord.
 
-**Última revisió:** 19 de setembre de 2024.
+**Última revisió:** 22 de setembre de 2026.
