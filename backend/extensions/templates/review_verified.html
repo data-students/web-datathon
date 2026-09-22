@@ -1,11 +1,19 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; padding: 40px; color: #333;">
-    <h2>You're in! 🎉</h2>
-    <p>Hi {{.Name}},</p>
-    <p>Your application to {{.Event}} is <strong>verified</strong>: you have a place.</p>
-    <p>Your team is the next step. Start one, join someone else's with their code, or sign up on your own and we'll help you find teammates.</p>
-    <p><a href="{{.AppURL}}/teams">Manage your team</a></p>
-    <p>On the day you'll show your QR code at the door. It's always at <a href="{{.AppURL}}/qr">{{.AppURL}}/qr</a>.</p>
-</body>
-</html>
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Bon dia {{.Name}}!</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Ens fa molta il·lusió dir-te que la teva sol·licitud per a la
+	<span style="color: #101828; font-weight: 700;">{{.Event}}</span> ha estat acceptada:
+	<span style="color: #101828; font-weight: 700;">tens la plaça assegurada</span>.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	El següent pas és l'equip. Pots crear-ne un i convidar qui vulguis, entrar en un altre amb el seu
+	codi, o apuntar-t'hi sol i ja et buscarem companys.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	El dia de l'esdeveniment hauràs d'ensenyar el teu codi QR a l'entrada. El tens sempre a
+	<a href="{{.AppURL}}/qr" style="color: #1a6f6a; text-decoration: underline;">{{.AppURL}}/qr</a>.
+</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Si finalment no hi poguessis venir, avisa'ns: la teva plaça pot ser d'algú de la llista d'espera.
+</p>
+{{end}}

@@ -15,6 +15,8 @@
 	import { participant } from '$lib/stores/participant.svelte';
 	import {
 		emptyFileMap,
+		fieldProblems,
+		isTimeout,
 		missingFields,
 		saveProfile,
 		submitApplication,
@@ -113,6 +115,34 @@
 	const nameOf = (name: string) =>
 		plainLabel(formCopy.fields[name as keyof typeof formCopy.fields].label, formCopy.policy);
 
+	/**
+	 * The same naming for a field the *server* complained about, which may be a
+	 * column this form does not ask for — `degree_field`, say, which is derived.
+	 * Those keep their own name rather than crashing the error message.
+	 */
+	const serverNameOf = (name: string) => (name in formCopy.fields ? nameOf(name) : name);
+
+	/**
+	 * What went wrong, in terms the applicant can act on.
+	 *
+	 * PocketBase answers a rejected save with "Failed to update record." and
+	 * puts the reason per field under `data`. Reading only the message left a
+	 * finished form failing with nothing to go on, which is how a wrong link
+	 * became an unexplained dead end at the last step.
+	 */
+	function describeFailure(cause: unknown): string {
+		if (isTimeout(cause)) return formCopy.timedOut;
+
+		const problems = fieldProblems(cause);
+		if (problems.length) {
+			const named = problems
+				.map((problem) => `${serverNameOf(problem.field)}: ${problem.message}`)
+				.join('; ');
+			return `${formCopy.rejected} ${named}`;
+		}
+		return cause instanceof Error && cause.message ? cause.message : t.portal.common.error;
+	}
+
 	const visibleFields = (section: FormSection) =>
 		section.fields.filter((field) => isFieldActive(field, values));
 
@@ -126,7 +156,7 @@
 			files = emptyFileMap();
 			return true;
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			error = describeFailure(cause);
 			return false;
 		} finally {
 			busy = false;
@@ -159,7 +189,7 @@
 			participant.justSubmitted = true;
 			await goto('/dashboard');
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			error = describeFailure(cause);
 		} finally {
 			busy = false;
 		}
@@ -246,7 +276,7 @@
 				</div>
 
 				{#if error}
-					<p role="alert" class="mt-7 text-[0.9375rem] text-graphite">{error}</p>
+					<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
 				{/if}
 
 				{#if showMissing && missing.length && step === steps.length - 1}
@@ -322,7 +352,7 @@
 				<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
 			{/if}
 			{#if error}
-				<span role="alert" class="text-[0.9375rem] text-graphite">{error}</span>
+				<span role="alert" class="text-[0.9375rem] text-danger">{error}</span>
 			{/if}
 		</div>
 	</PortalShell>

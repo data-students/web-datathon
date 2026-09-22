@@ -1,9 +1,7 @@
 package extensions
 
 import (
-	"bytes"
 	"embed"
-	"html/template"
 	"log"
 	"net/http"
 	"net/mail"
@@ -13,21 +11,16 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
 // The participant states live in status.go.
 
+// Embedded rather than read from disk so the binary never depends on its
+// working directory or on the image copying an extra folder. The messages are
+// parsed in mail.go, which also owns the shell they are drawn in.
+//
 //go:embed templates/*.html
 var templatesFS embed.FS
-
-// Embedded rather than read from disk so the binary never depends on its
-// working directory or on the image copying an extra folder.
-var (
-	welcomeTemplate             = template.Must(template.ParseFS(templatesFS, "templates/welcome.html"))
-	registrationSuccessTemplate = template.Must(template.ParseFS(templatesFS, "templates/registration_success.html"))
-	teamInviteTemplate          = template.Must(template.ParseFS(templatesFS, "templates/team_invite.html"))
-)
 
 func Register(app *pocketbase.PocketBase) {
 	registerBootstrap(app)
@@ -169,17 +162,34 @@ func sender(app core.App) mail.Address {
 	return mail.Address{Address: meta.SenderAddress, Name: meta.SenderName}
 }
 
+// welcomeEmail greets a new account and points it at the form.
+//
+// The distinction it exists to make: signing in created an account, and an
+// account is not an application. The message used to say "You're all set",
+// which was the opposite of true — the form had not been sent and nobody was
+// going to review anything.
+type welcomeEmail struct {
+	mailShell
+	Email string
+}
+
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
-	var body bytes.Buffer
-	if err := welcomeTemplate.Execute(&body, map[string]any{"Email": email}); err != nil {
-		return err
-	}
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    sender(app),
-		To:      []mail.Address{{Address: email}},
-		Subject: "Welcome!",
-		HTML:    body.String(),
-	})
+	data := welcomeEmail{mailShell: shellFor(app), Email: email}
+	data.Subject = data.Event + ": acaba la teva inscripció"
+	data.Heading = "Benvingut/da! 👋"
+	data.Preview = "El teu compte ja existeix, però encara falta enviar el formulari."
+	data.ActionLabel = "Completa la inscripció"
+	data.ActionHref = data.AppURL + "/profile"
+
+	return sendEmail(app, email, data.Subject, "welcome", data)
+}
+
+// registrationEmail confirms that the form arrived. It carries no action,
+// because there is nothing for the applicant to do next and a button would
+// invent one.
+type registrationEmail struct {
+	mailShell
+	Name string
 }
 
 // sendRegistrationSuccessEmail fires once, when a participant's application
@@ -188,20 +198,12 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 // because that is where the form writes it; `users` only holds the login
 // identity.
 func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
-	var body bytes.Buffer
-	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
-		"Name":  profile.GetString("name"),
-		"Email": user.GetString("email"),
-	}); err != nil {
-		return err
-	}
+	data := registrationEmail{mailShell: shellFor(app), Name: profile.GetString("name")}
+	data.Subject = data.Event + ": hem rebut la teva inscripció"
+	data.Heading = "Inscripció rebuda! 📨"
+	data.Preview = "Ja està a les nostres mans. T'escriurem amb la resposta."
 
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    sender(app),
-		To:      []mail.Address{{Address: user.GetString("email")}},
-		Subject: "Registration Successful",
-		HTML:    body.String(),
-	})
+	return sendEmail(app, user.GetString("email"), data.Subject, "registration_success", data)
 }
 
 func registerTeamHooks(app *pocketbase.PocketBase) {

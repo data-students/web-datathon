@@ -1,9 +1,7 @@
 package extensions
 
 import (
-	"bytes"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"net/mail"
@@ -387,10 +385,17 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 
 // --- Review email ----------------------------------------------------------
 
-// reviewOutcome is what an applicant is told about one staff decision.
+// reviewOutcome is what an applicant is told about one staff decision: the
+// words around the message, and which of the two bodies to draw.
 type reviewOutcome struct {
 	subject  string
-	template *template.Template
+	heading  string
+	preview  string
+	template string
+	// The pill, when the decision leaves something to do. `path` is appended to
+	// the site address, so it starts with a slash and never repeats the host.
+	actionLabel string
+	actionPath  string
 }
 
 // reviewOutcomes has one row per *sent* status, which is the set of things an
@@ -398,16 +403,29 @@ type reviewOutcome struct {
 // claim yet. review_email_test.go fails when this table and decisionOutcome
 // stop matching.
 var reviewOutcomes = map[string]reviewOutcome{
-	StatusVerified: {"You're in", template.Must(template.ParseFS(templatesFS, "templates/review_verified.html"))},
-	StatusRejected: {"About your application", template.Must(template.ParseFS(templatesFS, "templates/review_rejected.html"))},
+	StatusVerified: {
+		subject:     "tens plaça!",
+		heading:     "Tens plaça! 🎉",
+		preview:     "La teva sol·licitud ha estat acceptada.",
+		template:    "review_verified",
+		actionLabel: "Munta el teu equip",
+		actionPath:  "/teams",
+	},
+	StatusRejected: {
+		subject:  "sobre la teva inscripció",
+		heading:  "Sobre la teva inscripció",
+		preview:  "Aquesta vegada no t'hem pogut oferir plaça.",
+		template: "review_rejected",
+		// No pill: the one thing left to do is write back, and the footer's
+		// address already says so. A button here would have to lead somewhere,
+		// and there is nowhere that is not a consolation prize.
+	},
 }
 
 // reviewEmailData is everything the review templates interpolate.
 type reviewEmailData struct {
-	Name    string
-	Event   string
-	AppURL  string
-	Contact string
+	mailShell
+	Name string
 }
 
 // renderReviewEmail is kept free of the app so the tests can reach it without
@@ -418,12 +436,20 @@ func renderReviewEmail(decision string, data reviewEmailData) (subject, html str
 		return "", "", fmt.Errorf("no review email for decision %q", decision)
 	}
 
-	var body bytes.Buffer
-	if err := outcome.template.Execute(&body, data); err != nil {
+	data.Subject = data.Event + ": " + outcome.subject
+	data.Heading = outcome.heading
+	data.Preview = outcome.preview
+	if outcome.actionPath != "" {
+		data.ActionLabel = outcome.actionLabel
+		data.ActionHref = data.AppURL + outcome.actionPath
+	}
+
+	html, err = renderEmail(outcome.template, data)
+	if err != nil {
 		return "", "", err
 	}
 
-	return data.Event + ": " + outcome.subject, body.String(), nil
+	return data.Subject, html, nil
 }
 
 // sendReviewEmail tells an applicant what staff decided. The name comes from
@@ -437,12 +463,9 @@ func sendReviewEmail(app core.App, user *core.Record, decision string) error {
 		}
 	}
 
-	meta := app.Settings().Meta
 	subject, html, err := renderReviewEmail(decision, reviewEmailData{
-		Name:    name,
-		Event:   meta.AppName,
-		AppURL:  strings.TrimRight(meta.AppURL, "/"),
-		Contact: envOr("CONTACT_EMAIL", meta.SenderAddress),
+		mailShell: shellFor(app),
+		Name:      name,
 	})
 	if err != nil {
 		return err

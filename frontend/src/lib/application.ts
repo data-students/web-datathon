@@ -78,6 +78,56 @@ export function toFormValues(
 }
 
 /**
+ * A link with no scheme, which is how most people type one.
+ *
+ * `linkedin.com/in/me` passes PocketBase's URL check but parses to a *path*,
+ * not a host — so it is stored as written and then renders as a link to a page
+ * on this site. Assuming `https` is the only reading that makes it the address
+ * the applicant meant.
+ */
+function withScheme(value: string): string {
+	const trimmed = value.trim();
+	if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+	return `https://${trimmed}`;
+}
+
+/**
+ * Whether the request ran out of time rather than being answered.
+ *
+ * `pocketbase.ts` gives every call a deadline, because a dropped connection
+ * never rejects on its own. The SDK reports that as an aborted request, and
+ * without telling them apart a stall reads as a generic failure — or, on the
+ * submit button, as nothing at all.
+ */
+export function isTimeout(cause: unknown): boolean {
+	const error = cause as { isAbort?: boolean; name?: string; originalError?: { name?: string } };
+	return (
+		error?.isAbort === true ||
+		error?.name === 'TimeoutError' ||
+		error?.name === 'AbortError' ||
+		error?.originalError?.name === 'TimeoutError'
+	);
+}
+
+/**
+ * The complaints PocketBase makes about individual answers.
+ *
+ * A failed save answers with a generic `message` and puts the real reason under
+ * `data`, one entry per field. Showing only the message left an applicant with
+ * a finished form reading "Failed to update record." and no way to find out
+ * which of twenty-eight answers it meant.
+ */
+export function fieldProblems(cause: unknown): { field: string; message: string }[] {
+	const data = (cause as { response?: { data?: unknown } })?.response?.data;
+	if (!data || typeof data !== 'object') return [];
+
+	return Object.entries(data as Record<string, unknown>).flatMap(([field, detail]) => {
+		const message = (detail as { message?: unknown })?.message;
+		return typeof message === 'string' && message ? [{ field, message }] : [];
+	});
+}
+
+/**
  * Writes the form back to PocketBase. Files are sent as multipart, which also
  * covers the plain fields, so there is only one code path either way.
  */
@@ -109,6 +159,11 @@ export async function saveProfile(
 			// Any instant will do: the server replaces it with its own clock, and
 			// refuses to move it once it has been recorded.
 			body.append(field.name, value ? new Date().toISOString() : '');
+			continue;
+		}
+
+		if (field.kind === 'url') {
+			body.append(field.name, withScheme(String(value ?? '')));
 			continue;
 		}
 
