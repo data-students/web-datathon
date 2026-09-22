@@ -1,9 +1,11 @@
 <script lang="ts">
 	/**
-	 * First viewport. The wordmark is set edge to edge because at that scale the
-	 * name stops being a label and becomes the composition; the lede and the two
-	 * actions ride at its shoulder, and the figures sit on the black the terrain
-	 * sinks into.
+	 * First viewport. The wordmark still leads the composition, but it is set to
+	 * the content measure rather than past it: at 15.6vw "Datathon FME" was wider
+	 * than the shell and ran into the right gutter every other element keeps, and
+	 * the jump from it to the portal's own title (`.type-title`, 48px at this
+	 * width) read as two different products. The lede and the two actions ride at
+	 * its shoulder, and the figures sit on the black the terrain sinks into.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ANCHORS, REGISTRATION_OPEN } from '$lib/config/site';
@@ -34,11 +36,12 @@
 					{/each}
 				</p>
 
-				<!-- Set to the full content measure. "Datathon FME" is half again as long
-				     as the comp's "Datathon", so it takes the width the lede used to sit
-				     in, and the lede drops to its own line beneath. -->
+				<!-- "Datathon FME" is half again as long as the comp's "Datathon", so it
+				     takes the width the lede used to sit in and the lede drops to its own
+				     line beneath. The scale is what fits that line inside the shell's own
+				     gutter, not what fills the viewport. -->
 				<h1
-					class="mt-5 -ml-[0.055em] text-[clamp(3.35rem,15.6vw,14.8rem)] leading-[0.86] font-medium tracking-[-0.042em] sm:mt-5 lg:leading-[0.8] lg:whitespace-nowrap"
+					class="mt-5 -ml-[0.055em] text-[clamp(2.9rem,11.7vw,11.1rem)] leading-[0.86] font-medium tracking-[-0.042em] sm:mt-5 lg:leading-[0.8] lg:whitespace-nowrap"
 				>
 					Datathon FME
 				</h1>

@@ -1,18 +1,15 @@
 package extensions
 
 import (
-	"bytes"
 	"fmt"
 	"log"
 	"net/http"
-	"net/mail"
 
 	"github.com/pocketbase/dbx"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
 // How a participant enters the competition. Exactly one of these is true of a
@@ -160,21 +157,26 @@ func registerInviteHooks(app *pocketbase.PocketBase) {
 	})
 }
 
-func sendTeamInvite(app *pocketbase.PocketBase, team *core.Record, email string) error {
-	var body bytes.Buffer
-	if err := teamInviteTemplate.Execute(&body, map[string]any{
-		"TeamName": team.GetString("name"),
-		"Code":     team.GetString("code"),
-	}); err != nil {
-		return err
-	}
+// inviteEmail hands somebody a team's join code.
+type inviteEmail struct {
+	mailShell
+	TeamName string
+	Code     string
+}
 
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    sender(app),
-		To:      []mail.Address{{Address: email}},
-		Subject: "You have been invited to a Datathon FME team",
-		HTML:    body.String(),
-	})
+func sendTeamInvite(app *pocketbase.PocketBase, team *core.Record, email string) error {
+	data := inviteEmail{
+		mailShell: shellFor(app),
+		TeamName:  team.GetString("name"),
+		Code:      team.GetString("code"),
+	}
+	data.Subject = data.Event + ": t'han convidat a l'equip " + data.TeamName
+	data.Heading = "T'han convidat a un equip! 🤝"
+	data.Preview = "Tens un codi per entrar a " + data.TeamName + "."
+	data.ActionLabel = "Obre el portal"
+	data.ActionHref = data.AppURL + "/teams"
+
+	return sendEmail(app, email, data.Subject, "team_invite", data)
 }
 
 // registerRosterAPI shows the people on a team to the people on that team.
