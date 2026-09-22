@@ -83,9 +83,8 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		if err := createProfile(app, e.Record); err != nil {
 			return err
 		}
-		if err := sendWelcomeEmail(app, e.Record.GetString("email")); err != nil {
-			log.Println("Failed to send welcome email:", err)
-		}
+		email := e.Record.GetString("email")
+		sendInBackground("welcome", func() error { return sendWelcomeEmail(app, email) })
 		return e.Next()
 	})
 
@@ -198,13 +197,13 @@ type registrationEmail struct {
 // application.go) — not on every draft save. The name comes from the profile
 // because that is where the form writes it; `users` only holds the login
 // identity.
-func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
-	data := registrationEmail{mailShell: shellFor(app), Name: profile.GetString("name")}
+func sendRegistrationSuccessEmail(app core.App, email, name string) error {
+	data := registrationEmail{mailShell: shellFor(app), Name: name}
 	data.Subject = data.Event + ": hem rebut la teva inscripció"
 	data.Heading = "Inscripció rebuda! 📨"
 	data.Preview = "Ja està a les nostres mans. T'escriurem amb la resposta."
 
-	return sendEmail(app, user.GetString("email"), data.Subject, "registration_success", data)
+	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
 
 func registerTeamHooks(app *pocketbase.PocketBase) {

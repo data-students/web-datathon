@@ -2,7 +2,6 @@ package extensions
 
 import (
 	"fmt"
-	"log"
 	"net/http"
 
 	"github.com/pocketbase/dbx"
@@ -150,9 +149,11 @@ func registerInviteHooks(app *pocketbase.PocketBase) {
 			return err
 		}
 
-		if err := sendTeamInvite(app, team, e.Record.GetString("email")); err != nil {
-			log.Println("Failed to send team invitation:", err)
-		}
+		teamName, code := team.GetString("name"), team.GetString("code")
+		email := e.Record.GetString("email")
+		sendInBackground("team invitation", func() error {
+			return sendTeamInvite(app, teamName, code, email)
+		})
 		return nil
 	})
 }
@@ -164,11 +165,11 @@ type inviteEmail struct {
 	Code     string
 }
 
-func sendTeamInvite(app *pocketbase.PocketBase, team *core.Record, email string) error {
+func sendTeamInvite(app *pocketbase.PocketBase, teamName, code, email string) error {
 	data := inviteEmail{
 		mailShell: shellFor(app),
-		TeamName:  team.GetString("name"),
-		Code:      team.GetString("code"),
+		TeamName:  teamName,
+		Code:      code,
 	}
 	data.Subject = data.Event + ": t'han convidat a l'equip " + data.TeamName
 	data.Heading = "T'han convidat a un equip! 🤝"
