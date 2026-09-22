@@ -69,7 +69,29 @@
 		seededFor = id;
 	});
 
-	const missing = $derived(missingFields(values));
+	/**
+	 * The answers as the *rules* see them, which is not quite what the controls
+	 * are bound to: an upload chosen but not yet saved lives in `files`, and a
+	 * rule that only reads `values` cannot see it.
+	 *
+	 * That gap is what hid `consent_cv_sponsors`. It appears `when` there is a
+	 * CV, so attaching one and being asked for the consent has to be the same
+	 * moment — otherwise the applicant submits, the server sees the file it has
+	 * just been sent, and refuses them for a permission the form never offered.
+	 *
+	 * Merging here rather than relying on each control to mirror its own state
+	 * means a question added later cannot reintroduce the same hole.
+	 */
+	const ruleValues = $derived({
+		...values,
+		...Object.fromEntries(
+			Object.entries(files)
+				.filter(([, pending]) => pending)
+				.map(([name, pending]) => [name, (pending as File).name])
+		)
+	});
+
+	const missing = $derived(missingFields(ruleValues));
 	const missingNames = $derived(new Set(missing.map((field) => field.name)));
 
 	// {#key step} rebuilds the card on every move, which drops focus to the
@@ -144,7 +166,7 @@
 	}
 
 	const visibleFields = (section: FormSection) =>
-		section.fields.filter((field) => isFieldActive(field, values));
+		section.fields.filter((field) => isFieldActive(field, ruleValues));
 
 	async function persist(): Promise<boolean> {
 		busy = true;
@@ -254,7 +276,7 @@
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
 							invalid={showMissing && missingNames.has(field.name)}
-							required={isFieldRequired(field, values)}
+							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
 						/>
 					{/each}
@@ -267,7 +289,7 @@
 									bind:value={values[field.name]}
 									bind:file={files[field.name]}
 									invalid={showMissing && missingNames.has(field.name)}
-									required={isFieldRequired(field, values)}
+									required={isFieldRequired(field, ruleValues)}
 									profile={participant.profile}
 								/>
 							{/each}
@@ -332,7 +354,7 @@
 							{field}
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
-							required={isFieldRequired(field, values)}
+							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
 						/>
 					{/each}
