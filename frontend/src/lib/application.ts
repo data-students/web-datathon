@@ -8,6 +8,7 @@
 import { pb } from '$lib/utils/pocketbase';
 import {
 	isFieldActive,
+	isFieldRequired,
 	registrationFields,
 	type FormField,
 	type FormValues
@@ -148,7 +149,7 @@ export async function submitApplication(): Promise<void> {
  */
 export function missingFields(values: FormValues): FormField[] {
 	return registrationFields.filter((field) => {
-		if (!field.required || !isFieldActive(field, values)) return false;
+		if (!isFieldRequired(field, values) || !isFieldActive(field, values)) return false;
 		const value = values[field.name];
 		if (Array.isArray(value)) return value.length === 0;
 		if (typeof value === 'boolean') return !value;

@@ -78,6 +78,17 @@
 	}
 
 	const cell = 'px-4 py-2.5 text-[0.875rem]';
+
+	/**
+	 * Where somebody studies, from whichever of the two fields holds it. A
+	 * sixth-former or an FP student is not asked to pick a university at all, so
+	 * `university` is empty and the name they typed is the only answer there is.
+	 */
+	const studyPlace = (profile: Person['profile']) => {
+		const picked = profile?.university;
+		if (picked && picked !== 'OTHER') return picked;
+		return profile?.university_other || admin.applicant.fallbackMissing;
+	};
 </script>
 
 {#if loading}
@@ -197,9 +208,7 @@
 								<td class="{cell} hidden text-ink-muted sm:table-cell">{person.user.email}</td>
 								<td class={cell}><StatusPill status={person.user.status} size="sm" /></td>
 								<td class="{cell} hidden lg:table-cell">
-									{person.profile?.university === 'OTHER'
-										? person.profile?.university_other
-										: person.profile?.university || admin.applicant.fallbackMissing}
+									{studyPlace(person.profile)}
 								</td>
 								<td class="{cell} hidden lg:table-cell">
 									{person.profile?.degree_raw || admin.applicant.fallbackMissing}

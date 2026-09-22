@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,15 @@ const minimumAge = 18
 // it is the level that excuses the course-year and academic-email answers.
 const studyLevelRecentGraduate = "RECENT_GRADUATE"
 
+// schoolLevels are the levels that are not read at a university. They are asked
+// for the name of their school instead of picking from the list of Catalan
+// universities, because an institut is not on it — the only answer available to
+// them there was "other", followed by typing the name anyway.
+//
+// Mirrored in $lib/config/registration.ts so the form can hide the question;
+// this is the copy that decides.
+var schoolLevels = []string{"BATXILLERAT", "FP_CFGS"}
+
 // optionOther is the escape hatch value on the selects that pair with a
 // free-text "please specify" field.
 const optionOther = "OTHER"
@@ -46,7 +56,6 @@ var requiredFields = []struct{ field, label string }{
 	{"country", "country"},
 	{"city", "city"},
 	{"study_level", "current level of study"},
-	{"university", "university"},
 	{"degree_raw", "name of your degree"},
 	{"first_hackathon", "whether this is your first hackathon"},
 	{"skill_level", "programming / data science level"},
@@ -63,9 +72,16 @@ var conditionalFields = []struct {
 	requiredWhen func(profile *core.Record) bool
 }{
 	{"study_year", "current course year", stillStudying},
-	{"email_academic", "university email", stillStudying},
-	{"university_other", "the name of your university", func(p *core.Record) bool {
-		return p.GetString("university") == optionOther
+	// Plenty of schools give no address at all, so demanding one of a
+	// sixth-former would be a wall with nothing behind it.
+	{"email_academic", "university email", func(p *core.Record) bool {
+		return stillStudying(p) && !atSchool(p)
+	}},
+	{"university", "university", func(p *core.Record) bool { return !atSchool(p) }},
+	// The same free-text answer serves both: the name of a place the list does
+	// not hold is the same question whether it is a school or a university.
+	{"university_other", "the name of your school or university", func(p *core.Record) bool {
+		return atSchool(p) || p.GetString("university") == optionOther
 	}},
 	{"heard_about_other", "how you heard about the datathon", func(p *core.Record) bool {
 		return p.GetString("heard_about") == optionOther
@@ -75,6 +91,11 @@ var conditionalFields = []struct {
 func stillStudying(profile *core.Record) bool {
 	level := profile.GetString("study_level")
 	return level != "" && level != studyLevelRecentGraduate
+}
+
+// atSchool reports whether the applicant is studying, but not at a university.
+func atSchool(profile *core.Record) bool {
+	return slices.Contains(schoolLevels, profile.GetString("study_level"))
 }
 
 // hasSensitiveNeeds reports whether the applicant gave any dietary or
@@ -237,9 +258,14 @@ func checkApplicationComplete(app core.App, userID string) (*core.Record, error)
 }
 
 // ageOn returns how old somebody born on `birth` is at `at`.
+//
+// The comparison is by calendar date, not by day of the year: those two only
+// agree when both years are leap or both are not. Somebody born on 22-09-2008 —
+// a leap year, so day 266 — was reported as 17 on 22-09-2026, day 265: refused
+// entry for being under age on the very day they turned 18.
 func ageOn(birth, at time.Time) int {
 	years := at.Year() - birth.Year()
-	if at.YearDay() < birth.YearDay() {
+	if at.Month() < birth.Month() || (at.Month() == birth.Month() && at.Day() < birth.Day()) {
 		years--
 	}
 	return years

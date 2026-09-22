@@ -22,6 +22,7 @@
 	} from '$lib/application';
 	import {
 		isFieldActive,
+		isFieldRequired,
 		registrationForm,
 		type FormSection,
 		type FormValues
@@ -223,6 +224,7 @@
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
 							invalid={showMissing && missingNames.has(field.name)}
+							required={isFieldRequired(field, values)}
 							profile={participant.profile}
 						/>
 					{/each}
@@ -235,6 +237,7 @@
 									bind:value={values[field.name]}
 									bind:file={files[field.name]}
 									invalid={showMissing && missingNames.has(field.name)}
+									required={isFieldRequired(field, values)}
 									profile={participant.profile}
 								/>
 							{/each}
@@ -299,6 +302,7 @@
 							{field}
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
+							required={isFieldRequired(field, values)}
 							profile={participant.profile}
 						/>
 					{/each}
