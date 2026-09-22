@@ -427,7 +427,7 @@ export const en: Dictionary = {
 				study_level: { label: 'Level of study you are doing RIGHT NOW' },
 				email_academic: { label: 'University email' },
 				university: { label: 'University' },
-				university_other: { label: 'Which university?' },
+				university_other: { label: 'Name of your school or university' },
 				degree_raw: { label: 'Name of your degree' },
 				study_year: { label: 'Current year' },
 				first_hackathon: { label: 'Is this your first datathon or hackathon?' },
