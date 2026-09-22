@@ -176,7 +176,7 @@ type welcomeEmail struct {
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 	data := welcomeEmail{mailShell: shellFor(app), Email: email}
 	data.Subject = data.Event + ": acaba la teva inscripció"
-	data.Heading = "Benvingut/da! 👋"
+	data.Heading = "Et donem la benvinguda! 👋"
 	data.Preview = "El teu compte ja existeix, però encara falta enviar el formulari."
 	data.ActionLabel = "Completa la inscripció"
 	data.ActionHref = data.AppURL + "/profile"
