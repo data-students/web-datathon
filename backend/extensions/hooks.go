@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/mail"
 	"slices"
+	"strings"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -93,6 +94,53 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		}
 		return e.Next()
 	})
+
+	// The provider knows the applicant's name and we were throwing it away:
+	// `users` has no name field to keep it in, so the portal fell back to the
+	// local part of the address and greeted people as "roberto.nsoni.konyk".
+	// The name belongs on the profile anyway — that is where the form asks for
+	// it — so it goes there, and the greeting and the form both find it.
+	app.OnRecordAuthWithOAuth2Request("users").BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+		// Before e.Next() a first-time applicant has no record yet, and the
+		// profile is created by the hook above once they do.
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if e.Record == nil || e.OAuth2User == nil {
+			return nil
+		}
+		if err := offerProfileName(app, e.Record.Id, e.OAuth2User.Name); err != nil {
+			// Somebody is signing in. Whatever went wrong with their profile,
+			// it is not a reason to refuse them the session.
+			log.Println("Could not store the provider's name for", e.Record.Id, err)
+		}
+		return nil
+	})
+}
+
+// offerProfileName writes the name the OAuth2 provider gave us onto the
+// profile, and only into an empty field.
+//
+// It runs on every OAuth2 sign-in rather than only on signup, so an account
+// that pre-dates this gets its name on the next visit. "Only into an empty
+// field" is what makes that safe: the form writes the same column, and what
+// somebody typed about their own name always outranks what Google thinks it is.
+func offerProfileName(app *pocketbase.PocketBase, userID, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+
+	profile, err := app.FindFirstRecordByData("profiles", "uid", userID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(profile.GetString("name")) != "" {
+		return nil
+	}
+
+	profile.Set("name", name)
+	return app.Save(profile)
 }
 
 // isStaff reports whether the request was made by an admin or a superuser.

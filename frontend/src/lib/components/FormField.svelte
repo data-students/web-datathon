@@ -9,7 +9,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { pb } from '$lib/utils/pocketbase';
 	import { countryList } from '$lib/config/countries';
-	import type { FormField } from '$lib/config/registration';
+	import { MINIMUM_AGE, type FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
 	import { labelParts } from '$lib/labels';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -20,6 +20,7 @@
 		value = $bindable(),
 		file = $bindable(null),
 		invalid = false,
+		required = field.required === true,
 		profile = null
 	}: {
 		field: FormField;
@@ -27,6 +28,12 @@
 		file?: File | null;
 		/** Marked by the page when a submit found this answer missing. */
 		invalid?: boolean;
+		/**
+		 * Whether this answer is compulsory *given the rest of the form* — a few
+		 * fields stop being so once another answer changes (see `isFieldRequired`).
+		 * Decided by the page, which is what holds the other answers.
+		 */
+		required?: boolean;
 		/** Needed to show a file that is already stored rather than only a new one. */
 		profile?: ProfilesResponse | null;
 	} = $props();
@@ -50,7 +57,7 @@
 	 * an `aria-hidden` asterisk — visible to everyone except the people who most
 	 * need to be told which of twenty-eight questions they cannot skip.
 	 */
-	const requiredFlag = $derived(field.required ? true : undefined);
+	const requiredFlag = $derived(required ? true : undefined);
 
 	const labelSegments = $derived(labelParts(label, t.policy));
 
@@ -75,15 +82,35 @@
 	 * an en-US Chrome asks for 03/14/2002 — and the one date on this form decides
 	 * whether somebody is old enough to enter. Three explicit parts are
 	 * unambiguous in every locale.
+	 *
+	 * The three parts are the component's own state, not a reading of `value`.
+	 * Read off `value` they could not survive being chosen: `value` is only
+	 * written once all three are set, so the first two choices wrote `''` over
+	 * `''` — no change, no repaint — and the selects went on showing answers the
+	 * form no longer held. The field looked complete, `birthdate` stayed empty,
+	 * and since it is required nobody could send their registration at all.
 	 */
-	const dateParts = $derived.by(() => {
+	let dateParts = $state({ year: '', month: '', day: '' });
+
+	/**
+	 * The date `dateParts` was last seeded from, or last wrote. It is what tells
+	 * the profile arriving from the server apart from this component's own
+	 * writes, so a load reseeds the selects and a choice does not undo itself.
+	 */
+	let seeded = '';
+
+	$effect(() => {
 		const iso = typeof value === 'string' ? value.slice(0, 10) : '';
+		if (iso === seeded) return;
+		seeded = iso;
 		const [year = '', month = '', day = ''] = iso.split('-');
-		return { year, month, day };
+		dateParts = { year, month, day };
 	});
 
 	const thisYear = new Date().getFullYear();
-	const years = Array.from({ length: 66 }, (_, i) => String(thisYear - 15 - i));
+	// Starts at the newest year that can still satisfy the age rule: offering
+	// 2009–2011 only invited an answer the server was always going to refuse.
+	const years = Array.from({ length: 66 }, (_, i) => String(thisYear - MINIMUM_AGE - i));
 	const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 	// Length follows the chosen month and year, so 31 February is never offered
 	// and a stored 31st is dropped rather than silently kept when the month
@@ -96,7 +123,8 @@
 
 	/**
 	 * Written back only once all three are chosen: a half-built date would be
-	 * stored as a real one, and `missingFields` would stop reporting it.
+	 * stored as a real one, and `missingFields` would stop reporting it. The
+	 * parts keep every choice either way, so a half-built date stays on screen.
 	 */
 	function setDatePart(part: 'year' | 'month' | 'day', next: string) {
 		const parts = { ...dateParts, [part]: next };
@@ -106,8 +134,10 @@
 			if (Number(parts.day) > lastDay) parts.day = '';
 		}
 
-		value =
+		dateParts = parts;
+		seeded =
 			parts.year && parts.month && parts.day ? `${parts.year}-${parts.month}-${parts.day}` : '';
+		value = seeded;
 	}
 
 	/** A file already on the record, so the field is not blank on a re-edit. */
@@ -151,7 +181,7 @@
 							target="_blank"
 							rel="noreferrer"
 							class="text-teal-700 underline">{segment.text}</a
-						>{:else}{segment.text}{/if}{/each}{#if field.required}<span
+						>{:else}{segment.text}{/if}{/each}{#if required}<span
 						class="text-teal-700"
 						aria-hidden="true"
 					>
@@ -169,7 +199,7 @@
 			aria-describedby={describedBy}
 		>
 			<legend class="text-[0.9375rem] text-graphite">
-				{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+				{label}{#if required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
 			</legend>
 			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 				{#each field.options ?? [] as option, index (option)}
@@ -209,7 +239,7 @@
 		</fieldset>
 	{:else}
 		<label for={id} class="text-[0.9375rem] text-graphite">
-			{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+			{label}{#if required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
 		</label>
 
 		{#if field.kind === 'select'}
@@ -242,7 +272,7 @@
 				placeholder={t.searchCountry}
 				empty={t.noMatches}
 				{invalid}
-				required={!!field.required}
+				{required}
 				{describedBy}
 			/>
 		{:else if field.kind === 'textarea'}
