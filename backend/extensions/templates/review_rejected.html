@@ -1,10 +1,19 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; padding: 40px; color: #333;">
-    <h2>About your application</h2>
-    <p>Hi {{.Name}},</p>
-    <p>Thank you for wanting to join {{.Event}}. We weren't able to offer you a place this time.</p>
-    <p>We get many more applications than we have places, which means turning away people who deserved one. We hope to see you at a future edition.</p>
-    <p>If you have any questions, write to us at <a href="mailto:{{.Contact}}">{{.Contact}}</a>.</p>
-</body>
-</html>
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Bon dia {{.Name}}!</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Gràcies per voler participar a la <span style="color: #101828; font-weight: 700;">{{.Event}}</span>.
+	Ens sap greu dir-te que
+	<span style="color: #101828; font-weight: 700;">aquesta vegada no t'hem pogut oferir plaça</span>.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Rebem moltes més sol·licituds que places tenim, i això vol dir deixar fora gent que en mereixia
+	una. No és cap valoració del teu perfil.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Si s'alliberen places t'ho farem saber. I si tens qualsevol dubte, escriu-nos a
+	<a href="mailto:{{.Contact}}" style="color: #1a6f6a; text-decoration: underline;">{{.Contact}}</a>.
+</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Esperem veure't en una pròxima edició!
+</p>
+{{end}}

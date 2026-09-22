@@ -13,10 +13,12 @@ import (
 
 func sample() reviewEmailData {
 	return reviewEmailData{
-		Name:    "Mar Puig",
-		Event:   "Datathon FME",
-		AppURL:  "https://datathon.cat",
-		Contact: "registrations.datathon@aed.cat",
+		mailShell: mailShell{
+			Event:   "Datathon FME",
+			AppURL:  "https://datathon.cat",
+			Contact: "registrations.datathon@aed.cat",
+		},
+		Name: "Mar Puig",
 	}
 }
 
@@ -53,8 +55,8 @@ func TestEveryDispatchedDecisionHasAnEmail(t *testing.T) {
 // into the wrong row of reviewOutcomes tells a rejected applicant they are in.
 func TestReviewEmailSaysWhatWasDecided(t *testing.T) {
 	cases := map[string]string{
-		StatusVerified: "You're in",
-		StatusRejected: "About your application",
+		StatusVerified: "Tens pla\u00e7a",
+		StatusRejected: "Sobre la teva inscripci\u00f3",
 	}
 
 	for decision, want := range cases {

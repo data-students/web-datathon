@@ -463,10 +463,7 @@ export const ca = {
 
 			fields: {
 				name: { label: 'Nom i cognoms' },
-				birthdate: {
-					label: 'Data de naixement',
-					help: "Has de tenir 18 anys o més el dia de l'esdeveniment."
-				},
+				birthdate: { label: 'Data de naixement' },
 				gender: { label: "Gènere amb què t'identifiques" },
 				country: { label: 'País', help: 'Escriu les primeres lletres i tria de la llista.' },
 				city: { label: 'Ciutat' },
@@ -574,6 +571,15 @@ export const ca = {
 			searchCountry: 'Escriu per buscar',
 			noMatches: 'Cap resultat',
 			requiredError: 'Aquesta resposta és obligatòria',
+			/* What the server refused, named answer by answer. Its own wording
+			   follows, because "Failed to update record." on its own told an
+			   applicant with a finished form nothing they could act on. */
+			rejected: 'El servidor no ha acceptat aquestes respostes:',
+			/* The client gives up after a deadline, because a dropped connection
+			   never rejects on its own. Without this the button simply stayed on
+			   "Enviant…" and the applicant had no way to know it was over. */
+			timedOut:
+				"El servidor no ha respost a temps. Comprova la connexió i torna-ho a provar: les teves respostes no s'han perdut.",
 			/* The readings of the two documents the consent links to. They are
 			   placeholders in the consent label rather than a fixed sentence, so each
 			   language keeps its own word order. */
