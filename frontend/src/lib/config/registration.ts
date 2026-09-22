@@ -31,6 +31,25 @@ import {
 /** Mirrors `studyLevelRecentGraduate` in extensions/application.go. */
 export const RECENT_GRADUATE = ProfilesStudyLevelOptions.RECENT_GRADUATE;
 
+/**
+ * The levels that are not read at a university. Mirrors `schoolLevels` in
+ * extensions/application.go, which is the one that decides.
+ *
+ * They are asked for their school by name instead of picking from a list of
+ * Catalan universities: an institut is not on that list, so the only honest
+ * answer there was "Una altra" followed by typing it anyway.
+ */
+const SCHOOL_LEVELS: readonly string[] = [
+	ProfilesStudyLevelOptions.BATXILLERAT,
+	ProfilesStudyLevelOptions.FP_CFGS
+];
+
+/**
+ * The minimum age, mirrored from `minimumAge` in extensions/application.go for
+ * the year picker alone — the server is what refuses an under-age applicant.
+ */
+export const MINIMUM_AGE = 18;
+
 /** The value that pairs a select with its free-text "please specify" field. */
 export const OPTION_OTHER = 'OTHER';
 
@@ -56,7 +75,12 @@ export interface FormField {
 	/** Also the copy key: `t.portal.form.fields[name]`. */
 	name: string;
 	kind: FieldKind;
-	required?: boolean;
+	/**
+	 * A function for the few answers that stop being compulsory once another
+	 * one changes — a sixth-former has no university email to give. Read it
+	 * through `isFieldRequired`, never directly.
+	 */
+	required?: boolean | ((values: FormValues) => boolean);
 	options?: readonly string[];
 	maxLength?: number;
 	accept?: string;
@@ -80,6 +104,9 @@ export interface FormSection {
 
 const stillStudying = (values: FormValues) =>
 	!!values.study_level && values.study_level !== RECENT_GRADUATE;
+
+/** Studying, but not at a university. */
+const atSchool = (values: FormValues) => SCHOOL_LEVELS.includes(values.study_level as string);
 
 const options = (enumObject: Record<string, string>) => Object.values(enumObject);
 
@@ -123,23 +150,28 @@ export const registrationForm: readonly FormSection[] = [
 				options: options(ProfilesStudyLevelOptions)
 			},
 			{
+				// Still offered to a sixth-former — plenty of schools give one —
+				// but not demanded of them, because plenty of schools do not.
 				name: 'email_academic',
 				kind: 'email',
-				required: true,
+				required: (values) => !atSchool(values),
 				when: stillStudying
 			},
 			{
 				name: 'university',
 				kind: 'select',
 				required: true,
-				options: options(ProfilesUniversityOptions)
+				options: options(ProfilesUniversityOptions),
+				when: (values) => !atSchool(values)
 			},
 			{
+				// Doubles as "which school?": the question is the name of a place
+				// the list does not hold, and that is the same question either way.
 				name: 'university_other',
 				kind: 'text',
 				required: true,
 				maxLength: 150,
-				when: (values) => values.university === OPTION_OTHER
+				when: (values) => atSchool(values) || values.university === OPTION_OTHER
 			},
 			{
 				name: 'degree_raw',
@@ -275,4 +307,9 @@ export const registrationFields: readonly FormField[] = registrationForm.flatMap
 /** True when a conditional field currently applies. */
 export function isFieldActive(field: FormField, values: FormValues): boolean {
 	return field.when ? field.when(values) : true;
+}
+
+/** True when this answer is compulsory given the rest of the form. */
+export function isFieldRequired(field: FormField, values: FormValues): boolean {
+	return typeof field.required === 'function' ? field.required(values) : !!field.required;
 }

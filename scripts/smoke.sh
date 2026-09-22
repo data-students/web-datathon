@@ -135,6 +135,31 @@ check "dietary need without catering consent blocks submission" 400 \
 
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
 	-H 'Content-Type: application/json' -d '{"consent_catering":true}' -o /dev/null
+# A sixth-former or an FP student is not at a university, so they are not asked
+# to pick one — they are asked for their school by name. Both halves are worth a
+# check, because a rule that stops demanding a university has to start demanding
+# something, or the field simply goes unanswered.
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' \
+	-d '{"study_level":"BATXILLERAT","university":"","university_other":"","email_academic":"","study_year":"2"}' \
+	-o /dev/null
+check "a sixth-former without a school name cannot submit" 400 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"university_other":"Institut Jaume Balmes"}' -o /dev/null
+check "a sixth-former submits with no university and no academic email" 200 \
+	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
+
+# Back to a university application in DRAFT, so everything below reads the same
+# account the rest of this script expects.
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"DRAFT"}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' \
+	-d '{"study_level":"GRAU","university":"UPC","university_other":"","email_academic":"anna@estudiantat.upc.edu","study_year":"3"}' \
+	-o /dev/null
+
 check "a complete application submits" 200 \
 	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 

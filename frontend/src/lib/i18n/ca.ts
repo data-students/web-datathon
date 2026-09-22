@@ -473,7 +473,7 @@ export const ca = {
 				study_level: { label: "Nivell d'estudis que estàs cursant ARA MATEIX" },
 				email_academic: { label: 'Correu universitari' },
 				university: { label: 'Universitat' },
-				university_other: { label: 'Quina universitat?' },
+				university_other: { label: "Nom del teu centre d'estudis" },
 				degree_raw: { label: 'Nom dels teus estudis' },
 				study_year: { label: 'Curs actual' },
 				first_hackathon: { label: 'És la teva primera datathon o hackathon?' },
