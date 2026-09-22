@@ -159,9 +159,10 @@ func submitApplication(re *core.RequestEvent) error {
 		return re.InternalServerError("Could not submit your registration", err)
 	}
 
-	if err := sendRegistrationSuccessEmail(re.App, user, profile); err != nil {
-		log.Println("Failed to send registration success email:", err)
-	}
+	email, name := user.GetString("email"), profile.GetString("name")
+	sendInBackground("registration", func() error {
+		return sendRegistrationSuccessEmail(re.App, email, name)
+	})
 
 	return re.JSON(http.StatusOK, map[string]string{"status": StatusPending})
 }

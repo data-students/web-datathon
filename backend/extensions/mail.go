@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"log"
 	"net/mail"
 	"strings"
 
@@ -99,4 +100,27 @@ func sendEmail(app core.App, to string, subject string, name string, data any) e
 		Subject: subject,
 		HTML:    html,
 	})
+}
+
+// sendInBackground posts a message without making somebody wait for it.
+//
+// PocketBase's SMTP client is mailyak, which dials with no deadline of its own
+// (tools/mailer/smtp.go), so a mail host that accepts the connection and then
+// says nothing blocks the caller for as long as the operating system allows.
+// Every message below is sent from inside a request — signing in, submitting
+// the form, inviting somebody — so that block was the participant's, and the
+// browser gave up on the request long before the mail server did.
+//
+// Nothing here is worth failing the request for either way: the account exists,
+// the application is submitted, the invitation is recorded. The message is a
+// courtesy, and a courtesy that cannot be delivered is logged, not escalated.
+//
+// The callers pass plain strings rather than records, so nothing shared with the
+// request is read from this goroutine after the request has gone.
+func sendInBackground(what string, send func() error) {
+	go func() {
+		if err := send(); err != nil {
+			log.Printf("Failed to send the %s email: %v", what, err)
+		}
+	}()
 }
