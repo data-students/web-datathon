@@ -1,6 +1,7 @@
 package extensions
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -15,6 +16,12 @@ var jwtSecret = []byte(os.Getenv("JWT_SECRET"))
 
 func RegisterAPIRoutes(app core.App) {
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		// An empty key signs and verifies just as happily as a real one, which
+		// would let anyone mint a valid check-in QR. Refuse to serve instead.
+		if len(jwtSecret) == 0 {
+			return errors.New("JWT_SECRET is not set: attendance QR tokens cannot be signed safely")
+		}
+
 		e.Router.GET("/api/attendance/qr-token", generateQRToken).Bind(apis.RequireAuth("users"))
 		e.Router.POST("/api/attendance/confirm/{token}", confirmAttendance).Bind(apis.RequireAuth("admins"))
 		return e.Next()
@@ -23,6 +30,11 @@ func RegisterAPIRoutes(app core.App) {
 
 // generateQRToken issues a 15-minute JWT for the authenticated user to display as a QR code.
 func generateQRToken(re *core.RequestEvent) error {
+	// The QR is the ticket, so only somebody with a place gets one.
+	if re.Auth.GetString("status") != StatusVerified {
+		return re.ForbiddenError("Only verified participants have an entry QR", nil)
+	}
+
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"uid": re.Auth.Id,
 		"exp": time.Now().Add(15 * time.Minute).Unix(),
@@ -67,7 +79,19 @@ func confirmAttendance(re *core.RequestEvent) error {
 		return re.ForbiddenError("Invalid or expired token", nil)
 	}
 
-	userID := parsed.Claims.(jwt.MapClaims)["uid"].(string)
+	claims, _ := parsed.Claims.(jwt.MapClaims)
+	userID, _ := claims["uid"].(string)
+	if userID == "" {
+		return re.ForbiddenError("Invalid or expired token", nil)
+	}
+
+	// Checked again at the door, not only when the QR was issued: a token lives
+	// for fifteen minutes, and a decision can be reversed inside them. The
+	// scanner reads any 403 as "do not let this person in", which is the point.
+	attendee, err := re.App.FindRecordById("users", userID)
+	if err != nil || attendee.GetString("status") != StatusVerified {
+		return re.ForbiddenError("This participant is not verified", nil)
+	}
 
 	if existing, _ := re.App.FindFirstRecordByData("attendance", "uid", userID); existing != nil {
 		// A second scan is the common case at a door — someone re-opens their QR

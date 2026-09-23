@@ -1,32 +1,26 @@
 package extensions
 
 import (
-	"bytes"
 	"embed"
-	"html/template"
 	"log"
 	"net/http"
 	"net/mail"
 	"slices"
+	"strings"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
 // The participant states live in status.go.
 
+// Embedded rather than read from disk so the binary never depends on its
+// working directory or on the image copying an extra folder. The messages are
+// parsed in mail.go, which also owns the shell they are drawn in.
+//
 //go:embed templates/*.html
 var templatesFS embed.FS
-
-// Embedded rather than read from disk so the binary never depends on its
-// working directory or on the image copying an extra folder.
-var (
-	welcomeTemplate             = template.Must(template.ParseFS(templatesFS, "templates/welcome.html"))
-	registrationSuccessTemplate = template.Must(template.ParseFS(templatesFS, "templates/registration_success.html"))
-	teamInviteTemplate          = template.Must(template.ParseFS(templatesFS, "templates/team_invite.html"))
-)
 
 func Register(app *pocketbase.PocketBase) {
 	registerBootstrap(app)
@@ -34,6 +28,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerApplicationHooks(app)
 	registerTeamHooks(app)
 	registerParticipationHooks(app)
+	registerRealtimeKeepalive(app)
 	RegisterAPIRoutes(app)
 }
 
@@ -49,6 +44,17 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		// reads to the account's owner and to staff.
 		e.Record.Set("emailVisibility", true)
 
+		return e.Next()
+	})
+
+	// The create-side twin of the update guard below. A new participant starts
+	// at DRAFT whatever the request says, because OAuth2 signup forwards the
+	// client's `createData` into this record and the schema cannot restrict a
+	// field's value by who is writing it.
+	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
+		if !isStaff(e) {
+			e.Record.Set("status", StatusDraft)
+		}
 		return e.Next()
 	})
 
@@ -77,11 +83,57 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		if err := createProfile(app, e.Record); err != nil {
 			return err
 		}
-		if err := sendWelcomeEmail(app, e.Record.GetString("email")); err != nil {
-			log.Println("Failed to send welcome email:", err)
-		}
+		email := e.Record.GetString("email")
+		sendInBackground("welcome", func() error { return sendWelcomeEmail(app, email) })
 		return e.Next()
 	})
+
+	// The provider knows the applicant's name and we were throwing it away:
+	// `users` has no name field to keep it in, so the portal fell back to the
+	// local part of the address and greeted people as "roberto.nsoni.konyk".
+	// The name belongs on the profile anyway — that is where the form asks for
+	// it — so it goes there, and the greeting and the form both find it.
+	app.OnRecordAuthWithOAuth2Request("users").BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+		// Before e.Next() a first-time applicant has no record yet, and the
+		// profile is created by the hook above once they do.
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if e.Record == nil || e.OAuth2User == nil {
+			return nil
+		}
+		if err := offerProfileName(app, e.Record.Id, e.OAuth2User.Name); err != nil {
+			// Somebody is signing in. Whatever went wrong with their profile,
+			// it is not a reason to refuse them the session.
+			log.Println("Could not store the provider's name for", e.Record.Id, err)
+		}
+		return nil
+	})
+}
+
+// offerProfileName writes the name the OAuth2 provider gave us onto the
+// profile, and only into an empty field.
+//
+// It runs on every OAuth2 sign-in rather than only on signup, so an account
+// that pre-dates this gets its name on the next visit. "Only into an empty
+// field" is what makes that safe: the form writes the same column, and what
+// somebody typed about their own name always outranks what Google thinks it is.
+func offerProfileName(app *pocketbase.PocketBase, userID, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+
+	profile, err := app.FindFirstRecordByData("profiles", "uid", userID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(profile.GetString("name")) != "" {
+		return nil
+	}
+
+	profile.Set("name", name)
+	return app.Save(profile)
 }
 
 // isStaff reports whether the request was made by an admin or a superuser.
@@ -102,17 +154,42 @@ func createProfile(app *pocketbase.PocketBase, user *core.Record) error {
 	return app.Save(profile)
 }
 
+// sender is who every message the app sends comes from: the configured address,
+// under the configured display name, so a participant's inbox shows the event
+// rather than a bare address.
+func sender(app core.App) mail.Address {
+	meta := app.Settings().Meta
+	return mail.Address{Address: meta.SenderAddress, Name: meta.SenderName}
+}
+
+// welcomeEmail greets a new account and points it at the form.
+//
+// The distinction it exists to make: signing in created an account, and an
+// account is not an application. The message used to say "You're all set",
+// which was the opposite of true — the form had not been sent and nobody was
+// going to review anything.
+type welcomeEmail struct {
+	mailShell
+	Email string
+}
+
 func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
-	var body bytes.Buffer
-	if err := welcomeTemplate.Execute(&body, map[string]any{"Email": email}); err != nil {
-		return err
-	}
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
-		To:      []mail.Address{{Address: email}},
-		Subject: "Welcome!",
-		HTML:    body.String(),
-	})
+	data := welcomeEmail{mailShell: shellFor(app), Email: email}
+	data.Subject = data.Event + ": acaba la teva inscripció"
+	data.Heading = "Et donem la benvinguda! 👋"
+	data.Preview = "El teu compte ja existeix, però encara falta enviar el formulari."
+	data.ActionLabel = "Completa la inscripció"
+	data.ActionHref = data.AppURL + "/profile"
+
+	return sendEmail(app, email, data.Subject, "welcome", data)
+}
+
+// registrationEmail confirms that the form arrived. It carries no action,
+// because there is nothing for the applicant to do next and a button would
+// invent one.
+type registrationEmail struct {
+	mailShell
+	Name string
 }
 
 // sendRegistrationSuccessEmail fires once, when a participant's application
@@ -120,21 +197,13 @@ func sendWelcomeEmail(app *pocketbase.PocketBase, email string) error {
 // application.go) — not on every draft save. The name comes from the profile
 // because that is where the form writes it; `users` only holds the login
 // identity.
-func sendRegistrationSuccessEmail(app core.App, user *core.Record, profile *core.Record) error {
-	var body bytes.Buffer
-	if err := registrationSuccessTemplate.Execute(&body, map[string]any{
-		"Name":  profile.GetString("name"),
-		"Email": user.GetString("email"),
-	}); err != nil {
-		return err
-	}
+func sendRegistrationSuccessEmail(app core.App, email, name string) error {
+	data := registrationEmail{mailShell: shellFor(app), Name: name}
+	data.Subject = data.Event + ": hem rebut la teva inscripció"
+	data.Heading = "Inscripció rebuda! 📨"
+	data.Preview = "Ja està a les nostres mans. T'escriurem amb la resposta."
 
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
-		To:      []mail.Address{{Address: user.GetString("email")}},
-		Subject: "Registration Successful",
-		HTML:    body.String(),
-	})
+	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
 
 func registerTeamHooks(app *pocketbase.PocketBase) {
@@ -151,6 +220,9 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 	app.OnRecordUpdateRequest("teams").BindFunc(func(e *core.RecordRequestEvent) error {
 		original, err := app.FindRecordById("teams", e.Record.Id)
 		if err != nil {
+			return err
+		}
+		if err := checkTeamEdit(e, original); err != nil {
 			return err
 		}
 		added := diffSlice(
@@ -182,6 +254,49 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 	registerTeamJoinAPI(app)
 }
 
+// checkTeamEdit decides who may change what on a team. teams.updateRule lets
+// the leader and every member through, because a member has to be able to
+// leave; a rule cannot say "only by removing yourself", so this does.
+//
+//   - Nobody changes `leader` or `code`: the first is who answers for the team,
+//     the second is what the team has already handed out.
+//   - Nobody is added by a PATCH. People join through POST /api/teams/join,
+//     which checks them; writing someone in would enrol them without asking.
+//   - The leader may rename, pick a challenge and remove members.
+//   - A member may do one thing: take themselves off the list.
+func checkTeamEdit(e *core.RecordRequestEvent, original *core.Record) error {
+	if isStaff(e) {
+		return nil
+	}
+
+	for _, field := range []string{"leader", "code"} {
+		if e.Record.GetString(field) != original.GetString(field) {
+			return apis.NewForbiddenError("A team's leader and code cannot be changed", nil)
+		}
+	}
+
+	before := original.GetStringSlice("team_members")
+	after := e.Record.GetStringSlice("team_members")
+
+	if len(diffSlice(before, after)) > 0 {
+		return apis.NewBadRequestError("Members join a team with its code", nil)
+	}
+
+	if e.Auth.Id == original.GetString("leader") {
+		return nil
+	}
+
+	removed := diffSlice(after, before)
+	onlyLeaving := len(removed) == 1 && removed[0] == e.Auth.Id &&
+		e.Record.GetString("name") == original.GetString("name") &&
+		e.Record.GetString("challenge") == original.GetString("challenge")
+
+	if !onlyLeaving {
+		return apis.NewForbiddenError("Only the team leader can change the team; a member can only leave it", nil)
+	}
+	return nil
+}
+
 // registerTeamJoinAPI exposes joining a team as its own endpoint rather than
 // opening teams.updateRule to non-members. updateRule is scoped to the leader
 // and existing members (see 1786722302_fix_teams.js), which is correct for
@@ -201,6 +316,10 @@ func registerTeamJoinAPI(app *pocketbase.PocketBase) {
 // update-request hooks above, so every one of those rules is repeated here
 // rather than assumed.
 func joinTeamByCode(re *core.RequestEvent) error {
+	if re.Auth.GetString("status") != StatusVerified {
+		return re.ForbiddenError("Only verified participants can join a team", nil)
+	}
+
 	code := re.Request.PathValue("code")
 
 	teams, err := re.App.FindRecordsByFilter("teams", "code = {:code}", "", 1, 0,

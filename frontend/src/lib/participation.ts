@@ -94,58 +94,36 @@ export async function leaveTeam(view: TeamView, userId: string): Promise<void> {
 	});
 }
 
-/** Outstanding invitations for a team. Readable by its leader only. */
-export async function loadInvites(teamId: string): Promise<TeamInvitesResponse[]> {
-	return pb.collection('team_invites').getFullList<TeamInvitesResponse>({
-		filter: pb.filter('team = {:team}', { team: teamId }),
-		sort: 'created'
+/**
+ * The leader drops somebody from the team.
+ *
+ * The same write a member makes to leave, from the other side: `checkTeamEdit`
+ * in `extensions/hooks.go` lets the leader change `team_members` freely and
+ * refuses everyone else anything but their own removal, so the rule this
+ * depends on is the server's.
+ */
+export async function removeMember(view: TeamView, userId: string): Promise<void> {
+	await pb.collection('teams').update(view.record.id, {
+		team_members: (view.record.team_members ?? []).filter((id) => id !== userId)
 	});
 }
 
 /**
- * Splits what was typed into addresses and sends one invitation each. The
- * server caps the total against the team's remaining seats and mails the code,
- * so a rejection here is a rejection there.
+ * Entering without a team.
+ *
+ * It once meant competing alone under `participation_name`, beside a separate
+ * "place me at random" mode. The organisers run no assignment, so the two said
+ * the same thing about the same person: somebody without a team is paired with
+ * others looking for one. One mode, and no name to ask for.
  */
-export function parseEmails(raw: string): string[] {
-	return [
-		...new Set(
-			raw
-				.split(/[,\s;]+/)
-				.map((entry) => entry.trim().toLowerCase())
-				.filter(Boolean)
-		)
-	];
-}
-
-export async function invite(teamId: string, email: string): Promise<void> {
-	await pb.collection('team_invites').create({ team: teamId, email });
-}
-
-export async function revokeInvite(inviteId: string): Promise<void> {
-	await pb.collection('team_invites').delete(inviteId);
-}
-
-/**
- * The two declarations that replace a team. `participation_name` is what a solo
- * entrant competes under; a random placement has no name to give yet, so the
- * field is cleared with it.
- */
-export async function declareSolo(profileId: string, name: string): Promise<void> {
+export async function declareSolo(profileId: string): Promise<void> {
 	await pb.collection('profiles').update(profileId, {
 		participation: ProfilesParticipationOptions.SOLO,
-		participation_name: name.trim()
-	});
-}
-
-export async function declareRandom(profileId: string): Promise<void> {
-	await pb.collection('profiles').update(profileId, {
-		participation: ProfilesParticipationOptions.RANDOM,
 		participation_name: ''
 	});
 }
 
-/** Undo either declaration, which is what frees the person to join a team. */
+/** Undo that declaration, which is what frees the person to join a team. */
 export async function clearParticipation(profileId: string): Promise<void> {
 	await pb.collection('profiles').update(profileId, {
 		participation: '',

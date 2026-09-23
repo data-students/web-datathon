@@ -1,31 +1,33 @@
 package extensions
 
 import (
-	"bytes"
 	"fmt"
-	"log"
 	"net/http"
-	"net/mail"
-	"strings"
 
 	"github.com/pocketbase/dbx"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/mailer"
 )
 
 // How a participant enters the competition. Exactly one of these is true of a
-// person at any moment, which is why it is one field and not three booleans.
+// person at any moment, which is why it is one field and not two booleans.
 //
-// TEAM   — they lead or belong to a `teams` record.
-// SOLO   — they compete alone, under `participation_name`.
-// RANDOM — they have asked the organisers to place them in a team.
+// TEAM — they lead or belong to a `teams` record.
+// SOLO — they enter without one, and the organisers pair them up on the day.
+//
+//	It used to mean "competing alone, under `participation_name`", and the
+//	name was required. Nobody competes alone: somebody without a team is
+//	matched with other people looking for one, so the name asked for
+//	something that was never used and the column is no longer written.
+//
+// A third mode, RANDOM, used to mean "queue me for a placement" beside SOLO.
+// The organisers do not run an assignment, so the two modes described the same
+// person and one of them promised a process that does not exist.
 const (
-	ParticipationTeam   = "TEAM"
-	ParticipationSolo   = "SOLO"
-	ParticipationRandom = "RANDOM"
+	ParticipationTeam = "TEAM"
+	ParticipationSolo = "SOLO"
 )
 
 // MaxTeamSize counts the leader. It is `team_members.maxSelect` (3) plus one,
@@ -34,15 +36,14 @@ const (
 const MaxTeamSize = 4
 
 var participationValues = map[string]bool{
-	ParticipationTeam:   true,
-	ParticipationSolo:   true,
-	ParticipationRandom: true,
+	ParticipationTeam: true,
+	ParticipationSolo: true,
 }
 
 func registerParticipationHooks(app *pocketbase.PocketBase) {
-	// A participant may declare SOLO or RANDOM only while unattached. Without
-	// this, someone could sit in a team and also be queued for a random
-	// placement, and the organisers would have two contradictory answers.
+	// A participant may declare SOLO only while unattached. Without this,
+	// someone could sit in a team and also be entered alone, and the organisers
+	// would have two contradictory answers about the same person.
 	app.OnRecordUpdateRequest("profiles").BindFunc(func(e *core.RecordRequestEvent) error {
 		mode := e.Record.GetString("participation")
 		if mode == "" {
@@ -54,14 +55,9 @@ func registerParticipationHooks(app *pocketbase.PocketBase) {
 
 		owner := e.Record.GetString("uid")
 
-		if mode == ParticipationSolo && strings.TrimSpace(e.Record.GetString("participation_name")) == "" {
-			return apis.NewBadRequestError("Solo entrants need a participation name", nil)
-		}
-
-		if mode == ParticipationSolo || mode == ParticipationRandom {
+		if mode == ParticipationSolo {
 			if err := checkUserNotInTeam(app, owner, ""); err != nil {
-				return apis.NewBadRequestError(
-					"Leave your team before entering alone or asking for a random placement", nil)
+				return apis.NewBadRequestError("Leave your team before entering on your own", nil)
 			}
 		}
 
@@ -110,11 +106,8 @@ func checkNotDeclaredAlone(app core.App, userID string) error {
 		return nil
 	}
 
-	switch profile.GetString("participation") {
-	case ParticipationSolo:
+	if profile.GetString("participation") == ParticipationSolo {
 		return apis.NewBadRequestError("You are entered as a solo participant", nil)
-	case ParticipationRandom:
-		return apis.NewBadRequestError("You are queued for a random team placement", nil)
 	}
 	return nil
 }
@@ -156,28 +149,35 @@ func registerInviteHooks(app *pocketbase.PocketBase) {
 			return err
 		}
 
-		if err := sendTeamInvite(app, team, e.Record.GetString("email")); err != nil {
-			log.Println("Failed to send team invitation:", err)
-		}
+		teamName, code := team.GetString("name"), team.GetString("code")
+		email := e.Record.GetString("email")
+		sendInBackground("team invitation", func() error {
+			return sendTeamInvite(app, teamName, code, email)
+		})
 		return nil
 	})
 }
 
-func sendTeamInvite(app *pocketbase.PocketBase, team *core.Record, email string) error {
-	var body bytes.Buffer
-	if err := teamInviteTemplate.Execute(&body, map[string]any{
-		"TeamName": team.GetString("name"),
-		"Code":     team.GetString("code"),
-	}); err != nil {
-		return err
-	}
+// inviteEmail hands somebody a team's join code.
+type inviteEmail struct {
+	mailShell
+	TeamName string
+	Code     string
+}
 
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    mail.Address{Address: app.Settings().Meta.SenderAddress},
-		To:      []mail.Address{{Address: email}},
-		Subject: "You have been invited to a Datathon FME team",
-		HTML:    body.String(),
-	})
+func sendTeamInvite(app *pocketbase.PocketBase, teamName, code, email string) error {
+	data := inviteEmail{
+		mailShell: shellFor(app),
+		TeamName:  teamName,
+		Code:      code,
+	}
+	data.Subject = data.Event + ": t'han convidat a l'equip " + data.TeamName
+	data.Heading = "T'han convidat a un equip! 🤝"
+	data.Preview = "Tens un codi per entrar a " + data.TeamName + "."
+	data.ActionLabel = "Obre el portal"
+	data.ActionHref = data.AppURL + "/teams"
+
+	return sendEmail(app, email, data.Subject, "team_invite", data)
 }
 
 // registerRosterAPI shows the people on a team to the people on that team.

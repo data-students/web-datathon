@@ -55,6 +55,8 @@ func registerBootstrap(app *pocketbase.PocketBase) {
 			run  func(core.App) error
 		}{
 			{"instance settings", applyInstanceSettings},
+			{"proxy and rate limits", applyRequestSettings},
+			{"backups", applyBackups},
 			{"superuser", ensureSuperuser},
 			{"staff accounts", ensureStaffAccounts},
 			{"oauth2 providers", applyOAuth2Providers},
@@ -84,19 +86,101 @@ func applyInstanceSettings(app core.App) error {
 	settings.Meta.SenderName = envOr("MAIL_SENDER_NAME", settings.Meta.SenderName)
 	settings.Meta.SenderAddress = envOr("MAIL_SENDER_ADDRESS", settings.Meta.SenderAddress)
 
-	if host := env("SMTP_HOST"); host != "" {
+	host := env("SMTP_HOST")
+	username := env("SMTP_USERNAME")
+	password := env("SMTP_PASSWORD")
+
+	switch {
+	case host == "":
+		log.Print("bootstrap: SMTP_HOST unset, leaving mail delivery untouched")
+
+	// A username with no password is not a configuration, it is half of one.
+	// deploy/.env.example ships a real host and a real username, so a server
+	// brought up before the mailbox exists — which is the order the runbook
+	// puts them in — enabled SMTP against Gmail with an empty password. Every
+	// send was refused, the admin OTP never arrived, and the boot log said
+	// "SMTP enabled". Skipping the block also keeps an empty variable from
+	// overwriting a password somebody set by hand in the admin UI.
+	//
+	// Only a username makes a password compulsory: mailpit, which the
+	// development stack and scripts/smoke.sh talk to, has neither.
+	case username != "" && password == "":
+		log.Printf(
+			"bootstrap: SMTP_USERNAME is set but SMTP_PASSWORD is empty — mail is NOT configured, %s left untouched",
+			host)
+
+	default:
 		settings.SMTP.Enabled = true
 		settings.SMTP.Host = host
 		settings.SMTP.Port = envInt("SMTP_PORT", 587)
-		settings.SMTP.Username = env("SMTP_USERNAME")
-		settings.SMTP.Password = env("SMTP_PASSWORD")
+		settings.SMTP.Username = username
+		settings.SMTP.Password = password
 		settings.SMTP.TLS = EnvBool("SMTP_TLS")
 		log.Printf("bootstrap: SMTP enabled via %s:%d", host, settings.SMTP.Port)
-	} else {
-		log.Print("bootstrap: SMTP_HOST unset, leaving mail delivery untouched")
 	}
 
 	return app.Save(settings)
+}
+
+// applyRequestSettings is what changes once the server sits behind a proxy on
+// the public internet.
+//
+// Behind Cloudflare every request arrives from the proxy, so without a trusted
+// header the logs and the rate limiter would see one client. The limiter's
+// rules are PocketBase's defaults and are counted per IP: a venue or a campus
+// network puts hundreds of people behind one address, so they are left
+// editable in the admin UI rather than pinned here.
+func applyRequestSettings(app core.App) error {
+	settings := app.Settings()
+
+	if headers := envList("PB_TRUSTED_PROXY_HEADERS"); len(headers) > 0 {
+		settings.TrustedProxy.Headers = headers
+		log.Printf("bootstrap: client IP read from %s", strings.Join(headers, ", "))
+	}
+
+	if value := env("PB_RATE_LIMITS"); value != "" {
+		settings.RateLimits.Enabled = EnvBool("PB_RATE_LIMITS")
+		log.Printf("bootstrap: rate limits enabled=%t", settings.RateLimits.Enabled)
+	}
+
+	return app.Save(settings)
+}
+
+// applyBackups schedules PocketBase's own backups, which zip pb_data from a
+// consistent snapshot, and sends them to S3-compatible storage when a bucket
+// is given. Kept on the same disk as the database, a backup survives a bad
+// migration but not a lost server, which is why production sets the bucket.
+func applyBackups(app core.App) error {
+	cron := env("PB_BACKUPS_CRON")
+	if cron == "" {
+		log.Print("bootstrap: PB_BACKUPS_CRON unset, leaving backups untouched")
+		return nil
+	}
+
+	settings := app.Settings()
+	settings.Backups.Cron = cron
+	settings.Backups.CronMaxKeep = envInt("PB_BACKUPS_MAX_KEEP", 14)
+
+	if bucket := env("PB_BACKUPS_S3_BUCKET"); bucket != "" {
+		settings.Backups.S3.Enabled = true
+		settings.Backups.S3.Bucket = bucket
+		settings.Backups.S3.Region = envOr("PB_BACKUPS_S3_REGION", "auto")
+		settings.Backups.S3.Endpoint = env("PB_BACKUPS_S3_ENDPOINT")
+		settings.Backups.S3.AccessKey = env("PB_BACKUPS_S3_ACCESS_KEY")
+		settings.Backups.S3.Secret = env("PB_BACKUPS_S3_SECRET")
+	}
+
+	if err := app.Save(settings); err != nil {
+		return err
+	}
+
+	destination := "local disk"
+	if settings.Backups.S3.Enabled {
+		destination = "s3 bucket " + settings.Backups.S3.Bucket
+	}
+	log.Printf("bootstrap: backups %q, keeping %d, to %s", cron, settings.Backups.CronMaxKeep, destination)
+
+	return nil
 }
 
 // ensureSuperuser upserts the PocketBase admin-UI account, so a fresh database
@@ -267,7 +351,18 @@ func applyDevelopmentAccess(app core.App) error {
 		if err != nil {
 			return err
 		}
+		// Each account is named after the state it exists to demonstrate, so its
+		// state is restored on every boot: a walk-through and a smoke run both
+		// move these accounts on, and a restart is how you get back to a known
+		// starting point. Only the seeded three are touched.
 		if existing != nil {
+			if existing.GetString("status") != participant.status {
+				existing.Set("status", participant.status)
+				if err := app.Save(existing); err != nil {
+					return err
+				}
+				log.Printf("bootstrap: reset %s back to %s", participant.email, participant.status)
+			}
 			continue
 		}
 

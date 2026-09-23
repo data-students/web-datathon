@@ -29,6 +29,7 @@ services:
       - SMTP_TLS=${SMTP_TLS:-false}
       - MAIL_SENDER_ADDRESS=${MAIL_SENDER_ADDRESS:-no-reply@datathon.test}
       - MAIL_SENDER_NAME=${MAIL_SENDER_NAME:-Datathon}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-}
 
       # Participant OAuth2. Until these are set there is no OAuth2 login.
       - OAUTH_GOOGLE_CLIENT_ID=${OAUTH_GOOGLE_CLIENT_ID:-}

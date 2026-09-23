@@ -15,6 +15,8 @@
 	import { participant } from '$lib/stores/participant.svelte';
 	import {
 		emptyFileMap,
+		fieldProblems,
+		isTimeout,
 		missingFields,
 		saveProfile,
 		submitApplication,
@@ -22,10 +24,12 @@
 	} from '$lib/application';
 	import {
 		isFieldActive,
+		isFieldRequired,
 		registrationForm,
 		type FormSection,
 		type FormValues
 	} from '$lib/config/registration';
+	import { plainLabel } from '$lib/labels';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import Card from '$lib/components/portal/Card.svelte';
@@ -60,12 +64,34 @@
 	$effect(() => {
 		const id = participant.profile?.id ?? (participant.loading ? null : 'none');
 		if (!id || seededFor === id) return;
-		values = toFormValues(participant.profile);
+		values = toFormValues(participant.profile, participant.user);
 		files = emptyFileMap();
 		seededFor = id;
 	});
 
-	const missing = $derived(missingFields(values));
+	/**
+	 * The answers as the *rules* see them, which is not quite what the controls
+	 * are bound to: an upload chosen but not yet saved lives in `files`, and a
+	 * rule that only reads `values` cannot see it.
+	 *
+	 * That gap is what hid `consent_cv_sponsors`. It appears `when` there is a
+	 * CV, so attaching one and being asked for the consent has to be the same
+	 * moment — otherwise the applicant submits, the server sees the file it has
+	 * just been sent, and refuses them for a permission the form never offered.
+	 *
+	 * Merging here rather than relying on each control to mirror its own state
+	 * means a question added later cannot reintroduce the same hole.
+	 */
+	const ruleValues = $derived({
+		...values,
+		...Object.fromEntries(
+			Object.entries(files)
+				.filter(([, pending]) => pending)
+				.map(([name, pending]) => [name, (pending as File).name])
+		)
+	});
+
+	const missing = $derived(missingFields(ruleValues));
 	const missingNames = $derived(new Set(missing.map((field) => field.name)));
 
 	// {#key step} rebuilds the card on every move, which drops focus to the
@@ -73,6 +99,7 @@
 	// has to walk in again. The heading takes focus instead, and the step is
 	// announced, so the change is perceivable without seeing the bar move.
 	let heading = $state<HTMLElement | null>(null);
+	let missingBox = $state<HTMLElement | null>(null);
 
 	/** Which step holds a field. Consents are appended to the last one. */
 	function stepOf(name: string): number {
@@ -102,8 +129,44 @@
 		}))
 	);
 
+	/**
+	 * How a question is named in the list of what is still unanswered. The
+	 * consent labels carry placeholders for the documents they link to, and this
+	 * list wants the words, not the links.
+	 */
+	const nameOf = (name: string) =>
+		plainLabel(formCopy.fields[name as keyof typeof formCopy.fields].label, formCopy.policy);
+
+	/**
+	 * The same naming for a field the *server* complained about, which may be a
+	 * column this form does not ask for — `degree_field`, say, which is derived.
+	 * Those keep their own name rather than crashing the error message.
+	 */
+	const serverNameOf = (name: string) => (name in formCopy.fields ? nameOf(name) : name);
+
+	/**
+	 * What went wrong, in terms the applicant can act on.
+	 *
+	 * PocketBase answers a rejected save with "Failed to update record." and
+	 * puts the reason per field under `data`. Reading only the message left a
+	 * finished form failing with nothing to go on, which is how a wrong link
+	 * became an unexplained dead end at the last step.
+	 */
+	function describeFailure(cause: unknown): string {
+		if (isTimeout(cause)) return formCopy.timedOut;
+
+		const problems = fieldProblems(cause);
+		if (problems.length) {
+			const named = problems
+				.map((problem) => `${serverNameOf(problem.field)}: ${problem.message}`)
+				.join('; ');
+			return `${formCopy.rejected} ${named}`;
+		}
+		return cause instanceof Error && cause.message ? cause.message : t.portal.common.error;
+	}
+
 	const visibleFields = (section: FormSection) =>
-		section.fields.filter((field) => isFieldActive(field, values));
+		section.fields.filter((field) => isFieldActive(field, ruleValues));
 
 	async function persist(): Promise<boolean> {
 		busy = true;
@@ -115,7 +178,7 @@
 			files = emptyFileMap();
 			return true;
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			error = describeFailure(cause);
 			return false;
 		} finally {
 			busy = false;
@@ -128,16 +191,27 @@
 
 	async function onSubmit() {
 		showMissing = true;
-		if (missing.length) return;
+
+		// The list of what is still blank renders *above* the button that was just
+		// pressed, so on a long last step it appeared off-screen and the press
+		// looked like it had done nothing at all. Say so where the press happened.
+		if (missing.length) {
+			await tick();
+			missingBox?.focus();
+			missingBox?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+			return;
+		}
+
 		if (!(await persist())) return;
 
 		busy = true;
 		try {
 			await submitApplication();
 			await participant.refresh();
-			await goto('/verification');
+			participant.justSubmitted = true;
+			await goto('/dashboard');
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : t.portal.common.error;
+			error = describeFailure(cause);
 		} finally {
 			busy = false;
 		}
@@ -202,6 +276,7 @@
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
 							invalid={showMissing && missingNames.has(field.name)}
+							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
 						/>
 					{/each}
@@ -214,6 +289,7 @@
 									bind:value={values[field.name]}
 									bind:file={files[field.name]}
 									invalid={showMissing && missingNames.has(field.name)}
+									required={isFieldRequired(field, ruleValues)}
 									profile={participant.profile}
 								/>
 							{/each}
@@ -222,11 +298,16 @@
 				</div>
 
 				{#if error}
-					<p role="alert" class="mt-7 text-[0.9375rem] text-graphite">{error}</p>
+					<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
 				{/if}
 
 				{#if showMissing && missing.length && step === steps.length - 1}
-					<div class="rounded-tile mt-7 bg-paper-sunk p-5" role="alert">
+					<div
+						bind:this={missingBox}
+						tabindex="-1"
+						class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
+						role="alert"
+					>
 						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
 						<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
 							{#each missing as field (field.name)}
@@ -236,7 +317,7 @@
 										onclick={() => goToField(field.name)}
 										class="text-left text-danger underline underline-offset-2"
 									>
-										{formCopy.fields[field.name as keyof typeof formCopy.fields].label}
+										{nameOf(field.name)}
 									</button>
 								</li>
 							{/each}
@@ -273,6 +354,7 @@
 							{field}
 							bind:value={values[field.name]}
 							bind:file={files[field.name]}
+							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
 						/>
 					{/each}
@@ -292,7 +374,7 @@
 				<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
 			{/if}
 			{#if error}
-				<span role="alert" class="text-[0.9375rem] text-graphite">{error}</span>
+				<span role="alert" class="text-[0.9375rem] text-danger">{error}</span>
 			{/if}
 		</div>
 	</PortalShell>

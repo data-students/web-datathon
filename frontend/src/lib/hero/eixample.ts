@@ -30,7 +30,7 @@
  */
 
 import { CanvasLook, type Quality } from './canvas';
-import { PlanCache, shrink, type Avenue, type Pt } from './illa';
+import { PlanCache, type Avenue, type Illa } from './illa';
 import { Flight } from './camera';
 import { GOLD, SIGNAL, SKY, TEAL, paintFalloff, paintGlow, paintGround, rgba } from './atmosphere';
 
@@ -66,7 +66,24 @@ const SPEED = 0.55;
  * which grows a little on a tall screen so a camera that has climbed does not
  * look down on a sea gone flat, and not so much that the crests become spikes.
  */
-const AMPLITUDE = 0.56;
+const AMPLITUDE = 0.44;
+
+/**
+ * How much of the depth of field a row spends arriving, as a fraction of it.
+ *
+ * The stroke alpha is a smoothstep across this, so a row resolves out of the
+ * ground it is drawn on. Without it the curve below has to carry the birth on
+ * its own, and it cannot: `(1 - depth) ** 0.45` is steepest exactly where a row
+ * is born, so the far field popped into existence instead of arriving.
+ */
+const BIRTH = 0.24;
+
+/**
+ * Under this, an alpha lands on nothing. Whatever it gates — a courtyard, a
+ * whole row — is skipped rather than drawn, which is how the fade pays for
+ * itself: the rows still being born are the widest ones in the frame.
+ */
+const MIN_ALPHA = 0.006;
 
 /**
  * The lane the flight rides: a plain street midway between two of the wide
@@ -98,8 +115,10 @@ const smooth = (k: number) => {
 };
 
 export class Eixample extends CanvasLook {
-	private plan = new PlanCache({ avenues: AVENUES, glories: false, plaza: PLAZA });
+	private plan = new PlanCache({ avenues: AVENUES, glories: false, plaza: PLAZA, courtyard: 0.58 });
 	private flight: Flight;
+	/** Width of the drawing's one hairline. Settled per frame, not per block. */
+	private hairline = 1;
 
 	constructor(canvas: HTMLCanvasElement, quality: Quality) {
 		super(canvas, quality);
@@ -131,14 +150,20 @@ export class Eixample extends CanvasLook {
 		return swell(px, py, this.t) * amplitude * this.looseness(py - travel);
 	}
 
-	/** One block, outline and courtyard, riding the swell it stands on. */
-	private paintBlock(piece: Pt[], travel: number, amplitude: number, depth: number, loose: number) {
+	/**
+	 * One block, outline and courtyard, riding the swell it stands on.
+	 *
+	 * Both alphas are handed in: they depend on the row's depth and swell alone,
+	 * so the whole row shares them and `paint` settles them once.
+	 */
+	private paintBlock(block: Illa, travel: number, amplitude: number, edge: number, yard: number) {
 		const { ctx, flight } = this;
+		const { ring } = block;
 
 		ctx.beginPath();
 		let sum = 0;
-		for (let n = 0; n < piece.length; n++) {
-			const [px, py] = piece[n];
+		for (let n = 0; n < ring.length; n++) {
+			const [px, py] = ring[n];
 			// Every vertex rides its own point of the swell, so a block out at sea
 			// is tilted and buckled, not merely raised.
 			const rise = this.lift(px, py, travel, amplitude);
@@ -149,19 +174,17 @@ export class Eixample extends CanvasLook {
 		}
 		ctx.closePath();
 
-		const heat = Math.min(1, Math.max(0, sum / piece.length / (amplitude * 0.55)));
-		const edge = (0.82 * (1 - depth) ** 0.45 + 0.07) * (0.6 + 0.4 * loose);
+		const heat = Math.min(1, Math.max(0, sum / ring.length / (amplitude * 0.55)));
 		ctx.strokeStyle = heat > 0.55 ? rgba(SKY, edge * (0.6 + heat)) : rgba(TEAL, edge);
-		ctx.lineWidth = Math.min(1.2, Math.max(0.4, flight.scale(flight.near) * 0.0045));
+		ctx.lineWidth = this.hairline;
 		ctx.stroke();
 
 		// The courtyard, once the block has settled enough to have one. An illa is
 		// a ring of flats about 25 m deep around a hole, and drawing that hole is
 		// most of the difference between this and a chamfered rectangle. It fades
 		// out with distance and with swell, so the far field stays weather.
-		const yard = (1 - loose) * (1 - depth) ** 0.9;
-		if (yard > 0.05) {
-			const inner = shrink(piece, 0.58);
+		if (yard > MIN_ALPHA) {
+			const inner = block.yard;
 			ctx.beginPath();
 			for (let n = 0; n < inner.length; n++) {
 				const [px, py] = inner[n];
@@ -170,7 +193,7 @@ export class Eixample extends CanvasLook {
 				else ctx.lineTo(sx, sy);
 			}
 			ctx.closePath();
-			ctx.strokeStyle = rgba(TEAL, edge * yard * 0.8);
+			ctx.strokeStyle = rgba(TEAL, yard);
 			ctx.lineWidth = 0.6;
 			ctx.stroke();
 		}
@@ -184,6 +207,7 @@ export class Eixample extends CanvasLook {
 
 		const travel = this.t * SPEED;
 		const amplitude = AMPLITUDE * flight.relief;
+		this.hairline = Math.min(1.2, Math.max(0.4, flight.scale(flight.near) * 0.0045));
 
 		const first = Math.floor(travel + flight.near);
 		const last = Math.ceil(travel + flight.far);
@@ -198,13 +222,22 @@ export class Eixample extends CanvasLook {
 			if (z < flight.near * 0.5) continue;
 			const depth = Math.min(1, (z - flight.near) / (flight.far - flight.near));
 			const loose = this.looseness(z);
+
+			// How hard the row is drawn, decided once for all of it. `born` is what
+			// makes a row arrive rather than appear; the curve beside it is the
+			// falloff that was always here, now reaching zero instead of a floor.
+			const born = smooth((1 - depth) / BIRTH);
+			const edge = 0.9 * (1 - depth) ** 0.45 * born * (0.6 + 0.4 * loose);
+			if (edge < MIN_ALPHA) continue;
+			const yard = edge * (1 - loose) * (1 - depth) ** 0.9 * 0.8;
+
 			const [from, to] = flight.lateral(z);
 
 			for (let i = Math.floor(from); i <= Math.ceil(to); i++) {
-				for (const piece of this.plan.at(i, j)) {
-					const heat = this.paintBlock(piece, travel, amplitude, depth, loose);
+				for (const block of this.plan.at(i, j)) {
+					const heat = this.paintBlock(block, travel, amplitude, edge, yard);
 					if (heat > 0.86 && z < flight.near * 3.5) {
-						const [px, py] = piece[0];
+						const [px, py] = block.ring[0];
 						const p = flight.project(px, py - travel, this.lift(px, py, travel, amplitude));
 						crests.push([p[0], p[1], heat]);
 					}

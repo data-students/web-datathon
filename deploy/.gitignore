@@ -1,0 +1,2 @@
+# The production database and uploads. Never commit it.
+pb_data/

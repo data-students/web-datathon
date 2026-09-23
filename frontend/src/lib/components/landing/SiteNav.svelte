@@ -14,6 +14,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ANCHORS, landingSection } from '$lib/config/site';
 	import Icon from './Icon.svelte';
+	import LocaleSwitch from './LocaleSwitch.svelte';
 	import Pill from './Pill.svelte';
 	import RegisterCta from './RegisterCta.svelte';
 
@@ -61,11 +62,16 @@
 		open = false;
 		if (!document.getElementById(ANCHORS.faq)) await goto(landingSection('faq'));
 		document.getElementById(ANCHORS.faq)?.scrollIntoView({ behavior: 'smooth' });
-		window.setTimeout(() => document.getElementById('faq-search')?.focus({ preventScroll: true }), 620);
+		window.setTimeout(
+			() => document.getElementById('faq-search')?.focus({ preventScroll: true }),
+			620
+		);
 	}
 </script>
 
-<header class="on-night pointer-events-none fixed inset-x-0 top-0 z-50 px-[var(--gutter)] pt-4 sm:pt-6">
+<header
+	class="on-night pointer-events-none fixed inset-x-0 top-0 z-50 px-[var(--gutter)] pt-4 sm:pt-6"
+>
 	<nav
 		aria-label={t.nav.home}
 		class="pointer-events-auto mx-auto flex h-14 max-w-[calc(var(--shell)-2*var(--gutter))] items-center gap-2 rounded-full px-3 pr-2 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 sm:h-[4.375rem] sm:px-6 sm:pr-3 {scrolled
@@ -102,14 +108,7 @@
 				<Icon name="search" size="1.15rem" />
 			</button>
 
-			<button
-				type="button"
-				onclick={() => locale.toggle()}
-				class="hidden items-center gap-1 rounded-full px-2.5 py-2 text-[0.75rem] tracking-[0.08em] text-white/70 uppercase transition-colors hover:text-white sm:inline-flex"
-			>
-				{locale.currentLabel}
-				<Icon name="chevron-right" size="0.85rem" />
-			</button>
+			<LocaleSwitch class="mr-1 hidden sm:inline-flex" />
 
 			<RegisterCta variant="light" size="sm" account />
 

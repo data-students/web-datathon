@@ -4,12 +4,15 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/mailer"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -28,6 +31,15 @@ const minimumAge = 18
 // it is the level that excuses the course-year and academic-email answers.
 const studyLevelRecentGraduate = "RECENT_GRADUATE"
 
+// schoolLevels are the levels that are not read at a university. They are asked
+// for the name of their school instead of picking from the list of Catalan
+// universities, because an institut is not on it — the only answer available to
+// them there was "other", followed by typing the name anyway.
+//
+// Mirrored in $lib/config/registration.ts so the form can hide the question;
+// this is the copy that decides.
+var schoolLevels = []string{"BATXILLERAT", "FP_CFGS"}
+
 // optionOther is the escape hatch value on the selects that pair with a
 // free-text "please specify" field.
 const optionOther = "OTHER"
@@ -42,7 +54,6 @@ var requiredFields = []struct{ field, label string }{
 	{"country", "country"},
 	{"city", "city"},
 	{"study_level", "current level of study"},
-	{"university", "university"},
 	{"degree_raw", "name of your degree"},
 	{"first_hackathon", "whether this is your first hackathon"},
 	{"skill_level", "programming / data science level"},
@@ -59,9 +70,16 @@ var conditionalFields = []struct {
 	requiredWhen func(profile *core.Record) bool
 }{
 	{"study_year", "current course year", stillStudying},
-	{"email_academic", "university email", stillStudying},
-	{"university_other", "the name of your university", func(p *core.Record) bool {
-		return p.GetString("university") == optionOther
+	// Plenty of schools give no address at all, so demanding one of a
+	// sixth-former would be a wall with nothing behind it.
+	{"email_academic", "university email", func(p *core.Record) bool {
+		return stillStudying(p) && !atSchool(p)
+	}},
+	{"university", "university", func(p *core.Record) bool { return !atSchool(p) }},
+	// The same free-text answer serves both: the name of a place the list does
+	// not hold is the same question whether it is a school or a university.
+	{"university_other", "the name of your school or university", func(p *core.Record) bool {
+		return atSchool(p) || p.GetString("university") == optionOther
 	}},
 	{"heard_about_other", "how you heard about the datathon", func(p *core.Record) bool {
 		return p.GetString("heard_about") == optionOther
@@ -71,6 +89,11 @@ var conditionalFields = []struct {
 func stillStudying(profile *core.Record) bool {
 	level := profile.GetString("study_level")
 	return level != "" && level != studyLevelRecentGraduate
+}
+
+// atSchool reports whether the applicant is studying, but not at a university.
+func atSchool(profile *core.Record) bool {
+	return slices.Contains(schoolLevels, profile.GetString("study_level"))
 }
 
 // hasSensitiveNeeds reports whether the applicant gave any dietary or
@@ -136,9 +159,10 @@ func submitApplication(re *core.RequestEvent) error {
 		return re.InternalServerError("Could not submit your registration", err)
 	}
 
-	if err := sendRegistrationSuccessEmail(re.App, user, profile); err != nil {
-		log.Println("Failed to send registration success email:", err)
-	}
+	email, name := user.GetString("email"), profile.GetString("name")
+	sendInBackground("registration", func() error {
+		return sendRegistrationSuccessEmail(re.App, email, name)
+	})
 
 	return re.JSON(http.StatusOK, map[string]string{"status": StatusPending})
 }
@@ -233,9 +257,14 @@ func checkApplicationComplete(app core.App, userID string) (*core.Record, error)
 }
 
 // ageOn returns how old somebody born on `birth` is at `at`.
+//
+// The comparison is by calendar date, not by day of the year: those two only
+// agree when both years are leap or both are not. Somebody born on 22-09-2008 —
+// a leap year, so day 266 — was reported as 17 on 22-09-2026, day 265: refused
+// entry for being under age on the very day they turned 18.
 func ageOn(birth, at time.Time) int {
 	years := at.Year() - birth.Year()
-	if at.YearDay() < birth.YearDay() {
+	if at.Month() < birth.Month() || (at.Month() == birth.Month() && at.Day() < birth.Day()) {
 		years--
 	}
 	return years
@@ -243,12 +272,20 @@ func ageOn(birth, at time.Time) int {
 
 // --- Staff review ----------------------------------------------------------
 
-// reviewDecisions are the transitions staff may apply to a submitted
-// application: approve, turn down, or hand it back for changes.
+// reviewDecisions are what staff may park against a submitted application.
+//
+// Two outcomes, and neither is sent here: a decision goes to the pool and the
+// applicant hears nothing until the batch is dispatched. PENDING is in the list
+// because taking a decision back is itself a decision — it returns somebody to
+// the queue — and it is the move that makes the pool safe to work in.
+//
+// "Hand it back for changes" used to be a third outcome. It asked staff to pick
+// between four buttons where the job has two answers, and it mailed somebody to
+// say their form needed something without anywhere to say what.
 var reviewDecisions = map[string]bool{
-	StatusVerified: true,
-	StatusRejected: true,
-	StatusDraft:    true,
+	StatusAccepted: true,
+	StatusDeclined: true,
+	StatusPending:  true,
 }
 
 // registerReviewAPI exposes the review decision as its own endpoint rather than
@@ -271,7 +308,7 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 			if !reviewDecisions[body.Decision] {
 				return re.BadRequestError(
 					fmt.Sprintf("Decision must be one of %s, %s or %s",
-						StatusVerified, StatusRejected, StatusDraft), nil)
+						StatusAccepted, StatusDeclined, StatusPending), nil)
 			}
 
 			user, err := re.App.FindRecordById("users", re.Request.PathValue("id"))
@@ -279,8 +316,10 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 				return re.NotFoundError("No such applicant", err)
 			}
 
-			if user.GetString("status") != StatusPending {
-				return re.BadRequestError("Only submitted applications can be reviewed", nil)
+			// A sent decision is final. Everything short of sent can be moved
+			// between the queue and either pool as often as staff like.
+			if !underReview(user.GetString("status")) {
+				return re.BadRequestError("Only an unsent application can be reviewed", nil)
 			}
 
 			user.Set("status", body.Decision)
@@ -288,12 +327,155 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 				return re.InternalServerError("Could not save the decision", err)
 			}
 
+			// No mail here, by design. The applicant hears once, when the batch
+			// is dispatched, and until then this is staff changing their own
+			// mind in private.
 			return re.JSON(http.StatusOK, map[string]string{
 				"id":     user.Id,
 				"status": body.Decision,
 			})
 		}).Bind(apis.RequireAuth("admins"))
 
+		// Sends every parked decision, and is the only thing on this server that
+		// mails an applicant about one.
+		//
+		// It is deliberately all-or-nothing over the pool rather than a list of
+		// ids: the pool *is* the batch, staff curate it until it reads right,
+		// and a second selection step at the moment of sending would be a second
+		// chance to send half of it by accident.
+		e.Router.POST("/api/applications/dispatch", func(re *core.RequestEvent) error {
+			sent := map[string]int{StatusVerified: 0, StatusRejected: 0}
+			failed := 0
+
+			for parked, outcome := range decisionOutcome {
+				users, err := re.App.FindRecordsByFilter("users", "status = {:status}", "created", 0, 0,
+					map[string]any{"status": parked})
+				if err != nil {
+					return re.InternalServerError("Could not read the decision pool", err)
+				}
+
+				for _, user := range users {
+					user.Set("status", outcome)
+					if err := re.App.Save(user); err != nil {
+						// One bad record must not strand the rest of the batch;
+						// it stays parked and the count says so.
+						log.Println("Could not dispatch decision for", user.Id, err)
+						failed++
+						continue
+					}
+					sent[outcome]++
+
+					// The decision stands even if the mail does not: it is
+					// recorded, and the applicant sees it on their next visit.
+					if err := sendReviewEmail(re.App, user, outcome); err != nil {
+						log.Println("Failed to send review email:", err)
+					}
+				}
+			}
+
+			return re.JSON(http.StatusOK, map[string]int{
+				"verified": sent[StatusVerified],
+				"rejected": sent[StatusRejected],
+				"failed":   failed,
+			})
+		}).Bind(apis.RequireAuth("admins"))
+
 		return e.Next()
+	})
+}
+
+// --- Review email ----------------------------------------------------------
+
+// reviewOutcome is what an applicant is told about one staff decision: the
+// words around the message, and which of the two bodies to draw.
+type reviewOutcome struct {
+	subject  string
+	heading  string
+	preview  string
+	template string
+	// The pill, when the decision leaves something to do. `path` is appended to
+	// the site address, so it starts with a slash and never repeats the host.
+	actionLabel string
+	actionPath  string
+}
+
+// reviewOutcomes has one row per *sent* status, which is the set of things an
+// applicant is ever told. A parked decision has no mail because it makes no
+// claim yet. review_email_test.go fails when this table and decisionOutcome
+// stop matching.
+var reviewOutcomes = map[string]reviewOutcome{
+	StatusVerified: {
+		subject:     "tens plaça!",
+		heading:     "Tens plaça! 🎉",
+		preview:     "La teva sol·licitud ha estat acceptada.",
+		template:    "review_verified",
+		actionLabel: "Munta el teu equip",
+		actionPath:  "/teams",
+	},
+	StatusRejected: {
+		subject:  "sobre la teva inscripció",
+		heading:  "Sobre la teva inscripció",
+		preview:  "Aquesta vegada no t'hem pogut oferir plaça.",
+		template: "review_rejected",
+		// No pill: the one thing left to do is write back, and the footer's
+		// address already says so. A button here would have to lead somewhere,
+		// and there is nowhere that is not a consolation prize.
+	},
+}
+
+// reviewEmailData is everything the review templates interpolate.
+type reviewEmailData struct {
+	mailShell
+	Name string
+}
+
+// renderReviewEmail is kept free of the app so the tests can reach it without
+// a server or an SMTP host.
+func renderReviewEmail(decision string, data reviewEmailData) (subject, html string, err error) {
+	outcome, ok := reviewOutcomes[decision]
+	if !ok {
+		return "", "", fmt.Errorf("no review email for decision %q", decision)
+	}
+
+	data.Subject = data.Event + ": " + outcome.subject
+	data.Heading = outcome.heading
+	data.Preview = outcome.preview
+	if outcome.actionPath != "" {
+		data.ActionLabel = outcome.actionLabel
+		data.ActionHref = data.AppURL + outcome.actionPath
+	}
+
+	html, err = renderEmail(outcome.template, data)
+	if err != nil {
+		return "", "", err
+	}
+
+	return data.Subject, html, nil
+}
+
+// sendReviewEmail tells an applicant what staff decided. The name comes from
+// the profile, which is where the form writes it; an applicant without one is
+// greeted by their address rather than by nothing.
+func sendReviewEmail(app core.App, user *core.Record, decision string) error {
+	name := user.GetString("email")
+	if profile, err := app.FindFirstRecordByData("profiles", "uid", user.Id); err == nil {
+		if profileName := strings.TrimSpace(profile.GetString("name")); profileName != "" {
+			name = profileName
+		}
+	}
+
+	subject, html, err := renderReviewEmail(decision, reviewEmailData{
+		mailShell: shellFor(app),
+		Name:      name,
+	})
+	if err != nil {
+		return err
+	}
+
+	return app.NewMailClient().Send(&mailer.Message{
+		From:    sender(app),
+		To:      []mail.Address{{Address: user.GetString("email")}},
+		Subject: subject,
+		HTML:    html,
 	})
 }
