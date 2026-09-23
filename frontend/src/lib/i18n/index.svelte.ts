@@ -17,6 +17,9 @@ import { en } from './en';
 export const LOCALES = ['ca', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
+/** Each language named in itself, which is how a reader looks for their own. */
+export const LOCALE_NAMES: Record<Locale, string> = { ca: 'Català', en: 'English' };
+
 /** Every dictionary is checked against the Catalan one at compile time. */
 export type Dictionary = typeof ca;
 
@@ -54,14 +57,9 @@ class LocaleState {
 		return dictionaries[this.current];
 	}
 
-	/** The language being read, which is what the comp's nav control shows. */
-	get currentLabel(): string {
-		return this.current === 'ca' ? 'Català' : 'English';
-	}
-
-	/** The language this control would switch *to*; used where that is clearer. */
+	/** The language a single toggle would switch *to*. */
 	get otherLabel(): string {
-		return this.current === 'ca' ? 'English' : 'Català';
+		return LOCALE_NAMES[this.current === 'ca' ? 'en' : 'ca'];
 	}
 }
 

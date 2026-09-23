@@ -45,7 +45,8 @@ export const en: Dictionary = {
 		dashboard: 'Go to Dashboard',
 		openMenu: 'Open menu',
 		closeMenu: 'Close menu',
-		searchLabel: 'Search the frequently asked questions'
+		searchLabel: 'Search the frequently asked questions',
+		language: 'Language'
 	},
 
 	registration: {
@@ -82,7 +83,7 @@ export const en: Dictionary = {
 		kicker: 'THE SHORT VERSION',
 		lead: 'Datathon FME is the weekend competition where you solve problems from the real world using AI, machine learning and data science. All of it combined with workshops, downtime and pure networking.',
 		aside:
-			'The first step is creating your account. Before anything else we need you registered on the platform so we can manage your entry and your team.',
+			'Sign in with your account and send your application. The organising team reviews it before confirming your place.',
 		asideCta: 'Create account',
 		asideSoon:
 			"Sign-ups open soon. We'll announce it on Instagram, so follow us and you won't miss the day they open.",
@@ -110,8 +111,7 @@ export const en: Dictionary = {
 	},
 
 	video: {
-		lead: 'Video,',
-		accent: 'a recap of the last edition!',
+		accent: 'A recap of the last edition!',
 		play: 'Play the recap of the previous edition',
 		posterAlt: 'A full lecture hall during the challenge briefing at the previous edition'
 	},
@@ -253,8 +253,8 @@ export const en: Dictionary = {
 		phases: {
 			label: 'HOW THE COMPETITION RUNS',
 			PROFILE: {
-				statement: 'We will take the Datathon one step at a time',
-				step: 'Create your profile'
+				statement: "First, your application: the organising team reads it and we'll email you",
+				step: 'Send your application'
 			},
 			REVIEW: {
 				statement: 'Our team is reviewing your application. Want to edit your profile meanwhile?',
@@ -275,7 +275,7 @@ export const en: Dictionary = {
 		},
 
 		actions: {
-			createProfile: 'Create profile',
+			createProfile: 'Fill in the application',
 			editProfile: 'Edit profile',
 			team: 'Create or join a team',
 			teamStatus: 'Team status',
@@ -306,7 +306,9 @@ export const en: Dictionary = {
 
 		profile: {
 			title: 'Profile',
-			createTitle: 'Create profile',
+			createTitle: 'Application',
+			intro:
+				"This form is your application to take part in the Datathon. The organising team reads the answers and we'll email you the decision. It saves at every step, so you can finish it later.",
 			stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
 			back: 'Back',
 			next: 'Next',
@@ -429,7 +431,10 @@ export const en: Dictionary = {
 				study_year: { label: 'Current year' },
 				first_hackathon: { label: 'Is this your first datathon or hackathon?' },
 				skill_level: { label: 'What is your programming and data science level?' },
-				motivation: { label: 'Why should you have a place?' },
+				motivation: {
+					label: 'Why should you have a place?',
+					help: "Write it in your own words. We're looking for sincere, personal answers, so please don't use AI to write it."
+				},
 				cv: { label: 'CV', help: 'PDF only.' },
 				linkedIn: { label: 'LinkedIn' },
 				github: { label: 'GitHub' },
