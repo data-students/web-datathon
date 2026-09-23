@@ -269,6 +269,14 @@
 				title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}
 				bind:heading
 			>
+				<!-- Said before the first question, not discovered at the last button:
+				     this is an application somebody reads, not an account's profile. -->
+				{#if step === 0}
+					<p class="rounded-tile mb-7 bg-paper-sunk p-5 text-[0.9375rem] text-graphite">
+						{p.intro}
+					</p>
+				{/if}
+
 				<div class="flex flex-col gap-7">
 					{#each visibleFields(steps[step]) as field (field.name)}
 						<FormField

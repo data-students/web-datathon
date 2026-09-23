@@ -203,7 +203,8 @@ export const registrationForm: readonly FormSection[] = [
 				name: 'motivation',
 				kind: 'textarea',
 				required: true,
-				maxLength: 1000
+				maxLength: 1000,
+				help: true
 			},
 			{ name: 'cv', kind: 'file', accept: '.pdf', help: true },
 			{ name: 'linkedIn', kind: 'url' },

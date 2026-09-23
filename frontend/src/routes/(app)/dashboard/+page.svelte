@@ -19,12 +19,12 @@
 	import { VENUE } from '$lib/config/site';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
-	import SponsorWall from '$lib/components/landing/SponsorWall.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
 	import PortalNav from '$lib/components/portal/PortalNav.svelte';
 	import Badge from '$lib/components/portal/Badge.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import VenueMap from '$lib/components/landing/VenueMap.svelte';
 
 	const t = $derived(locale.t);
 	const d = $derived(t.portal);
@@ -145,12 +145,7 @@
 	</div>
 </section>
 
-<!-- 2. Who backed the last edition -->
-<section class="on-night bg-night text-white">
-	<SponsorWall tone="night" />
-</section>
-
-<!-- 3. Practical things -->
+<!-- 2. Practical things -->
 <section class="bg-paper py-[clamp(3.5rem,8vw,7rem)]">
 	<div class="shell grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
 		<div>
@@ -162,15 +157,18 @@
 	</div>
 
 	<div class="shell mt-[clamp(2.5rem,6vw,4.5rem)] grid gap-4 sm:grid-cols-2">
-		<!-- Real destination: the venue opens in the visitor's own map app. -->
+		<!-- Real destination: the venue opens in the visitor's own map app. The
+		     same map as the landing's "On?" tile, darkened from the bottom so the
+		     words sit on it rather than on the streets. -->
 		<a
 			href={VENUE.mapUrl}
 			target="_blank"
 			rel="noreferrer"
 			class="rounded-card group relative flex min-h-[15rem] flex-col justify-end overflow-hidden bg-night p-6 text-white transition-transform duration-300 ease-out-expo hover:-translate-y-0.5"
 		>
+			<VenueMap alt={t.factsheet.where.mapAlt} />
 			<span
-				class="absolute inset-0 bg-[radial-gradient(120%_90%_at_75%_15%,rgba(12,188,194,0.35)_0%,rgba(4,10,11,0)_60%)]"
+				class="pointer-events-none absolute inset-0 bg-gradient-to-t from-night/90 via-night/35 via-45% to-transparent to-75%"
 				aria-hidden="true"
 			></span>
 			<span class="relative flex items-start justify-between gap-4">

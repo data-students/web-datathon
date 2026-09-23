@@ -4,9 +4,8 @@
 	 *
 	 * The comp's own composition: "Inscriu-te!" in the cooling gradient, one
 	 * paragraph saying why no password is being asked for, the providers stacked
-	 * beneath it, the event filling the right half, last year's sponsors along
-	 * the bottom. Paper ground, so the black staff door is unmistakably not this
-	 * one.
+	 * beneath it, the event filling the right half. Paper ground, so the black
+	 * staff door is unmistakably not this one.
 	 *
 	 * Which ways in exist is decided by the server, not mirrored here: the page
 	 * renders whatever `listAuthMethods` reports. That is also how the
@@ -30,7 +29,6 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import ProviderMark from '$lib/components/auth/ProviderMark.svelte';
-	import SponsorWall from '$lib/components/landing/SponsorWall.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import students from '$lib/assets/photos/students-hacking.jpg';
@@ -184,8 +182,4 @@
 	{#if error}
 		<p role="alert" class="text-center text-[0.9375rem] text-danger">{error}</p>
 	{/if}
-
-	{#snippet footer()}
-		<SponsorWall rows={1} />
-	{/snippet}
 </AuthShell>

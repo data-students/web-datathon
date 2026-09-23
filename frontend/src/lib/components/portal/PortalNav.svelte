@@ -13,11 +13,12 @@
 	 * so it is not here.
 	 */
 	import { page } from '$app/state';
-	import { locale, LOCALES } from '$lib/i18n/index.svelte';
+	import { locale, LOCALES, LOCALE_NAMES } from '$lib/i18n/index.svelte';
 	import { canSee, participantNav, type NavItem } from '$lib/config/navigation';
 	import { isVerified, user } from '$lib/stores/auth';
 	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import LocaleSwitch from '$lib/components/landing/LocaleSwitch.svelte';
 
 	let { tone = 'teal', name = '' }: { tone?: 'night' | 'teal'; name?: string } = $props();
 
@@ -128,14 +129,7 @@
 		</ul>
 
 		<div class="ml-auto flex items-center gap-2">
-			<button
-				type="button"
-				onclick={() => locale.toggle()}
-				class="kicker hidden items-center gap-1.5 rounded-full px-3 py-2 text-white/75 transition-colors hover:text-white md:inline-flex"
-			>
-				{locale.currentLabel}
-				<Icon name="chevron-right" size="0.85rem" />
-			</button>
+			<LocaleSwitch class="mr-1 hidden md:inline-flex" />
 
 			<div class="relative hidden md:block">
 				<button
@@ -284,7 +278,7 @@
 								onchange={() => locale.set(code)}
 								class="size-4 accent-teal-500"
 							/>
-							{code === 'ca' ? 'Català' : 'English'}
+							{LOCALE_NAMES[code]}
 						</label>
 					{/each}
 				</div>

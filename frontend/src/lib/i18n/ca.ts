@@ -44,7 +44,8 @@ export const ca = {
 		dashboard: 'Ves al Dashboard',
 		openMenu: 'Obre el menú',
 		closeMenu: 'Tanca el menú',
-		searchLabel: 'Cerca a les preguntes freqüents'
+		searchLabel: 'Cerca a les preguntes freqüents',
+		language: 'Idioma'
 	},
 
 	// While registration is closed every sign-up button says this instead, and
@@ -86,7 +87,7 @@ export const ca = {
 		kicker: 'FITXA TÈCNICA',
 		lead: "La Datathon FME és la competició de cap de setmana on resoldreu problemes de l'entorn real utilitzant IA, machine learning i ciència de dades. Tot combinat amb tallers, desconnexió i pur networking.",
 		aside:
-			"El primer pas és crear el teu compte. Abans de res, necessitem que t'enregistris a la plataforma per poder gestionar la teva participació i el teu equip.",
+			"Entra amb el teu compte i envia la sol·licitud d'inscripció. L'equip organitzador la revisarà abans de confirmar-te la plaça.",
 		asideCta: 'Crear Usuari',
 		asideSoon:
 			"Les inscripcions obren aviat. Ho anunciarem a Instagram: segueix-nos i no te'n perdràs l'obertura.",
@@ -114,7 +115,6 @@ export const ca = {
 	},
 
 	video: {
-		lead: 'Vídeo,',
 		accent: "Resum de l'última edició!",
 		play: "Reprodueix el resum de l'edició anterior",
 		posterAlt: "Sala d'actes plena durant la presentació dels reptes de l'edició anterior"
@@ -277,8 +277,10 @@ export const ca = {
 			label: 'PROCÉS DE LA COMPETICIÓ',
 			PROFILE: {
 				// FIXED: "Benvingut a la Datathon el teu seguent pas es:"
-				statement: 'Per completar la Datathon, anirem pas a pas', // FIXED: comp reads "anirem guiente en els passos"
-				step: 'Crear el teu perfil'
+				// The comp said "crear el teu perfil", which hid that somebody reads it.
+				statement:
+					"Primer, la sol·licitud: l'equip organitzador la llegirà i t'avisarem per correu",
+				step: 'Envia la teva sol·licitud'
 			},
 			REVIEW: {
 				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
@@ -300,7 +302,7 @@ export const ca = {
 		},
 
 		actions: {
-			createProfile: 'Crear perfil',
+			createProfile: 'Omplir la sol·licitud',
 			editProfile: 'Editar perfil',
 			team: 'Crear o unir-me a un equip',
 			teamStatus: "Estat de l'equip",
@@ -334,7 +336,9 @@ export const ca = {
 
 		profile: {
 			title: 'Perfil',
-			createTitle: 'Crear perfil',
+			createTitle: "Sol·licitud d'inscripció",
+			intro:
+				"Aquest formulari és la teva sol·licitud per participar a la Datathon. L'equip organitzador llegirà les respostes i t'escriurem per correu amb la decisió. Es desa a cada pas, així que pots acabar-lo més tard.",
 			stepOf: (n: number, total: number) => `Pas ${n} de ${total}`,
 			back: 'Enrere',
 			next: 'Següent',
@@ -475,7 +479,10 @@ export const ca = {
 				study_year: { label: 'Curs actual' },
 				first_hackathon: { label: 'És la teva primera datathon o hackathon?' },
 				skill_level: { label: 'Quin és el teu nivell de programació i ciència de dades?' },
-				motivation: { label: 'Per què hauries de tenir una plaça?' },
+				motivation: {
+					label: 'Per què hauries de tenir una plaça?',
+					help: 'Escriu-ho amb les teves paraules. Busquem respostes sinceres i personals: si us plau, no facis servir IA per redactar-la.'
+				},
 				cv: { label: 'CV', help: 'Només PDF.' },
 				linkedIn: { label: 'LinkedIn' },
 				github: { label: 'GitHub' },

@@ -10,10 +10,9 @@
 	 * container drawn around the only thing on the page.
 	 *
 	 * `tone` is the ground, and it is what tells the two doors apart. `paper` is
-	 * the participant's, and carries the photograph and the sponsor wall.
-	 * `night` is the staff's: the same frame on the hero's own black, with
-	 * Cerdà's plan where the photograph goes and no sponsors, because a wall of
-	 * logos persuades visitors and the people opening this door are already here.
+	 * the participant's, and carries the photograph. `night` is the staff's: the
+	 * same frame on the hero's own black, with Cerdà's plan where the photograph
+	 * goes.
 	 * DESIGN.md allows exactly these two grounds, so the distinction costs the
 	 * system nothing.
 	 *
@@ -22,15 +21,14 @@
 	 * drops it is left with two buttons on white.
 	 */
 	import type { Snippet } from 'svelte';
-	import { locale } from '$lib/i18n/index.svelte';
+	import LocaleSwitch from '$lib/components/landing/LocaleSwitch.svelte';
 
 	let {
 		tone = 'paper',
 		title,
 		lead,
 		aside,
-		children,
-		footer
+		children
 	}: {
 		tone?: 'paper' | 'night';
 		/** The ask, set at display scale in the cooling gradient. */
@@ -40,8 +38,6 @@
 		aside: Snippet;
 		/** The ways in. */
 		children: Snippet;
-		/** Anything below the fold. The participant door puts the sponsors here. */
-		footer?: Snippet;
 	} = $props();
 
 	const night = $derived(tone === 'night');
@@ -71,15 +67,7 @@
 			>
 				Datathon FME
 			</a>
-			<button
-				type="button"
-				onclick={() => locale.toggle()}
-				class="kicker transition-colors {night
-					? 'text-white/70 hover:text-white'
-					: 'text-slate hover:text-night'}"
-			>
-				{locale.currentLabel}
-			</button>
+			<LocaleSwitch tone={night ? 'night' : 'paper'} />
 		</div>
 	</header>
 
@@ -117,8 +105,4 @@
 			{@render aside()}
 		</div>
 	</div>
-
-	{#if footer}
-		{@render footer()}
-	{/if}
 </div>
