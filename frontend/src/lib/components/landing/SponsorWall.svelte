@@ -20,12 +20,23 @@
 	 * draws the strip — and hover no longer restores their real colours, because
 	 * a navy wordmark on black is not reachable in any useful sense.
 	 */
-	let { tone = 'paper' }: { tone?: 'paper' | 'night' } = $props();
+	/**
+	 * How many lanes the strip runs. The landing gives it two, counter-drifting,
+	 * as the comp for that page draws it; the sign-up screen gives it one,
+	 * because there the strip is a footer under the only thing on the page and a
+	 * second lane turns it into a section.
+	 */
+	let { tone = 'paper', rows: laneCount = 2 }: { tone?: 'paper' | 'night'; rows?: 1 | 2 } =
+		$props();
 
 	const t = $derived(locale.t);
 
 	// Split so the two rows carry different marks rather than the same list twice.
-	const rows = [SPONSORS.filter((_, i) => i % 2 === 0), SPONSORS.filter((_, i) => i % 2 === 1)];
+	const rows = $derived(
+		laneCount === 1
+			? [SPONSORS]
+			: [SPONSORS.filter((_, i) => i % 2 === 0), SPONSORS.filter((_, i) => i % 2 === 1)]
+	);
 </script>
 
 <section id={ANCHORS.sponsors} class="scroll-mt-28 overflow-hidden py-10 sm:py-14">

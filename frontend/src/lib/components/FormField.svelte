@@ -8,16 +8,19 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { pb } from '$lib/utils/pocketbase';
-	import type { FormField } from '$lib/config/registration';
+	import { countryList } from '$lib/config/countries';
+	import { MINIMUM_AGE, type FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
-	import { POLICY_ROUTES } from '$lib/policies';
+	import { labelParts } from '$lib/labels';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import Combobox from '$lib/components/portal/Combobox.svelte';
 
 	let {
 		field,
 		value = $bindable(),
 		file = $bindable(null),
 		invalid = false,
+		required = field.required === true,
 		profile = null
 	}: {
 		field: FormField;
@@ -25,6 +28,12 @@
 		file?: File | null;
 		/** Marked by the page when a submit found this answer missing. */
 		invalid?: boolean;
+		/**
+		 * Whether this answer is compulsory *given the rest of the form* — a few
+		 * fields stop being so once another answer changes (see `isFieldRequired`).
+		 * Decided by the page, which is what holds the other answers.
+		 */
+		required?: boolean;
 		/** Needed to show a file that is already stored rather than only a new one. */
 		profile?: ProfilesResponse | null;
 	} = $props();
@@ -48,28 +57,18 @@
 	 * an `aria-hidden` asterisk — visible to everyone except the people who most
 	 * need to be told which of twenty-eight questions they cannot skip.
 	 */
-	const requiredFlag = $derived(field.required ? true : undefined);
+	const requiredFlag = $derived(required ? true : undefined);
 
-	/**
-	 * The consent label carries `{privacy}` and `{terms}` placeholders rather than
-	 * one fixed sentence, so each language keeps its own word order — and the two
-	 * documents are reachable from the checkbox that asks you to accept them.
-	 */
-	const labelSegments = $derived.by(() => {
-		const parts: { text: string; href?: string }[] = [];
-		let last = 0;
+	const labelSegments = $derived(labelParts(label, t.policy));
 
-		for (const match of label.matchAll(/\{(privacy|terms)\}/g)) {
-			const at = match.index ?? 0;
-			if (at > last) parts.push({ text: label.slice(last, at) });
-			const key = match[1] as 'privacy' | 'terms';
-			parts.push({ text: t.policy[key], href: POLICY_ROUTES[key] });
-			last = at + match[0].length;
-		}
-
-		if (last < label.length) parts.push({ text: label.slice(last) });
-		return parts;
-	});
+	/** Named in the reader's own language, and re-sorted when they switch it. */
+	const countries = $derived(
+		countryList(locale.current).map(({ code, name, search }) => ({
+			value: code,
+			label: name,
+			search
+		}))
+	);
 
 	/** The reading of a stored option value, falling back to the value itself. */
 	const optionMap = $derived(
@@ -83,15 +82,35 @@
 	 * an en-US Chrome asks for 03/14/2002 — and the one date on this form decides
 	 * whether somebody is old enough to enter. Three explicit parts are
 	 * unambiguous in every locale.
+	 *
+	 * The three parts are the component's own state, not a reading of `value`.
+	 * Read off `value` they could not survive being chosen: `value` is only
+	 * written once all three are set, so the first two choices wrote `''` over
+	 * `''` — no change, no repaint — and the selects went on showing answers the
+	 * form no longer held. The field looked complete, `birthdate` stayed empty,
+	 * and since it is required nobody could send their registration at all.
 	 */
-	const dateParts = $derived.by(() => {
+	let dateParts = $state({ year: '', month: '', day: '' });
+
+	/**
+	 * The date `dateParts` was last seeded from, or last wrote. It is what tells
+	 * the profile arriving from the server apart from this component's own
+	 * writes, so a load reseeds the selects and a choice does not undo itself.
+	 */
+	let seeded = '';
+
+	$effect(() => {
 		const iso = typeof value === 'string' ? value.slice(0, 10) : '';
+		if (iso === seeded) return;
+		seeded = iso;
 		const [year = '', month = '', day = ''] = iso.split('-');
-		return { year, month, day };
+		dateParts = { year, month, day };
 	});
 
 	const thisYear = new Date().getFullYear();
-	const years = Array.from({ length: 66 }, (_, i) => String(thisYear - 15 - i));
+	// Starts at the newest year that can still satisfy the age rule: offering
+	// 2009–2011 only invited an answer the server was always going to refuse.
+	const years = Array.from({ length: 66 }, (_, i) => String(thisYear - MINIMUM_AGE - i));
 	const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 	// Length follows the chosen month and year, so 31 February is never offered
 	// and a stored 31st is dropped rather than silently kept when the month
@@ -104,7 +123,8 @@
 
 	/**
 	 * Written back only once all three are chosen: a half-built date would be
-	 * stored as a real one, and `missingFields` would stop reporting it.
+	 * stored as a real one, and `missingFields` would stop reporting it. The
+	 * parts keep every choice either way, so a half-built date stays on screen.
 	 */
 	function setDatePart(part: 'year' | 'month' | 'day', next: string) {
 		const parts = { ...dateParts, [part]: next };
@@ -114,8 +134,10 @@
 			if (Number(parts.day) > lastDay) parts.day = '';
 		}
 
-		value =
+		dateParts = parts;
+		seeded =
 			parts.year && parts.month && parts.day ? `${parts.year}-${parts.month}-${parts.day}` : '';
+		value = seeded;
 	}
 
 	/** A file already on the record, so the field is not blank on a re-edit. */
@@ -125,6 +147,32 @@
 	const storedUrl = $derived(profile && storedName ? pb.files.getURL(profile, storedName) : '');
 	const isImage = $derived(field.accept?.includes('image') ?? false);
 
+	/**
+	 * For a file question, `value` carries whether there *is* a file — the stored
+	 * name, the name of one just picked, or empty once it is taken off. The bytes
+	 * travel in `file`; this is what the form's own rules read.
+	 *
+	 * They have to read something. `consent_cv_sponsors` appears `when` there is
+	 * a CV, and a CV chosen but not yet saved lives only in `file`, so the tick
+	 * box stayed hidden, the applicant submitted, and the server refused them for
+	 * a consent the form had never offered. Re-seeding does not happen on a save
+	 * either, so the dead end was permanent.
+	 */
+	const hasFile = $derived(!!file || !!(value && storedName));
+
+	function pickFile(chosen: File | null) {
+		file = chosen;
+		value = chosen ? chosen.name : storedName;
+	}
+
+	/** Takes the answer off: a pending pick, or a file already on the record. */
+	function clearFile() {
+		file = null;
+		// Empty tells saveProfile to clear the stored file, and tells every rule
+		// that this question is unanswered again.
+		value = '';
+	}
+
 	function toggleOption(option: string, checked: boolean) {
 		const current = (value as string[]) ?? [];
 		value = checked ? [...current, option] : current.filter((entry) => entry !== option);
@@ -132,7 +180,17 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	{#if field.kind === 'checkbox'}
+	{#if field.kind === 'notice'}
+		<!-- Told, not asked. It sits in the consents section because that is where
+		     somebody reads what they are agreeing to, but it takes no answer and
+		     has no column behind it. -->
+		<p class="rounded-tile bg-paper-sunk p-5 text-[0.9375rem] leading-snug text-graphite">
+			{#each labelSegments as segment, i (i)}{#if segment.href}<a
+						href={segment.href}
+						class="text-teal-700 underline">{segment.text}</a
+					>{:else}{segment.text}{/if}{/each}
+		</p>
+	{:else if field.kind === 'checkbox'}
 		<label class="flex items-start gap-3 text-[0.9375rem] leading-snug text-graphite">
 			<input
 				{id}
@@ -149,7 +207,7 @@
 							target="_blank"
 							rel="noreferrer"
 							class="text-teal-700 underline">{segment.text}</a
-						>{:else}{segment.text}{/if}{/each}{#if field.required}<span
+						>{:else}{segment.text}{/if}{/each}{#if required}<span
 						class="text-teal-700"
 						aria-hidden="true"
 					>
@@ -167,7 +225,7 @@
 			aria-describedby={describedBy}
 		>
 			<legend class="text-[0.9375rem] text-graphite">
-				{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+				{label}{#if required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
 			</legend>
 			<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 				{#each field.options ?? [] as option, index (option)}
@@ -207,7 +265,7 @@
 		</fieldset>
 	{:else}
 		<label for={id} class="text-[0.9375rem] text-graphite">
-			{label}{#if field.required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
+			{label}{#if required}<span class="text-teal-700" aria-hidden="true"> *</span>{/if}
 		</label>
 
 		{#if field.kind === 'select'}
@@ -232,7 +290,23 @@
 					<Icon name="chevron-down" size="1rem" />
 				</span>
 			</div>
+		{:else if field.kind === 'country'}
+			<Combobox
+				{id}
+				bind:value={value as string | undefined}
+				options={countries}
+				placeholder={t.searchCountry}
+				empty={t.noMatches}
+				{invalid}
+				{required}
+				{describedBy}
+			/>
 		{:else if field.kind === 'textarea'}
+			<!-- Wider than a single-line answer, because these are paragraphs, but
+			     still to a measure. Uncapped it ran the full card at ~99 characters
+			     a line, which is past the point where a line is comfortable to read
+			     back, and it sat beside 45-character fields with nothing explaining
+			     the jump. -->
 			<textarea
 				{id}
 				bind:value={value as string}
@@ -240,11 +314,11 @@
 				aria-invalid={invalid ? 'true' : undefined}
 				aria-required={requiredFlag}
 				aria-describedby={describedBy}
-				class="input w-full"
+				class="input w-full max-w-2xl"
 			></textarea>
 		{:else if field.kind === 'file'}
 			<div class="flex flex-wrap items-center gap-3">
-				{#if isImage && (file || storedUrl)}
+				{#if isImage && (file || (value && storedUrl))}
 					<img
 						src={file ? URL.createObjectURL(file) : storedUrl}
 						alt=""
@@ -258,13 +332,13 @@
 					class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-teal-700 px-4 text-[0.8125rem] font-medium text-white transition-colors hover:bg-teal-600"
 				>
 					<Icon name="upload" size="0.95rem" />
-					{locale.t.portal.profile.photo.upload}
+					{t.file.upload}
 					<input
 						{id}
 						type="file"
 						accept={field.accept}
 						aria-describedby={describedBy}
-						onchange={(event) => (file = event.currentTarget.files?.[0] ?? null)}
+						onchange={(event) => pickFile(event.currentTarget.files?.[0] ?? null)}
 						class="sr-only"
 					/>
 				</label>
@@ -274,14 +348,7 @@
 						<Icon name="file" size="0.95rem" />
 						{file.name}
 					</span>
-					<button
-						type="button"
-						onclick={() => (file = null)}
-						class="text-[0.8125rem] text-teal-700 hover:underline"
-					>
-						{locale.t.portal.profile.photo.remove}
-					</button>
-				{:else if storedName}
+				{:else if value && storedName}
 					<a
 						href={storedUrl}
 						target="_blank"
@@ -291,6 +358,20 @@
 						<Icon name="file" size="0.95rem" />
 						{storedName}
 					</a>
+				{/if}
+
+				<!-- Offered for a file already on the record as much as for one just
+				     picked. Without it an upload was final: a CV attached by mistake
+				     could not be taken off, and the consent it drags in with it could
+				     not be withdrawn either. -->
+				{#if hasFile}
+					<button
+						type="button"
+						onclick={clearFile}
+						class="text-[0.8125rem] text-teal-700 hover:underline"
+					>
+						{t.file.remove}
+					</button>
 				{/if}
 			</div>
 		{:else if field.kind === 'date'}

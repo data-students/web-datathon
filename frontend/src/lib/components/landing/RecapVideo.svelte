@@ -21,7 +21,6 @@
 	<h2
 		class="mx-auto text-center text-[clamp(1.6rem,4.3vw,4.05rem)] leading-[1.08] font-normal tracking-[-0.032em] text-balance"
 	>
-		<span class="text-slate-soft">{t.video.lead}</span>
 		<span class="text-cooling">{t.video.accent}</span>
 	</h2>
 

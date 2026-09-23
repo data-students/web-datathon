@@ -1,8 +1,17 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; padding: 40px; color: #333;">
-    <h2>Welcome 👋</h2>
-    <p>Hi {{.Email}},</p>
-    <p>Your account has been created. You're all set.</p>
-</body>
-</html>
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Hola! Ja tens compte a la Datathon FME.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Ara falta el més important.
+	<span style="color: #101828; font-weight: 700;">Encara no has enviat la inscripció</span>, i
+	fins que no omplis el formulari no podem valorar la teva sol·licitud.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Són uns minuts. El formulari es desa sol a mesura que avances, així que el pots deixar a
+	mitges i tornar-hi quan vulguis.
+</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Has entrat amb <span style="color: #101828; font-weight: 700;">{{.Email}}</span>.
+</p>
+{{end}}

@@ -237,6 +237,22 @@ export function blockAt(i: number, j: number, options: PlanOptions = {}): Pt[][]
 	return pieces.filter((p) => area(p) >= minArea);
 }
 
+/** A block and the courtyard inside it, both fixed for as long as it stands. */
+export interface Illa {
+	/** The outline, on the plan's own lattice. */
+	ring: Pt[];
+	/** The same ring pulled in to the inner façade line. */
+	yard: Pt[];
+}
+
+export interface PlanCacheOptions extends PlanOptions {
+	/**
+	 * How far in the courtyard sits, as a fraction of the block. An illa is a
+	 * ring of flats about 25 m deep around a hole, and this is that hole.
+	 */
+	courtyard?: number;
+}
+
 /**
  * Blocks, kept between frames.
  *
@@ -244,13 +260,18 @@ export function blockAt(i: number, j: number, options: PlanOptions = {}): Pt[][]
  * against the avenues is work worth doing once. Rows are dropped as the camera
  * leaves them behind, which bounds the cache without ever clearing it all at
  * once and spiking a frame.
+ *
+ * The courtyard is cached with the outline for the same reason: derived from
+ * the ring and fixed like it, it was the one piece of a block's geometry still
+ * being rebuilt on every frame — an array per vertex, per block, sixty times a
+ * second, for a shape that never moved.
  */
 export class PlanCache {
-	private rows = new Map<number, Map<number, Pt[][]>>();
+	private rows = new Map<number, Map<number, Illa[]>>();
 
-	constructor(private options: PlanOptions = {}) {}
+	constructor(private options: PlanCacheOptions = {}) {}
 
-	at(i: number, j: number): Pt[][] {
+	at(i: number, j: number): Illa[] {
 		let row = this.rows.get(j);
 		if (!row) {
 			row = new Map();
@@ -258,7 +279,8 @@ export class PlanCache {
 		}
 		let cell = row.get(i);
 		if (!cell) {
-			cell = blockAt(i, j, this.options);
+			const { courtyard = 0.58 } = this.options;
+			cell = blockAt(i, j, this.options).map((ring) => ({ ring, yard: shrink(ring, courtyard) }));
 			row.set(i, cell);
 		}
 		return cell;

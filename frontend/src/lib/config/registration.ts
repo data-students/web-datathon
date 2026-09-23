@@ -31,6 +31,25 @@ import {
 /** Mirrors `studyLevelRecentGraduate` in extensions/application.go. */
 export const RECENT_GRADUATE = ProfilesStudyLevelOptions.RECENT_GRADUATE;
 
+/**
+ * The levels that are not read at a university. Mirrors `schoolLevels` in
+ * extensions/application.go, which is the one that decides.
+ *
+ * They are asked for their school by name instead of picking from a list of
+ * Catalan universities: an institut is not on that list, so the only honest
+ * answer there was "Una altra" followed by typing it anyway.
+ */
+const SCHOOL_LEVELS: readonly string[] = [
+	ProfilesStudyLevelOptions.BATXILLERAT,
+	ProfilesStudyLevelOptions.FP_CFGS
+];
+
+/**
+ * The minimum age, mirrored from `minimumAge` in extensions/application.go for
+ * the year picker alone — the server is what refuses an under-age applicant.
+ */
+export const MINIMUM_AGE = 18;
+
 /** The value that pairs a select with its free-text "please specify" field. */
 export const OPTION_OTHER = 'OTHER';
 
@@ -43,7 +62,11 @@ export type FieldKind =
 	| 'email'
 	| 'url'
 	| 'file'
-	| 'checkbox';
+	| 'checkbox'
+	/** A searched list too long to scroll. Only `country` needs one. */
+	| 'country'
+	/** Something the applicant is told, not asked. Carries no answer. */
+	| 'notice';
 
 /** The answers so far, keyed by field name. */
 export type FormValues = Record<string, unknown>;
@@ -52,7 +75,12 @@ export interface FormField {
 	/** Also the copy key: `t.portal.form.fields[name]`. */
 	name: string;
 	kind: FieldKind;
-	required?: boolean;
+	/**
+	 * A function for the few answers that stop being compulsory once another
+	 * one changes — a sixth-former has no university email to give. Read it
+	 * through `isFieldRequired`, never directly.
+	 */
+	required?: boolean | ((values: FormValues) => boolean);
 	options?: readonly string[];
 	maxLength?: number;
 	accept?: string;
@@ -77,23 +105,17 @@ export interface FormSection {
 const stillStudying = (values: FormValues) =>
 	!!values.study_level && values.study_level !== RECENT_GRADUATE;
 
+/** Studying, but not at a university. */
+const atSchool = (values: FormValues) => SCHOOL_LEVELS.includes(values.study_level as string);
+
 const options = (enumObject: Record<string, string>) => Object.values(enumObject);
 
 export const registrationForm: readonly FormSection[] = [
 	{
 		id: 'personal',
 		fields: [
-			// Not part of what makes an application complete — `application.go`
-			// never asks for it — but it is a question on this form, so it is
-			// declared here with the rest.
-			{ name: 'photo', kind: 'file', accept: 'image/png,image/jpeg', help: true },
 			{ name: 'name', kind: 'text', required: true, maxLength: 150 },
-			{
-				name: 'birthdate',
-				kind: 'date',
-				required: true,
-				help: true
-			},
+			{ name: 'birthdate', kind: 'date', required: true },
 			{
 				name: 'gender',
 				kind: 'select',
@@ -102,11 +124,13 @@ export const registrationForm: readonly FormSection[] = [
 				options: options(ProfilesGenderOptions)
 			},
 			{
+				// The schema stores an ISO 3166-1 alpha-2 code and enforces
+				// `^[A-Z]{2}$`. Asked as a text box, that rule was unmeetable by
+				// anyone who did not already know their country's code; asked as a
+				// picker, it holds by construction.
 				name: 'country',
-				kind: 'text',
-				required: true,
-				maxLength: 2,
-				help: true
+				kind: 'country',
+				required: true
 			},
 			{ name: 'city', kind: 'text', required: true, maxLength: 100 }
 		]
@@ -121,23 +145,28 @@ export const registrationForm: readonly FormSection[] = [
 				options: options(ProfilesStudyLevelOptions)
 			},
 			{
+				// Still offered to a sixth-former — plenty of schools give one —
+				// but not demanded of them, because plenty of schools do not.
 				name: 'email_academic',
 				kind: 'email',
-				required: true,
+				required: (values) => !atSchool(values),
 				when: stillStudying
 			},
 			{
 				name: 'university',
 				kind: 'select',
 				required: true,
-				options: options(ProfilesUniversityOptions)
+				options: options(ProfilesUniversityOptions),
+				when: (values) => !atSchool(values)
 			},
 			{
+				// Doubles as "which school?": the question is the name of a place
+				// the list does not hold, and that is the same question either way.
 				name: 'university_other',
 				kind: 'text',
 				required: true,
 				maxLength: 150,
-				when: (values) => values.university === OPTION_OTHER
+				when: (values) => atSchool(values) || values.university === OPTION_OTHER
 			},
 			{
 				name: 'degree_raw',
@@ -174,7 +203,8 @@ export const registrationForm: readonly FormSection[] = [
 				name: 'motivation',
 				kind: 'textarea',
 				required: true,
-				maxLength: 1000
+				maxLength: 1000,
+				help: true
 			},
 			{ name: 'cv', kind: 'file', accept: '.pdf', help: true },
 			{ name: 'linkedIn', kind: 'url' },
@@ -247,8 +277,13 @@ export const registrationForm: readonly FormSection[] = [
 					((values.diet as string[]) ?? []).length > 0
 			},
 			{
-				name: 'consent_image',
-				kind: 'checkbox'
+				// Not a question. Two photographers and a video crew cannot check a
+				// list of who ticked a box, so asking for permission would promise
+				// a discretion nobody could keep. What we can do is say plainly
+				// what will happen and give an address to object to — which the
+				// copy does, for before the event as well as after.
+				name: 'image_notice',
+				kind: 'notice'
 			},
 			{
 				name: 'consent_cv_sponsors',
@@ -268,4 +303,9 @@ export const registrationFields: readonly FormField[] = registrationForm.flatMap
 /** True when a conditional field currently applies. */
 export function isFieldActive(field: FormField, values: FormValues): boolean {
 	return field.when ? field.when(values) : true;
+}
+
+/** True when this answer is compulsory given the rest of the form. */
+export function isFieldRequired(field: FormField, values: FormValues): boolean {
+	return typeof field.required === 'function' ? field.required(values) : !!field.required;
 }

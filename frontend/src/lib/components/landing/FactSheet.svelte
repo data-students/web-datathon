@@ -4,16 +4,14 @@
 	 * before deciding — where, when, who.
 	 *
 	 * Each answer gets a real artefact rather than an icon. The map is a genuine
-	 * OpenStreetMap crop of the Campus Sud block, shipped as a file so the page
-	 * loads no third-party script and leaks no visitor to a map provider. The
-	 * calendar is computed from the confirmed dates, not drawn, so it cannot drift
-	 * from them.
+	 * OpenStreetMap crop of the Campus Sud block (`VenueMap`). The calendar is
+	 * computed from the confirmed dates, not drawn, so it cannot drift from them.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { EVENT, VENUE, REGISTRATION_OPEN, REGISTRATION_ANNOUNCEMENTS } from '$lib/config/site';
 	import { CALENDAR_PATH } from '$lib/calendar';
-	import mapImage from '$lib/assets/photos/fme-map.png';
 	import Icon from './Icon.svelte';
+	import VenueMap from './VenueMap.svelte';
 
 	const t = $derived(locale.t);
 
@@ -68,9 +66,7 @@
 			</div>
 		</div>
 
-		<div
-			class="mt-12 grid gap-10 sm:mt-16 md:grid-cols-3 md:gap-0 md:divide-x md:divide-white/12"
-		>
+		<div class="mt-12 grid gap-10 sm:mt-16 md:grid-cols-3 md:gap-0 md:divide-x md:divide-white/12">
 			<!-- Where -->
 			<div class="flex flex-col items-center px-0 text-center md:px-6">
 				<h3 class="text-[0.9375rem] font-semibold">{t.factsheet.where.title}</h3>
@@ -80,23 +76,7 @@
 					rel="noreferrer"
 					class="group relative mt-6 block aspect-[250/260] w-full max-w-[15.6rem] overflow-hidden rounded-tile ring-1 ring-white/12"
 				>
-					<img
-						src={mapImage}
-						alt={t.factsheet.where.mapAlt}
-						loading="lazy"
-						decoding="async"
-						class="size-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-105"
-					/>
-					<span
-						class="absolute top-1/2 left-1/2 block size-[1.6rem] -translate-x-1/2 -translate-y-full"
-						aria-hidden="true"
-					>
-						<span class="block size-full text-[#2f7bf6]"><Icon name="pin" size="1.6rem" /></span>
-					</span>
-					<span
-						class="pointer-events-none absolute right-1.5 bottom-1 text-[0.5rem] tracking-wide text-white/45"
-						>© OpenStreetMap</span
-					>
+					<VenueMap alt={t.factsheet.where.mapAlt} />
 				</a>
 				<p class="mt-6 max-w-[16rem] text-[0.875rem] leading-[1.45] text-white/80">
 					{t.factsheet.where.primary}
