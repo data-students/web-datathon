@@ -253,7 +253,7 @@ export const en: Dictionary = {
 		phases: {
 			label: 'HOW THE COMPETITION RUNS',
 			PROFILE: {
-				statement: "First, your application: the organising team reads it and we'll email you",
+				statement: 'It all starts here: tell us who you are and send us your application!',
 				step: 'Send your application'
 			},
 			REVIEW: {
@@ -275,7 +275,7 @@ export const en: Dictionary = {
 		},
 
 		actions: {
-			createProfile: 'Fill in the application',
+			createProfile: 'Send your application',
 			editProfile: 'Edit profile',
 			team: 'Create or join a team',
 			teamStatus: 'Team status',
@@ -307,8 +307,6 @@ export const en: Dictionary = {
 		profile: {
 			title: 'Profile',
 			createTitle: 'Application',
-			intro:
-				"This form is your application to take part in the Datathon. The organising team reads the answers and we'll email you the decision. It saves at every step, so you can finish it later.",
 			stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
 			back: 'Back',
 			next: 'Next',
