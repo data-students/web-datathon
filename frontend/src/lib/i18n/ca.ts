@@ -278,8 +278,7 @@ export const ca = {
 			PROFILE: {
 				// FIXED: "Benvingut a la Datathon el teu seguent pas es:"
 				// The comp said "crear el teu perfil", which hid that somebody reads it.
-				statement:
-					"Primer, la sol·licitud: l'equip organitzador la llegirà i t'avisarem per correu",
+				statement: "Tot comença aquí: explica'ns qui ets i envia'ns la sol·licitud!",
 				step: 'Envia la teva sol·licitud'
 			},
 			REVIEW: {
@@ -302,7 +301,7 @@ export const ca = {
 		},
 
 		actions: {
-			createProfile: 'Omplir la sol·licitud',
+			createProfile: 'Enviar la sol·licitud',
 			editProfile: 'Editar perfil',
 			team: 'Crear o unir-me a un equip',
 			teamStatus: "Estat de l'equip",
@@ -337,8 +336,6 @@ export const ca = {
 		profile: {
 			title: 'Perfil',
 			createTitle: "Sol·licitud d'inscripció",
-			intro:
-				"Aquest formulari és la teva sol·licitud per participar a la Datathon. L'equip organitzador llegirà les respostes i t'escriurem per correu amb la decisió. Es desa a cada pas, així que pots acabar-lo més tard.",
 			stepOf: (n: number, total: number) => `Pas ${n} de ${total}`,
 			back: 'Enrere',
 			next: 'Següent',
