@@ -208,7 +208,6 @@
 		try {
 			await submitApplication();
 			await participant.refresh();
-			participant.justSubmitted = true;
 			await goto('/dashboard');
 		} catch (cause) {
 			error = describeFailure(cause);

@@ -11,7 +11,7 @@ A efectes d'aquest Acord, les parts acorden que, quan s'utilitzin en majúscules
 - AED, amb adreça a C/ Pau Gargallo 14, D.413, 08028, Barcelona (Espanya) i adreça de correu electrònic de contacte [hola@aed.cat](mailto:hola@aed.cat).
 - FME, amb adreça a C/ Pau Gargallo 14, 08028, Barcelona (Espanya) i adreça de correu electrònic de contacte [deganat.fme@upc.edu](mailto:deganat.fme@upc.edu).
 
-**El “Participant”** es refereix a qualsevol Usuari que decideixi inscriure's acceptant aquests T&C i participi en l'esdeveniment organitzat pels Organitzadors competint en la Datathon.
+**El “Participant”** es refereix a qualsevol Usuari que decideixi inscriure's acceptant aquests T&C i participi en l'esdeveniment organitzat pels Organitzadors competint en la Datathon. Per ser Participant cal tenir com a mínim 16 anys el dia en què s'envia la sol·licitud d'inscripció.
 
 **L'“Assistent”** es refereix a qualsevol Usuari que decideixi inscriure's acceptant aquests T&C i participi en l'esdeveniment organitzat pels Organitzadors en qualsevol altre rol que no sigui el de Participant. Inclou els següents: Patrocinador, Jutge, Mentor, Organitzador, Voluntari i altres assistents.
 
@@ -232,4 +232,4 @@ Aquest Acord pot ser executat en contrapartides o en línia que, preses juntes, 
 
 Aquest Acord serà vinculant i redundarà exclusivament en benefici de les parts aquí presents i els seus cessionaris permesos, i res aquí, expressat o implícit, es pretén o conferirà a qualsevol altra persona cap dret legal o equitatiu, benefici o recurs de cap naturalesa sota o per raó d'aquest Acord.
 
-**Última revisió:** 22 de setembre de 2026.
+**Última revisió:** 23 de setembre de 2026.

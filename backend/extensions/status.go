@@ -38,3 +38,57 @@ var decisionOutcome = map[string]string{
 func underReview(status string) bool {
 	return status == StatusPending || status == StatusAccepted || status == StatusDeclined
 }
+
+// The two votes a member of staff can cast on an application, mirroring the
+// select values of `review_votes.vote` (1790000700_review_votes.js).
+const (
+	VoteFor     = "FOR"
+	VoteAgainst = "AGAINST"
+)
+
+// poolFor is where an unsent application sits, given the votes cast on it. It
+// is the only place that rule lives: the vote endpoint calls it after every
+// vote, and the panel only ever reads the status it produces.
+//
+// One vote for is enough to be accepted, whatever else was cast: staff asked
+// for a single advocate to carry an application, not a majority. Without a
+// vote for, one against declines it. With no votes it is still in the queue.
+func poolFor(votesFor, votesAgainst int) string {
+	switch {
+	case votesFor > 0:
+		return StatusAccepted
+	case votesAgainst > 0:
+		return StatusDeclined
+	default:
+		return StatusPending
+	}
+}
+
+// canTeamUp is who may found or join a team: anybody whose application has
+// been sent and not turned down. Friends apply together, and staff can only
+// take a group together if the group exists while they are still deciding —
+// so teams no longer wait for verification.
+func canTeamUp(status string) bool {
+	return underReview(status) || status == StatusVerified
+}
+
+// The three states a teammate may see of each other. A parked decision reads
+// as pending: the applicant cannot tell ACCEPTED or DECLINED from PENDING, and
+// neither can the people in their team, until the batch goes out.
+const (
+	StateVerified = "verified"
+	StatePending  = "pending"
+	StateRejected = "rejected"
+)
+
+// publicState is what a teammate is told of somebody's status.
+func publicState(status string) string {
+	switch status {
+	case StatusVerified:
+		return StateVerified
+	case StatusRejected:
+		return StateRejected
+	default:
+		return StatePending
+	}
+}

@@ -66,17 +66,25 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 	// A participant may not move their own status *at all*: submitting goes
 	// through POST /api/applications/submit (see application.go), which checks
 	// completeness and saves the record itself. One door, not two.
+	//
+	// `submitted_at` is guarded for the same reason: the review queue is ordered
+	// by it, so a participant who could write it could jump the queue.
 	app.OnRecordUpdateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		original, err := app.FindRecordById("users", e.Record.Id)
 		if err != nil {
 			return err
 		}
 
-		if original.GetString("status") == e.Record.GetString("status") || isStaff(e) {
+		if isStaff(e) {
 			return e.Next()
 		}
-
-		return apis.NewForbiddenError("Only staff can change the verification status", nil)
+		if original.GetString("status") != e.Record.GetString("status") {
+			return apis.NewForbiddenError("Only staff can change the verification status", nil)
+		}
+		if !original.GetDateTime("submitted_at").Equal(e.Record.GetDateTime("submitted_at")) {
+			return apis.NewForbiddenError("The submission time is set by the server", nil)
+		}
+		return e.Next()
 	})
 
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
@@ -201,7 +209,11 @@ func sendRegistrationSuccessEmail(app core.App, email, name string) error {
 	data := registrationEmail{mailShell: shellFor(app), Name: name}
 	data.Subject = data.Event + ": hem rebut la teva inscripció"
 	data.Heading = "Inscripció rebuda! 📨"
-	data.Preview = "Ja està a les nostres mans. T'escriurem amb la resposta."
+	data.Preview = "Ja està a les nostres mans. Mentrestant, ja pots formar el teu equip."
+	// Teams open at submission (canTeamUp), and this is the moment to say so:
+	// friends who apply together are best seen together while staff decide.
+	data.ActionLabel = "Forma el teu equip"
+	data.ActionHref = data.AppURL + "/teams"
 
 	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
@@ -316,8 +328,8 @@ func registerTeamJoinAPI(app *pocketbase.PocketBase) {
 // update-request hooks above, so every one of those rules is repeated here
 // rather than assumed.
 func joinTeamByCode(re *core.RequestEvent) error {
-	if re.Auth.GetString("status") != StatusVerified {
-		return re.ForbiddenError("Only verified participants can join a team", nil)
+	if !canTeamUp(re.Auth.GetString("status")) {
+		return re.ForbiddenError("Only participants who have sent their application can join a team", nil)
 	}
 
 	code := re.Request.PathValue("code")

@@ -246,10 +246,6 @@ export const en: Dictionary = {
 		greetingAnonymous: 'Hi!',
 		teamLine: (name: string) => `TEAM: ${name}`,
 
-		sent: {
-			title: 'Application sent',
-			body: "We have it. We'll email you once it has been reviewed."
-		},
 		phases: {
 			label: 'HOW THE COMPETITION RUNS',
 			PROFILE: {
@@ -257,7 +253,7 @@ export const en: Dictionary = {
 				step: 'Send your application'
 			},
 			REVIEW: {
-				statement: 'Our team is reviewing your application. Want to edit your profile meanwhile?',
+				statement: "We're reviewing your application. Meanwhile, go ahead and form your team!",
 				step: 'Being verified'
 			},
 			TEAM: {
@@ -334,7 +330,8 @@ export const en: Dictionary = {
 			blocked: {
 				inTeam: 'You are already in a team. Leave it first to choose another option.',
 				leading: 'You lead a team. Disband it before choosing another option.',
-				solo: 'You signed up without a team. Undo that to choose another option.'
+				solo: 'You signed up without a team. Undo that to choose another option.',
+				rejected: "We couldn't offer you a place this time, so you can't form or join a team."
 			},
 			create: {
 				title: 'Create a team',
@@ -371,12 +368,13 @@ export const en: Dictionary = {
 				seats: (taken: number, total: number) => `${taken} of ${total} seats taken`,
 				you: 'You',
 				free: 'Free seat',
-				roster: (name: string, others: number) =>
-					others === 0
-						? name
-						: others === 1
-							? `${name} and 1 other`
-							: `${name} and ${others} others`,
+				states: {
+					verified: 'Place confirmed',
+					pending: 'Being reviewed',
+					rejected: 'No place'
+				},
+				statesNote:
+					'We review every application on its own, but seeing who comes with whom helps us consider you together.',
 				unnamed: 'Member yet to register',
 				leaderNote: 'You created this team',
 				leave: 'Leave the team',
@@ -542,6 +540,7 @@ export const en: Dictionary = {
 			withProvider: (name: string) => `Continue with ${name}`,
 			unreachable: 'We could not reach the server.',
 			failed: 'We could not sign you in. Please try again.',
+			closed: 'The sign-in window was closed before it finished. Try again whenever you like.',
 			wrongPassword: 'That email or password is not right.',
 			devTitle: 'Development sign-in',
 			devNote:

@@ -18,10 +18,10 @@ AED will process the following personal data: (i) any initial data you voluntari
 
 Below are the details of what personal data may be collected when you register as a Participant:
 
-- Identifying data: First name, last name, city, country, images, or videos of yourself.
-- Contact data: Email.
-- Data on personal characteristics: Gender, age, t-shirt size, and menu preferences.
-- Academic and professional data: CV, university, current studies, current year of studies.
+- Identifying data: First name, last name, city, country, profile photo, images or videos of yourself.
+- Contact data: Email and, if you have one, the email address of your place of study.
+- Data on personal characteristics: Gender, date of birth, t-shirt size, dietary restrictions or preferences, and accessibility needs.
+- Academic and professional data: CV, place of study, level and name of your current studies, current year of studies, your programming level and previous experience, the links to profiles or projects you choose to share (LinkedIn, GitHub and others), and the motivation text you write to us.
 
 Below are the details of what personal data may be collected when you register as a Judge, Mentor, or Volunteer:
 
@@ -74,7 +74,7 @@ When you register as a Sponsor:
 
 - The processing of your business contact data relating to the maintenance of the relationship between the organizers and the company, entity, or organization for which you work or collaborate responds to a legitimate interest of our organization, specifically recognized in privacy regulations.
 - Regarding commercial communications sent about activities, services, or products offered by the organizers of a similar nature to those motivating the existing relationship between our entity and the company, entity, or organization for which you work or collaborate, the processing of your personal data responds to a legitimate interest of the organizers, expressly recognized by data protection regulations as well as by regulations on information society services.
-- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [datathon.fme@upc.edu](mailto:datathon.fme@upc.edu).
+- Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [hola@aed.cat](mailto:hola@aed.cat).
 
 When personal data is collected to check if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
 
@@ -84,9 +84,9 @@ Regarding images and videos of yourself:
 
 - AED is legally authorized to process your personal data to show, disseminate, and/or publish them because you have given your express consent.
 
-Regarding food preferences:
+Regarding dietary restrictions or preferences and accessibility needs:
 
-- AED will process your personal data to manage the catering service because you have given your express consent.
+- AED will process this data to manage the catering service and the accessibility of the event because you have given your express consent, which you can withdraw at any time by writing to the addresses indicated.
 
 ## 5. WHEN AND WHY WE MAY TRANSFER YOUR DATA TO THIRD PARTIES
 
@@ -122,8 +122,8 @@ In addition, if you consider that the processing of your personal data violates 
 
 ## 9. NOTICE FOR MINORS
 
-AED informs you that minors under 14 years of age cannot register on this website and, therefore, cannot participate in promotional campaigns that AED may carry out in relation to its activity.
+You must be at least 16 years old to take part in Datathon FME. The registration form checks your date of birth and does not accept applications from anyone under 16, so AED does not process the data of people under 16 for participation in the event.
 
-In addition, you are informed that if you are over 14 years old but under 18, it is recommended that you inform your parents or legal guardians that you intend to access the website before doing so, so that they can explain the implications of our [Terms and Conditions](/condicions) and, specifically, of the Privacy Policy contained in this document, as well as clarify the possible uses that can be made of this website, without prejudice to the specific cases in which by law the parents or legal guardians of minors between 14 and 18 years old must give their consent for their personal data to be processed.
+If you are 16 or 17, you can consent to the processing of your personal data yourself, under article 7 of Organic Law 3/2018 on the Protection of Personal Data and Guarantee of Digital Rights. Even so, we recommend that you tell your parents or legal guardians before you register, so that they can explain the implications of our [Terms and Conditions](/condicions) and, specifically, of the Privacy Policy contained in this document.
 
-**Last review:** September 19, 2024.
+**Last review:** September 23, 2026.

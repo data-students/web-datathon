@@ -16,6 +16,11 @@
 	 * What the comp shows and this does not: a "petició en avaluació" state.
 	 * Teams are live the moment they are created, by decision.
 	 *
+	 * Teams open when the application is sent, not when it is verified, so a
+	 * team is usually made of people still waiting. Each member carries a mark
+	 * — tick, clock or cross — for whether they have a place; a member who is
+	 * turned down stays, marked, until the leader removes them.
+	 *
 	 * Teammates' faces and names come from `GET /api/teams/mine/members`. `users`
 	 * and `profiles` stay readable by their owner and by staff alone, so that
 	 * roster is the one narrow door onto them; if it fails the card falls back to
@@ -35,10 +40,11 @@
 		removeMember,
 		type TeamMember
 	} from '$lib/participation';
-	import { ProfilesParticipationOptions } from '$lib/utils/pocketbase-types';
+	import { ProfilesParticipationOptions, UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Facepile from '$lib/components/portal/Facepile.svelte';
+	import MemberMark from '$lib/components/portal/MemberMark.svelte';
 	import Badge from '$lib/components/portal/Badge.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -50,7 +56,12 @@
 	const mode = $derived(participant.profile?.participation);
 	const isSolo = $derived(mode === ProfilesParticipationOptions.SOLO);
 	/** Any commitment at all closes the other routes. */
-	const settled = $derived(!!team || isSolo);
+	/**
+	 * Turned down: the server will not let them found or join a team any more
+	 * (`canTeamUp`), but they keep this screen so they can see and leave theirs.
+	 */
+	const rejected = $derived(participant.status === UsersStatusOptions.REJECTED);
+	const settled = $derived(!!team || isSolo || rejected);
 
 	/**
 	 * Why the routes a participant has not taken are closed to them. A leader
@@ -59,7 +70,15 @@
 	 * before somebody presses it.
 	 */
 	const blocked = $derived(
-		team ? (team.isLeader ? tm.blocked.leading : tm.blocked.inTeam) : isSolo ? tm.blocked.solo : ''
+		team
+			? team.isLeader
+				? tm.blocked.leading
+				: tm.blocked.inTeam
+			: isSolo
+				? tm.blocked.solo
+				: rejected
+					? tm.blocked.rejected
+					: ''
 	);
 
 	/**
@@ -220,18 +239,23 @@
 				{#if roster.length}
 					<div class="mt-3"><Facepile members={roster} /></div>
 
-					{#if team.isLeader && roster.length > 1}
-						<!-- Only the leader, and never on themselves: leaving is what a
-						     leader does, and it disbands the team rather than orphaning
-						     it. `checkTeamEdit` refuses anyone else this write. -->
-						<ul class="mt-6 flex flex-col gap-1">
-							{#each roster.filter((m) => !m.isLeader) as member (member.id)}
-								<li
-									class="flex items-center gap-3 border-t border-black/8 py-2.5 text-[0.9375rem] first:border-t-0"
-								>
-									<span class="min-w-0 truncate text-graphite">
-										{member.name || tm.mine.unnamed}
-									</span>
+					<!-- Everyone, with where they stand. Removing is the leader's alone,
+					     and never on themselves: leaving is what a leader does, and it
+					     disbands the team rather than orphaning it. `checkTeamEdit`
+					     refuses anyone else this write. -->
+					<ul class="mt-6 flex flex-col">
+						{#each roster as member (member.id)}
+							<li
+								class="flex items-center gap-3 border-t border-black/8 py-2.5 text-[0.9375rem] first:border-t-0"
+							>
+								<MemberMark state={member.state} />
+								<span class="min-w-0 truncate text-graphite">
+									{member.isYou ? tm.mine.you : member.name || tm.mine.unnamed}
+								</span>
+								<span class="shrink-0 text-[0.8125rem] text-slate">
+									{tm.mine.states[member.state]}
+								</span>
+								{#if team.isLeader && !member.isLeader}
 									<button
 										type="button"
 										disabled={busy === 'remove'}
@@ -241,10 +265,11 @@
 										<Icon name="close" size="0.9rem" />
 										{tm.mine.remove}
 									</button>
-								</li>
-							{/each}
-						</ul>
-					{/if}
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					<p class="measure mt-4 text-[0.875rem] text-slate">{tm.mine.statesNote}</p>
 				{:else}
 					<!-- The roster has not answered. The facepile already says how full the
 					     team is, in avatars and in words, so the count only appears when
@@ -282,6 +307,8 @@
 					{tm.undo}
 				</Pill>
 			</div>
+		{:else if rejected}
+			<p class="measure text-slate">{tm.blocked.rejected}</p>
 		{:else}
 			<p class="measure text-slate">{tm.status.none}</p>
 
