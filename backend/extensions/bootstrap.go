@@ -10,6 +10,7 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/security"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // Bootstrap applies the deployment's environment to an already-migrated
@@ -357,8 +358,13 @@ func applyDevelopmentAccess(app core.App) error {
 		// starting point. Only the seeded three are touched.
 		if existing != nil {
 			if existing.GetString("status") != participant.status {
-				existing.Set("status", participant.status)
+				setSeededState(existing, participant.status)
 				if err := app.Save(existing); err != nil {
+					return err
+				}
+				// Votes left from the walk-through would contradict the status
+				// just restored until somebody voted again.
+				if err := forgetVotes(app, existing.Id); err != nil {
 					return err
 				}
 				log.Printf("bootstrap: reset %s back to %s", participant.email, participant.status)
@@ -371,7 +377,7 @@ func applyDevelopmentAccess(app core.App) error {
 		record := core.NewRecord(collection)
 		record.Set("email", participant.email)
 		record.Set("verified", true)
-		record.Set("status", participant.status)
+		setSeededState(record, participant.status)
 		record.SetPassword(password)
 
 		if err := app.Save(record); err != nil {
@@ -395,4 +401,16 @@ func findAuthRecord(app core.App, collection any, email string) (*core.Record, e
 		return nil, err
 	}
 	return record, nil
+}
+
+// setSeededState puts a seeded account in `status` the way a real one would
+// have got there: anything past DRAFT has been submitted, so it carries a
+// submission time, and a draft does not.
+func setSeededState(record *core.Record, status string) {
+	record.Set("status", status)
+	if status == StatusDraft {
+		record.Set("submitted_at", "")
+	} else if record.GetDateTime("submitted_at").IsZero() {
+		record.Set("submitted_at", types.NowDateTime())
+	}
 }

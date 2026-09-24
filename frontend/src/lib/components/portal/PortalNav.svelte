@@ -15,7 +15,7 @@
 	import { page } from '$app/state';
 	import { locale, LOCALES, LOCALE_NAMES } from '$lib/i18n/index.svelte';
 	import { canSee, participantNav, type NavItem } from '$lib/config/navigation';
-	import { isVerified, user } from '$lib/stores/auth';
+	import { hasSubmitted, isVerified, user } from '$lib/stores/auth';
 	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import LocaleSwitch from '$lib/components/landing/LocaleSwitch.svelte';
@@ -62,7 +62,9 @@
 
 	const t = $derived(locale.t);
 	const items = $derived(
-		participantNav.filter((item) => canSee(item, { isVerified: $isVerified }))
+		participantNav.filter((item) =>
+			canSee(item, { hasSubmitted: $hasSubmitted, isVerified: $isVerified })
+		)
 	);
 	const current = (item: NavItem) => page.url.pathname === item.href;
 

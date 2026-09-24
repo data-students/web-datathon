@@ -268,10 +268,6 @@ export const ca = {
 		greetingAnonymous: 'Hola!',
 		teamLine: (name: string) => `EQUIP: ${name}`,
 
-		sent: {
-			title: 'Sol·licitud enviada',
-			body: "Ja la tenim. T'escriurem per correu quan l'haguem revisada."
-		},
 		/** The five steps of the competition, in order. */
 		phases: {
 			label: 'PROCÉS DE LA COMPETICIÓ',
@@ -282,7 +278,7 @@ export const ca = {
 				step: 'Envia la teva sol·licitud'
 			},
 			REVIEW: {
-				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
+				statement: 'Estem revisant la teva sol·licitud. Mentrestant, ja pots formar el teu equip!',
 				step: 'En procés de verificació' // FIXED: comp reads "Procés de Vericiat" (sic)
 			},
 			TEAM: {
@@ -365,7 +361,9 @@ export const ca = {
 				// Per a qui lidera, "sortir" vol dir desfer l'equip i treure'n tothom.
 				// El missatge ho diu, perquè el botó que ho fa és a l'altra targeta.
 				leading: "Lideres un equip. L'has de desfer abans de triar una altra opció.",
-				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció."
+				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció.",
+				rejected:
+					"Aquesta vegada no t'hem pogut oferir plaça, així que no pots formar ni unir-te a cap equip."
 			},
 			create: {
 				title: 'Crear equip',
@@ -405,14 +403,15 @@ export const ca = {
 				seats: (taken: number, total: number) => `${taken} de ${total} places ocupades`,
 				you: 'Tu',
 				free: 'Plaça lliure',
-				// El comp anomena una persona i compta la resta: "Pipupi i 2 persones
-				// mes". El nom és el de qui lidera l'equip, o "Tu" si ets tu.
-				roster: (name: string, others: number) =>
-					others === 0
-						? name
-						: others === 1
-							? `${name} i 1 persona més`
-							: `${name} i ${others} persones més`,
+				// Una sol·licitud aprovada però no enviada es llegeix com a pendent:
+				// l'equip no ho sap abans que la persona.
+				states: {
+					verified: 'Plaça confirmada',
+					pending: 'Pendent de revisió',
+					rejected: 'Sense plaça'
+				},
+				statesNote:
+					'Revisem cada sol·licitud per separat, però veure qui ve amb qui ens ajuda a tenir-vos en compte junts.',
 				// Qui s'ha unit amb el codi però encara no ha omplert el formulari no
 				// té nom que ensenyar. No es cau al correu.
 				unnamed: 'Membre pendent de registre',
@@ -606,6 +605,7 @@ export const ca = {
 			withProvider: (name: string) => `Entra amb ${name}`,
 			unreachable: 'No hem pogut contactar amb el servidor.',
 			failed: 'No hem pogut completar l’accés. Torna-ho a provar.',
+			closed: "Has tancat la finestra abans d'acabar. Torna-ho a provar quan vulguis.",
 			wrongPassword: 'El correu o la contrasenya no són correctes.',
 			// Password login is open only while PB_DEV_SEED is on, and the server is
 			// what says so. Labelling it keeps nobody guessing why it is here.

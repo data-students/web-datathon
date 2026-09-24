@@ -47,16 +47,16 @@ func TestAgeOn(t *testing.T) {
 }
 
 // The minimum age is a condition of entry, so the boundary is worth pinning:
-// somebody turning 18 today is in, and yesterday's seventeen-year-old is not.
+// somebody turning 16 today is in, and yesterday's fifteen-year-old is not.
 func TestAgeOnMinimumBoundary(t *testing.T) {
 	at := time.Date(2026, time.September, 22, 12, 0, 0, 0, time.UTC)
 
-	justOldEnough := time.Date(2008, time.September, 22, 0, 0, 0, 0, time.UTC)
+	justOldEnough := time.Date(2026-minimumAge, time.September, 22, 0, 0, 0, 0, time.UTC)
 	if age := ageOn(justOldEnough, at); age < minimumAge {
 		t.Errorf("somebody turning %d today was refused: got %d", minimumAge, age)
 	}
 
-	oneDayShort := time.Date(2008, time.September, 23, 0, 0, 0, 0, time.UTC)
+	oneDayShort := time.Date(2026-minimumAge, time.September, 23, 0, 0, 0, 0, time.UTC)
 	if age := ageOn(oneDayShort, at); age >= minimumAge {
 		t.Errorf("somebody a day short of %d was let through: got %d", minimumAge, age)
 	}

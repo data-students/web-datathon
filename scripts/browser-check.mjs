@@ -103,10 +103,17 @@ check(
 	'the first step renders its fields',
 	(await evaluate("document.querySelectorAll('input,select,textarea').length")) > 5
 );
+// The birthdate is three selects — day, month, year — seeded from the stored
+// value. They used to be derived from it and repainted only once all three were
+// set, so the first two picks showed answers the form did not hold. A stored
+// date has to reach all three, or none.
+const dateParts = await evaluate(
+	"['field-birthdate', 'field-birthdate-month', 'field-birthdate-year'].map((id) => document.getElementById(id)?.value ?? 'missing').join('|')"
+);
 check(
-	'a stored date reaches the date input',
-	/^(\d{4}-\d{2}-\d{2})?$/.test((await evaluate("document.getElementById('field-birthdate')?.value")) ?? 'x'),
-	'a date input silently blanks anything that is not yyyy-MM-dd'
+	'a stored date reaches the day, month and year selects',
+	/^(\d{1,2}\|\d{1,2}\|\d{4}|\|\|)$/.test(dateParts ?? ''),
+	`got ${dateParts}`
 );
 
 const thrown = events.filter((event) => event.method === 'Runtime.exceptionThrown');

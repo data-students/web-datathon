@@ -15,6 +15,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { registrationFields } from '$lib/config/registration';
 	import { admin } from '$lib/content/admin';
+	import { submittedOn } from '$lib/config/review';
 	import { pb } from '$lib/utils/pocketbase';
 	import type { ProfilesResponse, UsersResponse } from '$lib/utils/pocketbase-types';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -46,7 +47,10 @@
 	};
 
 	const read = (field: (typeof registrationFields)[number], value: unknown): string => {
-		if (field.kind === 'checkbox') return value ? 'Yes' : 'No';
+		// An unticked box is not a refusal: most consents are only asked when they
+		// apply (catering with a dietary need, sponsors with a CV), and every one
+		// that is asked is required. "No" read as a refusal that never happened.
+		if (field.kind === 'checkbox') return value ? 'Yes' : admin.applicant.fallbackMissing;
 		if (Array.isArray(value))
 			return value.length
 				? value.map((v) => readOption(field.name, String(v))).join(', ')
@@ -75,13 +79,7 @@
 			: []
 	);
 
-	const submitted = $derived(
-		new Date(user.updated || user.created).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		})
-	);
+	const submitted = $derived(submittedOn(user));
 </script>
 
 <article class="rounded-lg border border-border-subtle bg-surface-raised">
@@ -98,7 +96,9 @@
 					{user.email}
 				</a>
 				<span aria-hidden="true"> · </span>
-				<span class="tabular-nums">{admin.applicant.submitted} {submitted}</span>
+				<span class="tabular-nums">
+					{submitted ? `${admin.applicant.submitted} ${submitted}` : admin.applicant.notSubmitted}
+				</span>
 			</p>
 		</div>
 		<StatusPill status={user.status} />

@@ -30,55 +30,111 @@ export const admin = {
 	/* The dashboard reads the event, not the people: every figure is a way in. */
 	overview: {
 		title: 'Overview',
-		waiting: 'Waiting on us',
-		pool: 'Decided, unsent',
-		verified: 'Verified',
-		drafts: 'Started, not sent',
+		countdown: (days: number) =>
+			days > 1
+				? `${days} days to the event`
+				: days === 1
+					? 'The event is tomorrow'
+					: days === 0
+						? 'The event starts today'
+						: 'The event has started',
+
+		applications: 'Applications',
+		/** `{submitted}` of `{total}` accounts have sent their form. */
+		submittedOf: '{submitted} submitted of {total} signed up',
+		funnelLabel: 'Every account by where its application stands',
+		share: '{n} · {pct}%',
+
+		pace: 'Submissions per day',
+		paceSummary: '{n} in the last {days} days',
+		paceNone: 'None in the last {days} days',
+		today: 'Today',
+		onDay: (day: string, n: number) => `${day}: ${n} ${n === 1 ? 'submission' : 'submissions'}`,
+
+		yours: 'Your part',
+		/** Follows the number, which the screen sets large above it. */
+		waitingAfter: (n: number) =>
+			n === 1 ? 'application is waiting on your vote.' : 'applications are waiting on your vote.',
+		upToDate: 'You have voted on everything unsent.',
+		upToDateBody: 'New applications land in your queue as they are sent.',
+		progress: 'You have voted on {voted} of {unsent}',
+		oldest: 'Oldest waiting since {day}',
+		untouched: (n: number) =>
+			n === 1 ? '1 application nobody has voted on' : `${n} applications nobody has voted on`,
+		ready: (n: number) => (n === 1 ? '1 decision ready to send' : `${n} decisions ready to send`),
+		review: 'Continue reviewing',
+		openPool: 'Open the pool',
+
+		who: 'Who is applying',
+		whoBody: 'Everyone who has sent the form.',
+		universities: 'Where they study',
+		others: (n: number) => (n === 1 ? '1 more place' : `${n} more places`),
+		levels: 'Level',
+		years: 'Year',
+		yearLabel: (year: string) => `Year ${year}`,
+		nobodyYet: 'Nothing to show until somebody sends the form.',
+
 		teams: 'Teams',
-		next: 'Next in the queue',
-		seeAll: 'See all {n}'
+		needTeam: (n: number) =>
+			n === 1
+				? '1 verified participant still needs a team'
+				: `${n} verified participants still need a team`,
+		solo: (n: number) => (n === 1 ? '1 entering alone' : `${n} entering alone`),
+		seats: (taken: number, total: number) => `${taken} of ${total} places`,
+		leader: 'leader',
+		columns: { name: 'Team', members: 'Members', code: 'Code' }
 	},
 
 	queue: {
 		title: 'Review queue',
 		/** `{n}` waiting, `{total}` submitted in all. */
 		position: 'Application {n} of {total}',
-		empty: 'The queue is clear.',
+		empty: 'You have voted on everyone.',
 		emptyBody:
-			'Every submitted application has been decided. New ones appear here as participants send them in.',
+			'An application stays in your queue until you vote on it, even if somebody else already has. New ones appear here as participants send them in.',
 		refresh: 'Check again',
 		loading: 'Loading the queue',
 		failed: 'Could not load the queue.',
-		decisionFailed: 'Could not save the decision.',
+		decisionFailed: 'Could not save your vote.',
 		retry: 'Try again',
 		prev: 'Previous',
 		next: 'Next',
-		decide: 'Decision',
+		decide: 'Your vote',
+		/* Who the application came with. Teams form before anybody is verified,
+		   so a group can be taken together. */
+		team: 'Team',
+		noTeam: 'Not in a team',
+		solo: 'Entering without a team',
+		teammateInQueue: 'Waiting on your vote — open',
+		/* Other reviewers' votes, shown before yours is cast. */
+		sofar: 'Votes so far',
 		/* The opposite of the old "this is final" warning, and the reason the
 		   screen has no confirmation step left. */
-		reversible: 'Nothing is sent yet. Change any decision until you send the batch.',
-		decisions: {
-			ACCEPTED: 'Accept',
-			DECLINED: 'Decline'
+		reversible: 'Nothing is sent yet. You can change your vote until the batch goes out.',
+		votes: {
+			FOR: 'Vote for',
+			AGAINST: 'Vote against'
 		},
-		decisionHints: {
-			ACCEPTED: 'Goes to the pool. They hear when you send the batch.',
-			DECLINED: 'Goes to the pool. They hear when you send the batch.'
+		voteHints: {
+			FOR: 'One vote for is enough to put them in the accepted pool.',
+			AGAINST: 'They are declined only if nobody votes for them.'
 		},
-		shortcuts: 'Keys: A accept · D decline · ← → move through the queue'
+		shortcuts: 'Keys: A for · D against · ← → move through the queue'
 	},
 
-	/* The pool: decisions made and not yet sent, shared by every reviewer. */
+	/* The pool: where the votes put people, shared by every reviewer. */
 	pool: {
 		title: 'Ready to send',
-		body: 'Decisions made and not sent. Everyone hears on the day you send them, and until then any of these can be changed.',
-		empty: 'No decisions waiting.',
-		emptyBody: 'Applications you accept or decline in the queue collect here.',
+		body: 'Where the votes put them: one vote for is an acceptance. Everyone hears on the day you send the batch, and until then any vote can change.',
+		empty: 'No votes cast yet.',
+		emptyBody: 'Applications land here as soon as somebody votes on them.',
 		accepted: 'Accepted',
 		declined: 'Declined',
-		requeue: 'Back to the queue',
-		flipToAccepted: 'Move to accepted',
-		flipToDeclined: 'Move to declined',
+		/* One side of the pool with nobody on it, while the other side has people. */
+		groupEmpty: 'Nobody here yet.',
+		yourVote: 'Your vote',
+		/** The pressed vote button, read aloud: pressing it again takes it back. */
+		retract: 'Take back your vote',
 		send: 'Send {n} decisions',
 		sendOne: 'Send 1 decision',
 		sending: 'Sending',
@@ -96,9 +152,8 @@ export const admin = {
 		review: 'Review',
 		search: 'Search name or email',
 		searchLabel: 'Search applicants',
-		university: 'University',
-		allUniversities: 'Every university',
 		counts: 'Showing {shown} of {total}',
+		sortBy: 'Sort by {column}',
 		empty: 'Nobody matches those filters.',
 		emptyBody: 'Clear the search or pick a different status.',
 		clear: 'Clear filters',
@@ -109,7 +164,11 @@ export const admin = {
 			email: 'Email',
 			status: 'Status',
 			university: 'University',
-			degree: 'Degree'
+			degree: 'Degree',
+			submitted: 'Submitted',
+			year: 'Year',
+			team: 'Team',
+			votes: 'Votes'
 		},
 		noProfile: 'No application yet.',
 		selectHint: 'Pick somebody to see their application.',
@@ -131,7 +190,14 @@ export const admin = {
 		openCV: 'Open CV',
 		noName: 'No name given',
 		submitted: 'Submitted',
+		notSubmitted: 'Not submitted',
 		fallbackMissing: '-'
+	},
+
+	/* A vote count, spoken. The screen draws it as two marked numbers. */
+	tally: {
+		label: '{for} for, {against} against',
+		none: 'No votes yet'
 	},
 
 	door: {

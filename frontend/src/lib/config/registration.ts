@@ -48,7 +48,7 @@ const SCHOOL_LEVELS: readonly string[] = [
  * The minimum age, mirrored from `minimumAge` in extensions/application.go for
  * the year picker alone — the server is what refuses an under-age applicant.
  */
-export const MINIMUM_AGE = 18;
+export const MINIMUM_AGE = 16;
 
 /** The value that pairs a select with its free-text "please specify" field. */
 export const OPTION_OTHER = 'OTHER';

@@ -11,14 +11,20 @@
 	 * decoration on a working screen; pressing one narrows the table, so the
 	 * count and the control are the same object.
 	 *
-	 * `onReview` is optional. Where it is given, a row that is still undecided
-	 * offers a way straight into the queue at that person.
+	 * `onReview` is optional. Where it is given, a row still waiting on this
+	 * reviewer's vote offers a way straight into the queue at that person.
+	 *
+	 * Sorted by submission, newest first, because "who has just come in" is the
+	 * question staff open it with. Name, study place and year sort the same way,
+	 * by pressing their heading. Anyone without the answer — no submission yet,
+	 * no year given — sinks to the bottom whichever way the column is turned.
 	 */
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import { admin } from '$lib/content/admin';
-	import { isUndecided, type Person } from '$lib/config/review';
+	import { awaitsMyVote, submittedOn, type Person } from '$lib/config/review';
 	import Applicant from './Applicant.svelte';
 	import StatusPill from './StatusPill.svelte';
+	import VoteTally from './VoteTally.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
 	let {
@@ -33,9 +39,47 @@
 	} = $props();
 
 	let status = $state<string>('');
-	let university = $state('');
 	let search = $state('');
 	let selectedId = $state('');
+
+	type SortKey = 'name' | 'submitted' | 'university' | 'year';
+	let sortKey = $state<SortKey>('submitted');
+	let descending = $state(true);
+
+	function sortBy(key: SortKey) {
+		if (sortKey === key) descending = !descending;
+		else {
+			sortKey = key;
+			// A date is read newest first, a name from A.
+			descending = key === 'submitted';
+		}
+	}
+
+	/**
+	 * Where somebody studies, from whichever of the two fields holds it. A
+	 * sixth-former or an FP student is not asked to pick a university at all, so
+	 * `university` is empty and the name they typed is the only answer there is.
+	 */
+	const studyPlace = (profile: Person['profile']): string => {
+		const picked = profile?.university;
+		if (picked && picked !== 'OTHER') return picked;
+		return profile?.university_other ?? '';
+	};
+
+	/** What each column sorts on. An empty string is "no answer". */
+	const sortValue: Record<SortKey, (person: Person) => string> = {
+		name: (person) => (person.profile?.name || person.user.email).toLowerCase(),
+		submitted: (person) => person.user.submitted_at,
+		university: (person) => studyPlace(person.profile).toLowerCase(),
+		year: (person) => person.profile?.study_year ?? ''
+	};
+
+	function compare(a: Person, b: Person): number {
+		const [left, right] = [sortValue[sortKey](a), sortValue[sortKey](b)];
+		if (!left || !right) return (left ? 0 : 1) - (right ? 0 : 1);
+		const order = left.localeCompare(right);
+		return descending ? -order : order;
+	}
 
 	const byId = $derived(new Map(people.map((person) => [person.user.id, person])));
 	const selected = $derived(selectedId ? (byId.get(selectedId) ?? null) : null);
@@ -47,49 +91,54 @@
 		}))
 	);
 
-	const universities = $derived(
-		Array.from(
-			new Set(
-				people
-					.map((person) => person.profile?.university)
-					.filter((value): value is NonNullable<typeof value> => !!value)
-			)
-		).sort()
-	);
-
 	const shown = $derived(
-		people.filter(({ user, profile }) => {
-			if (status && user.status !== status) return false;
-			if (university && profile?.university !== university) return false;
-			if (search) {
-				const needle = search.toLowerCase();
-				if (!`${profile?.name ?? ''} ${user.email}`.toLowerCase().includes(needle)) return false;
-			}
-			return true;
-		})
+		people
+			.filter(({ user, profile }) => {
+				if (status && user.status !== status) return false;
+				if (search) {
+					const needle = search.toLowerCase();
+					if (!`${profile?.name ?? ''} ${user.email}`.toLowerCase().includes(needle)) return false;
+				}
+				return true;
+			})
+			.sort(compare)
 	);
 
-	const filtered = $derived(!!(status || university || search));
+	const ariaSort = (key: SortKey) =>
+		sortKey === key ? (descending ? 'descending' : 'ascending') : undefined;
+
+	const filtered = $derived(!!(status || search));
 
 	function clear() {
 		status = '';
-		university = '';
 		search = '';
 	}
 
 	const cell = 'px-4 py-2.5 text-[0.875rem]';
-
-	/**
-	 * Where somebody studies, from whichever of the two fields holds it. A
-	 * sixth-former or an FP student is not asked to pick a university at all, so
-	 * `university` is empty and the name they typed is the only answer there is.
-	 */
-	const studyPlace = (profile: Person['profile']) => {
-		const picked = profile?.university;
-		if (picked && picked !== 'OTHER') return picked;
-		return profile?.university_other || admin.applicant.fallbackMissing;
-	};
 </script>
+
+{#snippet sortable(key: SortKey, label: string)}
+	<button
+		type="button"
+		onclick={() => sortBy(key)}
+		aria-label={admin.register.sortBy.replace('{column}', label)}
+		class="-mx-1 inline-flex items-center gap-1 rounded px-1 tracking-[0.04em] uppercase transition-colors duration-150 hover:text-ink {sortKey ===
+		key
+			? 'text-ink'
+			: ''}"
+	>
+		{label}
+		<Icon
+			name="chevron-down"
+			size="0.8rem"
+			class="transition-transform duration-150 {sortKey === key
+				? descending
+					? ''
+					: 'rotate-180'
+				: 'opacity-0'}"
+		/>
+	</button>
+{/snippet}
 
 {#if loading}
 	<div class="rounded-lg border border-border-subtle bg-surface-raised" aria-busy="true">
@@ -143,19 +192,6 @@
 			/>
 		</label>
 
-		<label>
-			<span class="sr-only">{admin.register.university}</span>
-			<select
-				bind:value={university}
-				class="rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.875rem]"
-			>
-				<option value="">{admin.register.allUniversities}</option>
-				{#each universities as name (name)}
-					<option value={name}>{name}</option>
-				{/each}
-			</select>
-		</label>
-
 		<p class="ml-auto text-[0.875rem] text-ink-muted tabular-nums">
 			{admin.register.counts
 				.replace('{shown}', String(shown.length))
@@ -175,17 +211,35 @@
 						class="border-b border-border-subtle text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase"
 					>
 						<tr>
-							<th class="px-4 py-2.5 font-medium">{admin.register.columns.name}</th>
+							<th class="px-4 py-2.5 font-medium" aria-sort={ariaSort('name')}>
+								{@render sortable('name', admin.register.columns.name)}
+							</th>
 							<!-- The address is the widest column and the least useful at a
 							     glance, so a phone drops it and keeps name and status. -->
 							<th class="hidden px-4 py-2.5 font-medium sm:table-cell">
 								{admin.register.columns.email}
 							</th>
+							<th
+								class="hidden px-4 py-2.5 font-medium md:table-cell"
+								aria-sort={ariaSort('submitted')}
+							>
+								{@render sortable('submitted', admin.register.columns.submitted)}
+							</th>
 							<th class="px-4 py-2.5 font-medium">{admin.register.columns.status}</th>
-							<th class="hidden px-4 py-2.5 font-medium lg:table-cell">
-								{admin.register.columns.university}
+							<th class="px-4 py-2.5 font-medium">{admin.register.columns.votes}</th>
+							<th
+								class="hidden px-4 py-2.5 font-medium lg:table-cell"
+								aria-sort={ariaSort('university')}
+							>
+								{@render sortable('university', admin.register.columns.university)}
+							</th>
+							<th class="hidden px-4 py-2.5 font-medium lg:table-cell" aria-sort={ariaSort('year')}>
+								{@render sortable('year', admin.register.columns.year)}
 							</th>
 							<th class="hidden px-4 py-2.5 font-medium lg:table-cell">
+								{admin.register.columns.team}
+							</th>
+							<th class="hidden px-4 py-2.5 font-medium xl:table-cell">
 								{admin.register.columns.degree}
 							</th>
 							{#if onReview}
@@ -206,16 +260,28 @@
 									{person.profile?.name || admin.applicant.noName}
 								</td>
 								<td class="{cell} hidden text-ink-muted sm:table-cell">{person.user.email}</td>
+								<td
+									class="{cell} hidden whitespace-nowrap text-ink-muted tabular-nums md:table-cell"
+								>
+									{submittedOn(person.user) || admin.applicant.fallbackMissing}
+								</td>
 								<td class={cell}><StatusPill status={person.user.status} size="sm" /></td>
+								<td class={cell}><VoteTally votes={person.votes} /></td>
 								<td class="{cell} hidden lg:table-cell">
-									{studyPlace(person.profile)}
+									{studyPlace(person.profile) || admin.applicant.fallbackMissing}
+								</td>
+								<td class="{cell} hidden text-ink-muted tabular-nums lg:table-cell">
+									{person.profile?.study_year || admin.applicant.fallbackMissing}
 								</td>
 								<td class="{cell} hidden lg:table-cell">
+									{person.team?.name || admin.applicant.fallbackMissing}
+								</td>
+								<td class="{cell} hidden xl:table-cell">
 									{person.profile?.degree_raw || admin.applicant.fallbackMissing}
 								</td>
 								{#if onReview}
 									<td class="{cell} text-right">
-										{#if isUndecided(person.user.status)}
+										{#if awaitsMyVote(person)}
 											<button
 												type="button"
 												onclick={(event) => {
@@ -232,7 +298,7 @@
 							</tr>
 						{:else}
 							<tr>
-								<td colspan={onReview ? 6 : 5} class="px-4 py-12 text-center">
+								<td colspan={onReview ? 10 : 9} class="px-4 py-12 text-center">
 									<p class="text-[0.9375rem] font-medium">{admin.register.empty}</p>
 									<p class="mt-1 text-[0.875rem] text-ink-muted">{admin.register.emptyBody}</p>
 									{#if filtered}

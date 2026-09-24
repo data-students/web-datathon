@@ -1,20 +1,21 @@
 <script lang="ts">
 	/**
-	 * Where applications are decided: the queue, the pool, and everybody.
+	 * Where applications are decided: your queue, the pool, and everybody.
 	 *
-	 * Reviewing runs for weeks and every applicant has to hear on the same day,
-	 * so a decision is no longer sent when it is made. Accept or decline parks
-	 * the person in a pool every reviewer shares, and one dispatch at the end
-	 * mails the lot. That one change is what the screen is shaped around:
+	 * Every reviewer votes on every application, and the votes decide the pool:
+	 * one vote for is an acceptance, and with none for, one against is a
+	 * refusal (`poolFor` in `status.go` owns that rule). Reviewing runs for
+	 * weeks and every applicant has to hear on the same day, so nothing is sent
+	 * when a vote is cast; one dispatch at the end mails the lot. That is what
+	 * the screen is shaped around:
 	 *
-	 * - **Two buttons, not four.** The job has two answers. "Send back for
-	 *   changes" asked staff to pick a third while mailing somebody to say their
-	 *   form needed something without anywhere to say what, and "skip" was a
-	 *   button for moving on, which is what the arrows are for.
+	 * - **Your queue, not the queue.** It holds every unsent application *you*
+	 *   have not voted on, oldest submission first, whether or not somebody
+	 *   else already has. A colleague's vote does not take anyone off your list.
+	 * - **Two buttons.** The job has two answers, and moving on is what the
+	 *   arrows are for.
 	 * - **No confirmation step.** Nothing is sent, so nothing needs guarding. A
-	 *   decision is a keystroke and a mistake is another keystroke. The old
-	 *   screen asked twice for every approval because the approval was final;
-	 *   this one asks once, at the end, for the whole batch.
+	 *   vote is a keystroke and a mistake is another keystroke, from the pool.
 	 * - **The register is here.** Deciding constantly raises "did we already
 	 *   turn her down?", and answering it in another tab loses your place.
 	 *
@@ -24,19 +25,24 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { pb } from '$lib/utils/pocketbase';
-	import {
-		UsersStatusOptions,
-		type ProfilesResponse,
-		type UsersResponse
-	} from '$lib/utils/pocketbase-types';
+	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import { admin } from '$lib/content/admin';
-	import { isParked, isUndecided, type Person } from '$lib/config/review';
+	import {
+		awaitsMyVote,
+		bySubmission,
+		isParked,
+		teammatesOf,
+		Vote,
+		type Person
+	} from '$lib/config/review';
+	import { castVote, loadPeople } from '$lib/review';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Applicant from '$lib/components/admin/Applicant.svelte';
+	import MyVote from '$lib/components/admin/MyVote.svelte';
+	import StatusMark from '$lib/components/admin/StatusMark.svelte';
 	import Register from '$lib/components/admin/Register.svelte';
+	import VoteTally from '$lib/components/admin/VoteTally.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
-
-	type Decision = UsersStatusOptions.ACCEPTED | UsersStatusOptions.DECLINED;
 
 	let people = $state<Person[]>([]);
 	let loading = $state(true);
@@ -46,12 +52,26 @@
 	let notice = $state('');
 	let at = $state(0);
 
-	/** Everyone submitted and undecided, oldest first: the queue. */
-	const queue = $derived(people.filter((person) => isUndecided(person.user.status)));
+	/** Everything waiting on this reviewer's vote, oldest submission first. */
+	const queue = $derived(people.filter(awaitsMyVote).sort(bySubmission));
 	const current = $derived(queue[at] ?? null);
 	const total = $derived(queue.length);
 
-	const pool = $derived(people.filter((person) => isParked(person.user.status)));
+	const byId = $derived(new Map(people.map((person) => [person.user.id, person])));
+	/** The current applicant's teammates, themselves excluded. */
+	const teammates = $derived(
+		current?.team
+			? teammatesOf(current.team, byId).filter((person) => person.user.id !== current.user.id)
+			: []
+	);
+
+	/** Open the queue at a teammate, if they are still in it. */
+	function openInQueue(id: string) {
+		const index = queue.findIndex((person) => person.user.id === id);
+		if (index >= 0) at = index;
+	}
+
+	const pool = $derived(people.filter((person) => isParked(person.user.status)).sort(bySubmission));
 	const accepted = $derived(pool.filter((p) => p.user.status === UsersStatusOptions.ACCEPTED));
 	const declined = $derived(pool.filter((p) => p.user.status === UsersStatusOptions.DECLINED));
 
@@ -59,12 +79,7 @@
 		loading = true;
 		error = '';
 		try {
-			const [users, profiles] = await Promise.all([
-				pb.collection('users').getFullList<UsersResponse>({ sort: 'created' }),
-				pb.collection('profiles').getFullList<ProfilesResponse>()
-			]);
-			const byUid = new Map(profiles.map((profile) => [profile.uid, profile]));
-			people = users.map((user) => ({ user, profile: byUid.get(user.id) ?? null }));
+			({ people } = await loadPeople());
 		} catch (e) {
 			error = e instanceof Error ? e.message : admin.queue.failed;
 		} finally {
@@ -87,25 +102,19 @@
 	});
 
 	/**
-	 * Staff cannot PATCH a participant directly — `users.updateRule` stays closed
-	 * so that reviewing cannot also change somebody's email or password. Every
-	 * move between the queue and the two pools goes through the one endpoint
-	 * that exists for it, which refuses anything already sent.
+	 * Casts, changes or takes back this reviewer's vote. The pool the person
+	 * lands in comes back from the server, which derives it from everybody's
+	 * votes; the screen never decides it.
 	 */
-	async function setStatus(userId: string, decision: Decision | UsersStatusOptions.PENDING) {
+	async function vote(person: Person, choice: Vote | null) {
 		if (saving) return;
 		saving = true;
 		error = '';
 		notice = '';
 		try {
-			await pb.send(`/api/applications/${userId}/review`, {
-				method: 'POST',
-				body: { decision }
-			});
-			people = people.map((person) =>
-				person.user.id === userId
-					? { ...person, user: { ...person.user, status: decision } }
-					: person
+			const updated = await castVote(person, choice);
+			people = people.map((candidate) =>
+				candidate.user.id === updated.user.id ? updated : candidate
 			);
 			// The queue shrank under the pointer; stay in range rather than
 			// falling off the end of it.
@@ -157,41 +166,30 @@
 		if (!current) return;
 
 		const key = event.key.toLowerCase();
-		if (key === 'a') setStatus(current.user.id, UsersStatusOptions.ACCEPTED);
-		else if (key === 'd') setStatus(current.user.id, UsersStatusOptions.DECLINED);
+		if (key === 'a') vote(current, Vote.FOR);
+		else if (key === 'd') vote(current, Vote.AGAINST);
 		else if (event.key === 'ArrowRight') move(1);
 		else if (event.key === 'ArrowLeft') move(-1);
 		else return;
 		event.preventDefault();
 	}
 
-	const decisions: { value: Decision; tone: string }[] = [
+	const choices: { value: Vote; tone: string }[] = [
 		{
-			value: UsersStatusOptions.ACCEPTED,
+			value: Vote.FOR,
 			tone: 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600'
 		},
 		{
-			value: UsersStatusOptions.DECLINED,
+			value: Vote.AGAINST,
 			tone: 'border-danger/40 text-danger hover:border-danger hover:bg-danger/5'
 		}
 	];
 
 	const nameOf = (person: Person) => person.profile?.name || person.user.email;
 
-	/** The two halves of the pool, each knowing what its rows flip to. */
-	const groups = $derived<{ rows: Person[]; label: string; other: Decision; flip: string }[]>([
-		{
-			rows: accepted,
-			label: admin.pool.accepted,
-			other: UsersStatusOptions.DECLINED,
-			flip: admin.pool.flipToDeclined
-		},
-		{
-			rows: declined,
-			label: admin.pool.declined,
-			other: UsersStatusOptions.ACCEPTED,
-			flip: admin.pool.flipToAccepted
-		}
+	const groups = $derived([
+		{ rows: accepted, label: admin.pool.accepted },
+		{ rows: declined, label: admin.pool.declined }
 	]);
 </script>
 
@@ -271,23 +269,77 @@
 
 			<aside class="lg:sticky lg:top-20">
 				<div class="rounded-lg border border-border-subtle bg-surface-raised p-5">
+					<!-- Who they came with. Friends apply together, and this is what lets
+					     a reviewer take a group together rather than split it. -->
+					<div class="mb-4 border-b border-border-subtle pb-4">
+						<div class="flex items-baseline justify-between gap-3">
+							<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
+								{admin.queue.team}
+							</h2>
+							{#if current.team}
+								<span class="truncate text-[0.875rem] font-medium">{current.team.name}</span>
+							{/if}
+						</div>
+						{#if current.team}
+							{#if teammates.length}
+								<ul class="mt-3 flex flex-col gap-2">
+									{#each teammates as mate (mate.user.id)}
+										{@const queued = awaitsMyVote(mate)}
+										<li class="flex items-center gap-2.5 text-[0.875rem]">
+											<StatusMark status={mate.user.status} />
+											{#if queued}
+												<button
+													type="button"
+													onclick={() => openInQueue(mate.user.id)}
+													title={admin.queue.teammateInQueue}
+													class="min-w-0 truncate text-left underline decoration-border-subtle underline-offset-2 hover:decoration-current"
+												>
+													{nameOf(mate)}
+												</button>
+											{:else}
+												<span class="min-w-0 truncate">{nameOf(mate)}</span>
+											{/if}
+											<span class="ml-auto"><VoteTally votes={mate.votes} /></span>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						{:else}
+							<p class="mt-2 text-[0.875rem] text-ink-muted">
+								{current.profile?.participation === 'SOLO' ? admin.queue.solo : admin.queue.noTeam}
+							</p>
+						{/if}
+					</div>
+
+					<!-- What colleagues have said so far. It is here rather than hidden
+					     because the rule is "one advocate is enough": knowing somebody
+					     already vouched for an application is part of reading it. -->
+					<div
+						class="mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-4"
+					>
+						<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
+							{admin.queue.sofar}
+						</h2>
+						<VoteTally votes={current.votes} />
+					</div>
+
 					<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
 						{admin.queue.decide}
 					</h2>
 
 					<div class="mt-3 flex flex-col gap-2.5">
-						{#each decisions as decision (decision.value)}
+						{#each choices as choice (choice.value)}
 							<div>
 								<button
 									type="button"
 									disabled={saving}
-									onclick={() => setStatus(current.user.id, decision.value)}
-									class="w-full rounded-md border px-3 py-2.5 text-[0.9375rem] transition-colors duration-150 disabled:opacity-60 {decision.tone}"
+									onclick={() => vote(current, choice.value)}
+									class="w-full rounded-md border px-3 py-2.5 text-[0.9375rem] transition-colors duration-150 disabled:opacity-60 {choice.tone}"
 								>
-									{admin.queue.decisions[decision.value]}
+									{admin.queue.votes[choice.value]}
 								</button>
 								<p class="mt-1.5 text-[0.8125rem] leading-[1.4] text-ink-muted">
-									{admin.queue.decisionHints[decision.value]}
+									{admin.queue.voteHints[choice.value]}
 								</p>
 							</div>
 						{/each}
@@ -380,26 +432,16 @@
 										class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-2.5 last:border-0"
 									>
 										<span class="min-w-0 flex-1 truncate text-[0.875rem]">{nameOf(person)}</span>
-										<button
-											type="button"
+										<VoteTally votes={person.votes} />
+										<MyVote
+											mine={person.votes.mine}
 											disabled={saving}
-											onclick={() => setStatus(person.user.id, group.other)}
-											class="rounded-md border border-border-subtle px-2.5 py-1 text-[0.8125rem] whitespace-nowrap transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
-										>
-											{group.flip}
-										</button>
-										<button
-											type="button"
-											disabled={saving}
-											onclick={() => setStatus(person.user.id, UsersStatusOptions.PENDING)}
-											class="rounded-md px-2 py-1 text-[0.8125rem] whitespace-nowrap text-ink-muted transition-colors duration-150 hover:bg-surface hover:text-ink disabled:opacity-50"
-										>
-											{admin.pool.requeue}
-										</button>
+											onvote={(choice) => vote(person, choice)}
+										/>
 									</li>
 								{:else}
 									<li class="px-4 py-5 text-center text-[0.875rem] text-ink-muted">
-										{admin.pool.empty}
+										{admin.pool.groupEmpty}
 									</li>
 								{/each}
 							</ul>

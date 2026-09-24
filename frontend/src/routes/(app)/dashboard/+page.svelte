@@ -15,7 +15,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
-	import { phaseActions, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
+	import { actionsFor, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
 	import { VENUE } from '$lib/config/site';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
@@ -31,18 +31,9 @@
 
 	const phase = $derived(participant.phase);
 	const copy = $derived(d.phases[phase]);
-	const actions = $derived(phaseActions[phase]);
+	const actions = $derived(actionsFor(phase, !!participant.team));
 	const name = $derived(participant.firstName);
 
-	/**
-	 * Read once, on arrival from the form. A route change is not a
-	 * confirmation: somebody who has just spent ten minutes on a questionnaire
-	 * and pressed a button has to be told, in words, that it arrived.
-	 */
-	const announced = participant.justSubmitted;
-	$effect(() => {
-		participant.justSubmitted = false;
-	});
 	const verified = $derived(participant.status === UsersStatusOptions.VERIFIED);
 </script>
 
@@ -77,16 +68,6 @@
 	<div
 		class="shell relative z-10 flex flex-1 flex-col items-center justify-center py-10 text-center sm:py-12"
 	>
-		{#if announced}
-			<p
-				role="status"
-				class="rounded-tile mb-7 max-w-lg border border-teal-500/35 bg-night/55 px-5 py-4 backdrop-blur-md"
-			>
-				<span class="block font-medium text-teal-500">{d.sent.title}</span>
-				<span class="mt-1 block text-[0.9375rem] text-white/80">{d.sent.body}</span>
-			</p>
-		{/if}
-
 		<Badge icon={verified ? 'shield-check' : 'shield-off'} tone="neutral">
 			{verified ? d.account.verified : d.account.unverified}
 		</Badge>

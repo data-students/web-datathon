@@ -140,7 +140,14 @@ export interface TeamMember {
 	photo: string;
 	isLeader: boolean;
 	isYou: boolean;
+	/**
+	 * Whether they have a place. A decision staff have made but not sent reads
+	 * as `pending`, so a team never learns it before the person does.
+	 */
+	state: MemberState;
 }
+
+export type MemberState = 'verified' | 'pending' | 'rejected';
 
 /**
  * The people on this user's team, the caller included.

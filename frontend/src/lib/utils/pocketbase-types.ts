@@ -15,6 +15,7 @@ export enum Collections {
 	Attendance = "attendance",
 	Challenges = "challenges",
 	Profiles = "profiles",
+	ReviewVotes = "review_votes",
 	TeamInvites = "team_invites",
 	Teams = "teams",
 	Users = "users",
@@ -256,6 +257,19 @@ export type ProfilesRecord = {
 	updated: IsoAutoDateString
 }
 
+export enum ReviewVotesVoteOptions {
+	"FOR" = "FOR",
+	"AGAINST" = "AGAINST",
+}
+export type ReviewVotesRecord = {
+	applicant: RecordIdString
+	created: IsoAutoDateString
+	id: string
+	reviewer: RecordIdString
+	updated: IsoAutoDateString
+	vote: ReviewVotesVoteOptions
+}
+
 export type TeamInvitesRecord = {
 	created: IsoAutoDateString
 	email: string
@@ -289,6 +303,7 @@ export type UsersRecord = {
 	id: string
 	password: string
 	status?: UsersStatusOptions
+	submitted_at?: IsoDateString
 	tokenKey: string
 	updated: IsoAutoDateString
 	verified?: boolean
@@ -304,6 +319,7 @@ export type AdminsResponse<Texpand = unknown> = Required<AdminsRecord> & AuthSys
 export type AttendanceResponse<Texpand = unknown> = Required<AttendanceRecord> & BaseSystemFields<Texpand>
 export type ChallengesResponse<Texpand = unknown> = Required<ChallengesRecord> & BaseSystemFields<Texpand>
 export type ProfilesResponse<Texpand = unknown> = Required<ProfilesRecord> & BaseSystemFields<Texpand>
+export type ReviewVotesResponse<Texpand = unknown> = Required<ReviewVotesRecord> & BaseSystemFields<Texpand>
 export type TeamInvitesResponse<Texpand = unknown> = Required<TeamInvitesRecord> & BaseSystemFields<Texpand>
 export type TeamsResponse<Texpand = unknown> = Required<TeamsRecord> & BaseSystemFields<Texpand>
 export type UsersResponse<Texpand = unknown> = Required<UsersRecord> & AuthSystemFields<Texpand>
@@ -320,6 +336,7 @@ export type CollectionRecords = {
 	attendance: AttendanceRecord
 	challenges: ChallengesRecord
 	profiles: ProfilesRecord
+	review_votes: ReviewVotesRecord
 	team_invites: TeamInvitesRecord
 	teams: TeamsRecord
 	users: UsersRecord
@@ -335,6 +352,7 @@ export type CollectionResponses = {
 	attendance: AttendanceResponse
 	challenges: ChallengesResponse
 	profiles: ProfilesResponse
+	review_votes: ReviewVotesResponse
 	team_invites: TeamInvitesResponse
 	teams: TeamsResponse
 	users: UsersResponse
