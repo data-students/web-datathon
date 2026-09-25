@@ -350,6 +350,15 @@
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
+
+		/* The gradient only paints inside the element's box, and these headlines
+		 * run at line-heights of 1.02-1.08, so descenders (g, y, p) fall outside it
+		 * and disappear. The padding widens the painted area; the negative margin
+		 * cancels it so the layout does not move. */
+		padding-bottom: 0.14em;
+		margin-bottom: -0.14em;
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
 	}
 
 	.shell {
