@@ -8,6 +8,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { pb } from '$lib/utils/pocketbase';
+	import { openFile } from '$lib/files';
 	import { countryList } from '$lib/config/countries';
 	import { MINIMUM_AGE, type FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
@@ -348,16 +349,17 @@
 						<Icon name="file" size="0.95rem" />
 						{file.name}
 					</span>
-				{:else if value && storedName}
-					<a
-						href={storedUrl}
-						target="_blank"
-						rel="noreferrer"
+				{:else if value && storedName && profile}
+					<!-- The CV is a protected file: the token it needs is fetched at the
+					     click, so this cannot be a plain link (see $lib/files). -->
+					<button
+						type="button"
+						onclick={() => openFile(profile, storedName)}
 						class="inline-flex items-center gap-2 text-[0.875rem] text-teal-700 hover:underline"
 					>
 						<Icon name="file" size="0.95rem" />
 						{storedName}
-					</a>
+					</button>
 				{/if}
 
 				<!-- Offered for a file already on the record as much as for one just

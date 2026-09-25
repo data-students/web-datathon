@@ -142,3 +142,41 @@ func TestApplicantNameIsEscaped(t *testing.T) {
 		t.Error("the applicant's name was interpolated into the mail unescaped")
 	}
 }
+
+// An acceptance meets the applicant where they already are. Teams form while
+// applying, so most accepted people have one, and "the next step is your team"
+// would send them to do what they have done; somebody who applied before the
+// form had a team step, or skipped it, is still told to form one.
+func TestAcceptanceMeetsTheApplicantWhereTheyAre(t *testing.T) {
+	cases := []struct {
+		name        string
+		team        string
+		solo        bool
+		wantBody    string
+		notBody     string
+		wantLabel   string
+		wantLinkEnd string
+	}{
+		{"no team yet", "", false, "El seg\u00fcent pas \u00e9s l'equip", "", "Munta el teu equip", "/teams"},
+		{"already in a team", "Els Frikis", false, "Els Frikis", "El seg\u00fcent pas", "Veure el meu equip", "/teams"},
+		{"entering alone", "", true, "sense equip", "El seg\u00fcent pas", "Anar al portal", "/dashboard"},
+	}
+
+	for _, tc := range cases {
+		data := sample()
+		data.Team, data.Solo = tc.team, tc.solo
+		_, html, err := renderReviewEmail(StatusVerified, data)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if !strings.Contains(html, tc.wantBody) {
+			t.Errorf("%s: body is missing %q", tc.name, tc.wantBody)
+		}
+		if tc.notBody != "" && strings.Contains(html, tc.notBody) {
+			t.Errorf("%s: body still says %q", tc.name, tc.notBody)
+		}
+		if !strings.Contains(html, tc.wantLabel) || !strings.Contains(html, `href="https://datathon.cat`+tc.wantLinkEnd+`"`) {
+			t.Errorf("%s: expected the pill %q to %s", tc.name, tc.wantLabel, tc.wantLinkEnd)
+		}
+	}
+}

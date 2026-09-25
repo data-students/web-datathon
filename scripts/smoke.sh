@@ -346,10 +346,9 @@ curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$TEAM_ID" -H "Authori
 check "a stranger cannot rename or delete someone else's team" "Els Frikis" \
 	"$(curl -s -m 15 "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $SU" | json 'd["name"]')"
 
-# Teams open when the application is sent, not when it is verified: friends
-# apply together, and staff can only take a group together if it exists while
-# they decide. pending@ was turned down above, so it is walked through the
-# states by hand here and put back.
+# Teams form alongside the application: the registration form has a team step,
+# so a draft may found one, and only somebody turned down may not. pending@ was
+# turned down above, so it is walked through the states by hand here and put back.
 set_status() { curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$OUTSIDER_ID" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d "{\"status\":\"$1\"}" -o /dev/null; }
 found_as_outsider() { code -X POST "$PB/api/collections/teams/records" -H "Authorization: $OUTSIDER" \
@@ -358,9 +357,9 @@ found_as_outsider() { code -X POST "$PB/api/collections/teams/records" -H "Autho
 check "a turned-down applicant cannot found a team" 400 "$(found_as_outsider)"
 
 set_status DRAFT
-check "a draft cannot found a team" 400 "$(found_as_outsider)"
-check "a draft cannot join with a code" 403 \
-	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $OUTSIDER")"
+check "a draft can found a team while applying" 200 "$(found_as_outsider)"
+curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$(json 'd["id"]' < /tmp/smoke-body.json)" \
+	-H "Authorization: $SU" -o /dev/null
 
 set_status PENDING
 check "an applicant waiting on review can found a team" 200 "$(found_as_outsider)"

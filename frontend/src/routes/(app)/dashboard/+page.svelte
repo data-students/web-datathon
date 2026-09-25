@@ -15,7 +15,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
-	import { actionsFor, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
+	import { phaseActions, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
 	import { VENUE } from '$lib/config/site';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
@@ -31,7 +31,7 @@
 
 	const phase = $derived(participant.phase);
 	const copy = $derived(d.phases[phase]);
-	const actions = $derived(actionsFor(phase, !!participant.team));
+	const actions = $derived(phaseActions[phase]);
 	const name = $derived(participant.firstName);
 
 	const verified = $derived(participant.status === UsersStatusOptions.VERIFIED);

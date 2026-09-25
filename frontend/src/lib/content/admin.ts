@@ -186,6 +186,12 @@ export const admin = {
 		}
 	},
 
+	/* The fold at the foot of every staff list longer than LIST_PREVIEW. */
+	list: {
+		more: (n: number) => `Show ${n} more`,
+		less: 'Show less'
+	},
+
 	applicant: {
 		openCV: 'Open CV',
 		noName: 'No name given',

@@ -9,8 +9,8 @@
  * by a participant and so exists in both languages.
  */
 
-/** Mirrors the route groups in src/routes: (app), (app)/(submitted), (app)/(verified) and admin. */
-export type AccessTier = 'user' | 'submitted' | 'verified' | 'admin';
+/** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
+export type AccessTier = 'user' | 'verified' | 'admin';
 
 /** The comps group the sidebar under three headings, plus the language picker. */
 export type NavGroup = 'profile' | 'account' | 'settings';
@@ -46,7 +46,9 @@ export const participantNav: readonly NavItem[] = [
 	{
 		href: '/teams',
 		label: 'team',
-		requires: 'submitted',
+		// Teams form alongside the application, so the screen is open from the
+		// first sign-in; the registration form carries the same panel as a step.
+		requires: 'user',
 		group: 'account',
 		icon: 'users',
 		topBar: true
@@ -56,7 +58,6 @@ export const participantNav: readonly NavItem[] = [
 
 /** What the visitor's own record says about which tiers they have reached. */
 export interface NavAudience {
-	hasSubmitted: boolean;
 	isVerified: boolean;
 }
 
@@ -67,9 +68,7 @@ export interface NavAudience {
  * copy of this test, which is three places for one rule to drift.
  */
 export function canSee(item: NavItem, who: NavAudience): boolean {
-	if (item.requires === 'verified') return who.isVerified;
-	if (item.requires === 'submitted') return who.hasSubmitted;
-	return true;
+	return item.requires === 'verified' ? who.isVerified : true;
 }
 
 /** Staff routes. These are English-only: staff are the people who built it. */

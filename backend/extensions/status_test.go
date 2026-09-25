@@ -24,10 +24,10 @@ func TestPoolFor(t *testing.T) {
 	}
 }
 
-// Teams open at submission, and close again for anyone turned down.
+// Teams form alongside the application, and close only to anyone turned down.
 func TestCanTeamUp(t *testing.T) {
 	cases := map[string]bool{
-		StatusDraft:    false,
+		StatusDraft:    true,
 		StatusPending:  true,
 		StatusAccepted: true,
 		StatusDeclined: true,

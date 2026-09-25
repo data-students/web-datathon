@@ -16,7 +16,7 @@
 	import { registrationFields } from '$lib/config/registration';
 	import { admin } from '$lib/content/admin';
 	import { submittedOn } from '$lib/config/review';
-	import { pb } from '$lib/utils/pocketbase';
+	import { openFile } from '$lib/files';
 	import type { ProfilesResponse, UsersResponse } from '$lib/utils/pocketbase-types';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import StatusPill from './StatusPill.svelte';
@@ -120,16 +120,17 @@
 
 		{#if profile.cv}
 			<div class="border-t border-border-subtle p-5 sm:p-6">
-				<a
+				<!-- A button, not a link: the CV is a protected file, and the token it
+				     needs is fetched at the click (see $lib/files). -->
+				<button
+					type="button"
+					onclick={() => openFile(profile, profile.cv)}
 					class="inline-flex items-center gap-2 rounded-md border border-border-subtle px-3 py-2 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
-					href={pb.files.getURL(profile, profile.cv)}
-					target="_blank"
-					rel="noreferrer"
 				>
 					<Icon name="file" size="1rem" />
 					{admin.applicant.openCV}
 					<Icon name="arrow-up-right" size="0.875rem" />
-				</a>
+				</button>
 			</div>
 		{/if}
 	{:else}

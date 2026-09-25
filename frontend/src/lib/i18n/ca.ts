@@ -278,7 +278,7 @@ export const ca = {
 				step: 'Envia la teva sol·licitud'
 			},
 			REVIEW: {
-				statement: 'Estem revisant la teva sol·licitud. Mentrestant, ja pots formar el teu equip!',
+				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
 				step: 'En procés de verificació' // FIXED: comp reads "Procés de Vericiat" (sic)
 			},
 			TEAM: {
@@ -333,6 +333,8 @@ export const ca = {
 			title: 'Perfil',
 			createTitle: "Sol·licitud d'inscripció",
 			stepOf: (n: number, total: number) => `Pas ${n} de ${total}`,
+			teamIntro:
+				"Veniu en grup? Crea l'equip i passa el codi als teus companys, o uneix-te al seu amb el codi que et donin. És opcional: també ho pots fer més endavant des de la pàgina Equip.",
 			back: 'Enrere',
 			next: 'Següent',
 			submit: 'Enviar la sol·licitud',
@@ -347,6 +349,10 @@ export const ca = {
 
 		team: {
 			title: 'Equip',
+			// Veure qui ve amb qui ajuda, però no és una promesa: cada sol·licitud
+			// es decideix per separat.
+			groupsNote:
+				'Intentarem que els equips entrin sencers, però no ho podem garantir: revisem cada sol·licitud per separat.',
 			status: {
 				title: "Estat de l'equip",
 				none: 'Actualment no formes part de cap equip',
@@ -410,8 +416,6 @@ export const ca = {
 					pending: 'Pendent de revisió',
 					rejected: 'Sense plaça'
 				},
-				statesNote:
-					'Revisem cada sol·licitud per separat, però veure qui ve amb qui ens ajuda a tenir-vos en compte junts.',
 				// Qui s'ha unit amb el codi però encara no ha omplert el formulari no
 				// té nom que ensenyar. No es cau al correu.
 				unnamed: 'Membre pendent de registre',
@@ -458,6 +462,7 @@ export const ca = {
 				academic: 'Perfil acadèmic',
 				experience: 'Experiència i enllaços',
 				logistics: 'Preferències i logística',
+				team: 'Equip',
 				consents: 'Consentiments'
 			},
 

@@ -20,7 +20,7 @@
 	import type { Snippet } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { canSee, participantNav } from '$lib/config/navigation';
-	import { hasSubmitted, isVerified } from '$lib/stores/auth';
+	import { isVerified } from '$lib/stores/auth';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import PortalNav from './PortalNav.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
@@ -87,9 +87,7 @@
 
 	const profileItems = $derived(
 		participantNav.filter(
-			(item) =>
-				item.group === 'profile' &&
-				canSee(item, { hasSubmitted: $hasSubmitted, isVerified: $isVerified })
+			(item) => item.group === 'profile' && canSee(item, { isVerified: $isVerified })
 		)
 	);
 </script>

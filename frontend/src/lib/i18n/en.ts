@@ -253,7 +253,7 @@ export const en: Dictionary = {
 				step: 'Send your application'
 			},
 			REVIEW: {
-				statement: "We're reviewing your application. Meanwhile, go ahead and form your team!",
+				statement: 'Our team is reviewing your application. Want to edit your profile meanwhile?',
 				step: 'Being verified'
 			},
 			TEAM: {
@@ -304,6 +304,8 @@ export const en: Dictionary = {
 			title: 'Profile',
 			createTitle: 'Application',
 			stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+			teamIntro:
+				"Coming as a group? Create the team and share its code with your teammates, or join theirs with the code they give you. It's optional: you can also do it later from the Team page.",
 			back: 'Back',
 			next: 'Next',
 			submit: 'Send application',
@@ -318,6 +320,8 @@ export const en: Dictionary = {
 
 		team: {
 			title: 'Team',
+			groupsNote:
+				"We'll try to take teams in whole, but we can't promise it: every application is reviewed on its own.",
 			status: {
 				title: 'Team status',
 				none: 'You are not part of a team yet',
@@ -373,8 +377,6 @@ export const en: Dictionary = {
 					pending: 'Being reviewed',
 					rejected: 'No place'
 				},
-				statesNote:
-					'We review every application on its own, but seeing who comes with whom helps us consider you together.',
 				unnamed: 'Member yet to register',
 				leaderNote: 'You created this team',
 				leave: 'Leave the team',
@@ -410,6 +412,7 @@ export const en: Dictionary = {
 				academic: 'Academic profile',
 				experience: 'Experience and links',
 				logistics: 'Preferences and logistics',
+				team: 'Team',
 				consents: 'Consents'
 			},
 

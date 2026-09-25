@@ -64,12 +64,16 @@ func poolFor(votesFor, votesAgainst int) string {
 	}
 }
 
-// canTeamUp is who may found or join a team: anybody whose application has
-// been sent and not turned down. Friends apply together, and staff can only
-// take a group together if the group exists while they are still deciding —
-// so teams no longer wait for verification.
+// canTeamUp is who may found or join a team: every participant who has not
+// been turned down.
+//
+// Teams form alongside the application, not after it. Friends apply together —
+// the registration form has a team step — and staff can only take a group
+// together if the group exists while they are deciding. Somebody turned down
+// is the one exception: they keep the team they had until the leader removes
+// them, but cannot start or join another.
 func canTeamUp(status string) bool {
-	return underReview(status) || status == StatusVerified
+	return status != StatusRejected
 }
 
 // The three states a teammate may see of each other. A parked decision reads
