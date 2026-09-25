@@ -85,11 +85,7 @@ export const phaseActions: Record<Phase, readonly PhaseAction[]> = {
 	// One step, not two: before the form is sent there is no verification to
 	// look at, and offering it implies there is.
 	PROFILE: [{ href: '/profile', label: 'createProfile' }],
-	// Teams open at submission, so the wait is when a team gets formed.
-	REVIEW: [
-		{ href: '/teams', label: 'team' },
-		{ href: '/profile', label: 'editProfile' }
-	],
+	REVIEW: [{ href: '/profile', label: 'editProfile' }],
 	TEAM: [{ href: '/teams', label: 'team' }],
 	WAIT: [
 		{ href: '/qr', label: 'generateQr' },
@@ -100,12 +96,3 @@ export const phaseActions: Record<Phase, readonly PhaseAction[]> = {
 		{ href: '/teams', label: 'teamStatus' }
 	]
 };
-
-/**
- * The phase's actions for this participant. While they wait on review they may
- * already be in a team, and then the offer is to look at it, not to form one.
- */
-export const actionsFor = (phase: Phase, hasTeam: boolean): readonly PhaseAction[] =>
-	phaseActions[phase].map((action) =>
-		hasTeam && action.label === 'team' ? { ...action, label: 'teamStatus' } : action
-	);

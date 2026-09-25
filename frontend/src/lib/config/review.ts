@@ -94,3 +94,13 @@ export const submittedOn = (user: UsersResponse): string =>
 
 /** Decided, waiting for the send. */
 export const isParked = (status: string): boolean => status in DISPATCHES_TO;
+
+/**
+ * How many rows a staff list shows before it folds the rest behind "Show N
+ * more". Every list folds at the same count, so the screens read alike.
+ */
+export const LIST_PREVIEW = 10;
+
+/** The rows a list shows: the first `LIST_PREVIEW`, or all once expanded. */
+export const previewOf = <T>(rows: readonly T[], expanded: boolean): readonly T[] =>
+	expanded ? rows : rows.slice(0, LIST_PREVIEW);

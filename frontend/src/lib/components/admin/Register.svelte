@@ -21,10 +21,11 @@
 	 */
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import { admin } from '$lib/content/admin';
-	import { awaitsMyVote, submittedOn, type Person } from '$lib/config/review';
+	import { awaitsMyVote, previewOf, submittedOn, type Person } from '$lib/config/review';
 	import Applicant from './Applicant.svelte';
 	import StatusPill from './StatusPill.svelte';
 	import VoteTally from './VoteTally.svelte';
+	import ShowMore from './ShowMore.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
 	let {
@@ -41,6 +42,7 @@
 	let status = $state<string>('');
 	let search = $state('');
 	let selectedId = $state('');
+	let expanded = $state(false);
 
 	type SortKey = 'name' | 'submitted' | 'university' | 'year';
 	let sortKey = $state<SortKey>('submitted');
@@ -250,7 +252,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each shown as person (person.user.id)}
+						{#each previewOf(shown, expanded) as person (person.user.id)}
 							<tr
 								class="cursor-pointer border-b border-border-subtle transition-colors duration-150 last:border-0 hover:bg-surface aria-[selected]:bg-teal-700/[0.07]"
 								aria-selected={selectedId === person.user.id ? 'true' : undefined}
@@ -315,6 +317,7 @@
 						{/each}
 					</tbody>
 				</table>
+				<ShowMore total={shown.length} bind:expanded class="border-t border-border-subtle" />
 			</div>
 		</div>
 

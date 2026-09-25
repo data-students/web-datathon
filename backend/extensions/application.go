@@ -505,9 +505,19 @@ var reviewOutcomes = map[string]reviewOutcome{
 }
 
 // reviewEmailData is everything the review templates interpolate.
+//
+// Team and Solo are where the applicant already stands. Teams form alongside
+// the application, so an acceptance usually reaches somebody who has one, and
+// telling them "the next step is your team" would send them to do what they
+// have done. Somebody who applied before the form had a team step has neither,
+// and is told to form one.
 type reviewEmailData struct {
 	mailShell
 	Name string
+	// The name of the team they lead or belong to, if any.
+	Team string
+	// They said they are entering without a team.
+	Solo bool
 }
 
 // renderReviewEmail is kept free of the app so the tests can reach it without
@@ -522,8 +532,12 @@ func renderReviewEmail(decision string, data reviewEmailData) (subject, html str
 	data.Heading = outcome.heading
 	data.Preview = outcome.preview
 	if outcome.actionPath != "" {
-		data.ActionLabel = outcome.actionLabel
-		data.ActionHref = data.AppURL + outcome.actionPath
+		label, path := outcome.actionLabel, outcome.actionPath
+		if decision == StatusVerified {
+			label, path = acceptedNextStep(data)
+		}
+		data.ActionLabel = label
+		data.ActionHref = data.AppURL + path
 	}
 
 	html, err = renderEmail(outcome.template, data)
@@ -534,21 +548,36 @@ func renderReviewEmail(decision string, data reviewEmailData) (subject, html str
 	return data.Subject, html, nil
 }
 
+// acceptedNextStep is the pill an acceptance ends with, which depends on where
+// the applicant already stands: a team to look at, a portal to go back to, or
+// a team still to form.
+func acceptedNextStep(data reviewEmailData) (label, path string) {
+	switch {
+	case data.Team != "":
+		return "Veure el meu equip", "/teams"
+	case data.Solo:
+		return "Anar al portal", "/dashboard"
+	default:
+		return reviewOutcomes[StatusVerified].actionLabel, reviewOutcomes[StatusVerified].actionPath
+	}
+}
+
 // sendReviewEmail tells an applicant what staff decided. The name comes from
 // the profile, which is where the form writes it; an applicant without one is
 // greeted by their address rather than by nothing.
 func sendReviewEmail(app core.App, user *core.Record, decision string) error {
-	name := user.GetString("email")
+	data := reviewEmailData{mailShell: shellFor(app), Name: user.GetString("email")}
 	if profile, err := app.FindFirstRecordByData("profiles", "uid", user.Id); err == nil {
 		if profileName := strings.TrimSpace(profile.GetString("name")); profileName != "" {
-			name = profileName
+			data.Name = profileName
 		}
+		data.Solo = profile.GetString("participation") == ParticipationSolo
+	}
+	if team, err := findUserTeam(app, user.Id, ""); err == nil && team != nil {
+		data.Team = team.GetString("name")
 	}
 
-	subject, html, err := renderReviewEmail(decision, reviewEmailData{
-		mailShell: shellFor(app),
-		Name:      name,
-	})
+	subject, html, err := renderReviewEmail(decision, data)
 	if err != nil {
 		return err
 	}

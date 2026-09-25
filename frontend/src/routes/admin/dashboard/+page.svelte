@@ -21,7 +21,7 @@
 	import { pb } from '$lib/utils/pocketbase';
 	import type { TeamsResponse } from '$lib/utils/pocketbase-types';
 	import { admin } from '$lib/content/admin';
-	import { teammatesOf, type Person } from '$lib/config/review';
+	import { previewOf, teammatesOf, type Person } from '$lib/config/review';
 	import { MAX_TEAM_SIZE } from '$lib/config/teams';
 	import { loadPeople } from '$lib/review';
 	import {
@@ -36,6 +36,7 @@
 	} from '$lib/overview';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import StatusMark from '$lib/components/admin/StatusMark.svelte';
+	import ShowMore from '$lib/components/admin/ShowMore.svelte';
 	import FunnelBar from '$lib/components/admin/overview/FunnelBar.svelte';
 	import PaceChart from '$lib/components/admin/overview/PaceChart.svelte';
 	import BarList from '$lib/components/admin/overview/BarList.svelte';
@@ -52,6 +53,7 @@
 	let loading = $state(true);
 	let error = $state('');
 	let busyTeamId = $state('');
+	let teamsOpen = $state(false);
 
 	async function load() {
 		loading = true;
@@ -374,7 +376,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each teams as team (team.id)}
+							{#each previewOf(teams, teamsOpen) as team (team.id)}
 								{@const members = teammatesOf(team, byId)}
 								<tr class="border-b border-border-subtle align-top last:border-0">
 									<td class="px-4 py-3">
@@ -416,6 +418,11 @@
 							{/each}
 						</tbody>
 					</table>
+					<ShowMore
+						total={teams.length}
+						bind:expanded={teamsOpen}
+						class="border-t border-border-subtle"
+					/>
 				</div>
 			{:else}
 				<div

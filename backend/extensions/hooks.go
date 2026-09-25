@@ -209,11 +209,7 @@ func sendRegistrationSuccessEmail(app core.App, email, name string) error {
 	data := registrationEmail{mailShell: shellFor(app), Name: name}
 	data.Subject = data.Event + ": hem rebut la teva inscripció"
 	data.Heading = "Inscripció rebuda! 📨"
-	data.Preview = "Ja està a les nostres mans. Mentrestant, ja pots formar el teu equip."
-	// Teams open at submission (canTeamUp), and this is the moment to say so:
-	// friends who apply together are best seen together while staff decide.
-	data.ActionLabel = "Forma el teu equip"
-	data.ActionHref = data.AppURL + "/teams"
+	data.Preview = "Ja està a les nostres mans. T'escriurem amb la resposta."
 
 	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
@@ -329,7 +325,7 @@ func registerTeamJoinAPI(app *pocketbase.PocketBase) {
 // rather than assumed.
 func joinTeamByCode(re *core.RequestEvent) error {
 	if !canTeamUp(re.Auth.GetString("status")) {
-		return re.ForbiddenError("Only participants who have sent their application can join a team", nil)
+		return re.ForbiddenError("A participant who has been turned down cannot join a team", nil)
 	}
 
 	code := re.Request.PathValue("code")

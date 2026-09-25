@@ -31,6 +31,7 @@
 		awaitsMyVote,
 		bySubmission,
 		isParked,
+		previewOf,
 		teammatesOf,
 		Vote,
 		type Person
@@ -39,6 +40,7 @@
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Applicant from '$lib/components/admin/Applicant.svelte';
 	import MyVote from '$lib/components/admin/MyVote.svelte';
+	import ShowMore from '$lib/components/admin/ShowMore.svelte';
 	import StatusMark from '$lib/components/admin/StatusMark.svelte';
 	import Register from '$lib/components/admin/Register.svelte';
 	import VoteTally from '$lib/components/admin/VoteTally.svelte';
@@ -186,6 +188,9 @@
 	];
 
 	const nameOf = (person: Person) => person.profile?.name || person.user.email;
+
+	/** Which halves of the pool are unfolded, by label. */
+	let poolOpen = $state<Record<string, boolean>>({});
 
 	const groups = $derived([
 		{ rows: accepted, label: admin.pool.accepted },
@@ -427,7 +432,7 @@
 								<span class="tabular-nums">{group.rows.length}</span>
 							</h3>
 							<ul>
-								{#each group.rows as person (person.user.id)}
+								{#each previewOf(group.rows, !!poolOpen[group.label]) as person (person.user.id)}
 									<li
 										class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-2.5 last:border-0"
 									>
@@ -445,6 +450,14 @@
 									</li>
 								{/each}
 							</ul>
+							<ShowMore
+								total={group.rows.length}
+								bind:expanded={
+									() => !!poolOpen[group.label],
+									(open) => (poolOpen = { ...poolOpen, [group.label]: open })
+								}
+								class="border-t border-border-subtle"
+							/>
 						</div>
 					{/each}
 				</div>
