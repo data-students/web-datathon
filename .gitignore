@@ -14,3 +14,5 @@ key.txt
 # with `?raw` and renders at /privacitat, /condicions and /avis-legal. Ignored,
 # they would be missing from a fresh clone and the build would fail.
 !frontend/src/lib/policies/**/*.md
+datathon*
+
