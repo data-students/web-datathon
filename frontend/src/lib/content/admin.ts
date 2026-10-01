@@ -238,11 +238,19 @@ export const admin = {
 		confirmSend: (n: number) => `Send ${n}`,
 		cancel: 'Cancel',
 		sending: 'Sending',
-		sent: (n: number) => (n === 1 ? 'Sent 1 email.' : `Sent ${n} emails.`),
-		partial: (n: number) =>
-			n === 1
-				? '1 could not be sent and is still in the pile.'
-				: `${n} could not be sent and are still in the pile.`,
+		/* The progress card in the corner, while a pile goes out and after. */
+		progress: {
+			running: { ACCEPTED: 'Sending acceptances', DECLINED: 'Sending refusals' },
+			done: { ACCEPTED: 'Acceptances sent', DECLINED: 'Refusals sent' },
+			count: (sent: number, total: number) => `${sent} of ${total}`,
+			notSent: (n: number) =>
+				n === 1
+					? '1 was not sent. Send the pile again to retry.'
+					: `${n} were not sent. Send the pile again to retry.`,
+			keepWorking: 'You can keep working; this carries on in the background.',
+			dismiss: 'Dismiss'
+		},
+		busy: 'Another pile is being sent. Wait for it to finish.',
 		failed: 'Could not send the pile.'
 	},
 

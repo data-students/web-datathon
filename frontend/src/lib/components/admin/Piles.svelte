@@ -33,14 +33,17 @@
 		people,
 		byId,
 		busy,
+		sending = false,
 		onvote,
 		onsend,
 		onopen
 	}: {
 		people: Person[];
 		byId: Map<string, Person>;
-		/** A vote or a send is in flight. */
+		/** A vote is being saved. */
 		busy: boolean;
+		/** A pile is going out. Votes stay open; the send buttons wait. */
+		sending?: boolean;
 		onvote: (person: Person, vote: Vote | null) => void;
 		onsend: (pile: Pile) => Promise<void>;
 		onopen: (userId: string) => void;
@@ -109,7 +112,7 @@
 								<button
 									type="button"
 									onclick={() => send(key)}
-									disabled={busy}
+									disabled={busy || sending}
 									class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-white transition-colors duration-150 disabled:opacity-60 {key ===
 									UsersStatusOptions.ACCEPTED
 										? 'border-teal-700 bg-teal-700 hover:bg-teal-600'
@@ -124,7 +127,7 @@
 						<button
 							type="button"
 							onclick={() => (confirming = key)}
-							disabled={busy}
+							disabled={busy || sending}
 							class="inline-flex items-center justify-center gap-2 rounded-md border px-3.5 py-2 text-[0.875rem] transition-colors duration-150 disabled:opacity-50 {key ===
 							UsersStatusOptions.ACCEPTED
 								? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-600'

@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/mail"
 	"slices"
@@ -386,57 +385,6 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 			// is dispatched, and until then this is staff making up their minds
 			// in private.
 			return re.JSON(http.StatusOK, result)
-		}).Bind(apis.RequireAuth("admins"))
-
-		// Sends one pile of parked decisions, and is the only thing on this
-		// server that mails an applicant about one.
-		//
-		// The piles go out separately: staff may be ready to welcome everybody
-		// they agree on well before they are ready to turn anyone down. Each
-		// call still takes the whole pile rather than a list of ids: the pile
-		// *is* the batch, staff curate it until it reads right, and a second
-		// selection step at the moment of sending would be a second chance to
-		// send half of it by accident. A split vote sits in neither pile
-		// (poolFor keeps it PENDING), so no call can send it.
-		e.Router.POST("/api/applications/dispatch", func(re *core.RequestEvent) error {
-			var body struct {
-				Pile string `json:"pile"`
-			}
-			if err := re.BindBody(&body); err != nil {
-				return re.BadRequestError("Could not read which pile to send", err)
-			}
-			outcome, ok := decisionOutcome[body.Pile]
-			if !ok {
-				return re.BadRequestError(
-					fmt.Sprintf("Pile must be %s or %s", StatusAccepted, StatusDeclined), nil)
-			}
-
-			users, err := re.App.FindRecordsByFilter("users", "status = {:status}", "created", 0, 0,
-				map[string]any{"status": body.Pile})
-			if err != nil {
-				return re.InternalServerError("Could not read the decision pool", err)
-			}
-
-			sent, failed := 0, 0
-			for _, user := range users {
-				user.Set("status", outcome)
-				if err := re.App.Save(user); err != nil {
-					// One bad record must not strand the rest of the pile; it
-					// stays parked and the count says so.
-					log.Println("Could not dispatch decision for", user.Id, err)
-					failed++
-					continue
-				}
-				sent++
-
-				// The decision stands even if the mail does not: it is
-				// recorded, and the applicant sees it on their next visit.
-				if err := sendReviewEmail(re.App, user, outcome); err != nil {
-					log.Println("Failed to send review email:", err)
-				}
-			}
-
-			return re.JSON(http.StatusOK, map[string]int{"sent": sent, "failed": failed})
 		}).Bind(apis.RequireAuth("admins"))
 
 		return e.Next()
