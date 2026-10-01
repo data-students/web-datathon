@@ -50,14 +50,16 @@ const (
 // is the only place that rule lives: the vote endpoint calls it after every
 // vote, and the panel only ever reads the status it produces.
 //
-// One vote for is enough to be accepted, whatever else was cast: staff asked
-// for a single advocate to carry an application, not a majority. Without a
-// vote for, one against declines it. With no votes it is still in the queue.
+// A decision is parked only when the staff agree. Every vote for accepts it,
+// every vote against declines it, and a split leaves it PENDING: it cannot be
+// sent either way until somebody changes their mind. The panel shows that case
+// as "ambiguous", read off the same counts, but nothing on this server treats
+// it as anything other than undecided, which is what keeps it out of a batch.
 func poolFor(votesFor, votesAgainst int) string {
 	switch {
-	case votesFor > 0:
+	case votesFor > 0 && votesAgainst == 0:
 		return StatusAccepted
-	case votesAgainst > 0:
+	case votesAgainst > 0 && votesFor == 0:
 		return StatusDeclined
 	default:
 		return StatusPending

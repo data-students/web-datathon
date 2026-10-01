@@ -95,6 +95,98 @@ export const submittedOn = (user: UsersResponse): string =>
 /** Decided, waiting for the send. */
 export const isParked = (status: string): boolean => status in DISPATCHES_TO;
 
+/** The two piles a dispatch can send, one at a time. */
+export type Pile = UsersStatusOptions.ACCEPTED | UsersStatusOptions.DECLINED;
+
+/**
+ * Votes on both sides of an unsent application. `poolFor` in `status.go` keeps
+ * such an application PENDING, so no dispatch can send it; this only tells the
+ * screens why it is still waiting when somebody has plainly looked at it.
+ */
+export const isSplit = (person: Person): boolean =>
+	person.user.status === UsersStatusOptions.PENDING &&
+	person.votes.for > 0 &&
+	person.votes.against > 0;
+
+/** A split vote, read as a status of its own on the staff screens. */
+export const AMBIGUOUS = 'AMBIGUOUS';
+
+/**
+ * Where somebody stands as staff read it: their status, except that a split
+ * vote reads as AMBIGUOUS rather than as untouched.
+ */
+export const standingOf = (person: Person): string =>
+	isSplit(person) ? AMBIGUOUS : person.user.status;
+
+/**
+ * Which way a standing points. A parked decision and a sent one share a side,
+ * because a newcomer turned down by a team that is already in is the same
+ * problem whether or not the team's mail has gone out.
+ */
+const SIDE: Record<string, string> = {
+	[UsersStatusOptions.ACCEPTED]: 'in',
+	[UsersStatusOptions.VERIFIED]: 'in',
+	[UsersStatusOptions.DECLINED]: 'out',
+	[UsersStatusOptions.REJECTED]: 'out',
+	[AMBIGUOUS]: 'split',
+	[UsersStatusOptions.PENDING]: 'waiting',
+	[UsersStatusOptions.DRAFT]: 'draft'
+};
+
+/** Teammates who do not stand where `person` does, grouped by their standing. */
+export interface Discord {
+	standing: string;
+	names: string[];
+}
+
+/**
+ * How `person`'s team disagrees with them, if it does. Empty when the whole
+ * team points the same way, or when there is no team. Leader first, as the
+ * team is listed everywhere else.
+ */
+export function teamDiscord(person: Person, byId: Map<string, Person>): Discord[] {
+	if (!person.team) return [];
+	const mine = SIDE[standingOf(person)];
+	const groups = new Map<string, string[]>();
+	for (const mate of teammatesOf(person.team, byId)) {
+		if (mate.user.id === person.user.id) continue;
+		const standing = standingOf(mate);
+		if (SIDE[standing] === mine) continue;
+		groups.set(standing, [...(groups.get(standing) ?? []), firstName(mate)]);
+	}
+	return [...groups].map(([standing, names]) => ({ standing, names }));
+}
+
+/** What a person is called on a staff screen, falling back to their address. */
+export const nameOf = (person: Person): string => person.profile?.name || person.user.email;
+
+const firstName = (person: Person): string => nameOf(person).split(/[\s@]/)[0];
+
+/**
+ * The order teammates are worked in: back to back, each team where its first
+ * submission falls, the leader first. Reading a team together is how staff
+ * avoid accepting half of it without noticing.
+ */
+export function byTeam(people: Person[]): Person[] {
+	const key = (person: Person) => person.team?.id ?? person.user.id;
+	const position = (person: Person) => {
+		const order = person.team ? [person.team.leader, ...(person.team.team_members ?? [])] : [];
+		return order.indexOf(person.user.id);
+	};
+	const earliest = new Map<string, string>();
+	for (const person of people) {
+		const at = person.user.submitted_at || person.user.created;
+		const k = key(person);
+		if (!earliest.has(k) || at < earliest.get(k)!) earliest.set(k, at);
+	}
+	return [...people].sort(
+		(a, b) =>
+			earliest.get(key(a))!.localeCompare(earliest.get(key(b))!) ||
+			key(a).localeCompare(key(b)) ||
+			position(a) - position(b)
+	);
+}
+
 /**
  * How many rows a staff list shows before it folds the rest behind "Show N
  * more". Every list folds at the same count, so the screens read alike.
@@ -104,3 +196,19 @@ export const LIST_PREVIEW = 10;
 /** The rows a list shows: the first `LIST_PREVIEW`, or all once expanded. */
 export const previewOf = <T>(rows: readonly T[], expanded: boolean): readonly T[] =>
 	expanded ? rows : rows.slice(0, LIST_PREVIEW);
+
+/**
+ * The reviewer's queue as the screen works it: every team back to back, then
+ * everybody without one, oldest first. It holds what still waits on this
+ * reviewer's vote, plus whoever they voted on during this visit (`kept`), so
+ * stepping back to change a vote never loses the person who was just decided.
+ */
+export function reviewQueue(people: Person[], kept: ReadonlySet<string>): Person[] {
+	const mine = people.filter(
+		(person) => isUnsent(person.user.status) && (!person.votes.mine || kept.has(person.user.id))
+	);
+	return [
+		...byTeam(mine.filter((person) => person.team)),
+		...mine.filter((person) => !person.team).sort(bySubmission)
+	];
+}

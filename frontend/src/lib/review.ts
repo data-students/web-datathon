@@ -11,7 +11,7 @@ import type {
 	UsersResponse,
 	UsersStatusOptions
 } from '$lib/utils/pocketbase-types';
-import { noVotes, Vote, type Person, type Tally } from '$lib/config/review';
+import { noVotes, Vote, type Person, type Pile, type Tally } from '$lib/config/review';
 
 /**
  * Everyone who signed up, with their profile, the votes on them and the team
@@ -78,3 +78,14 @@ export async function castVote(person: Person, vote: Vote | null): Promise<Perso
 		votes: { for: result.for, against: result.against, mine: result.vote || null }
 	};
 }
+
+/**
+ * Sends one pile of parked decisions and mails everybody in it. The server
+ * sends the whole pile as it stands, not a selection, and refuses anything
+ * but the accepted or the declined pile.
+ */
+export const dispatchPile = (pile: Pile) =>
+	pb.send<{ sent: number; failed: number }>('/api/applications/dispatch', {
+		method: 'POST',
+		body: { pile }
+	});

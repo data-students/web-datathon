@@ -9,6 +9,7 @@
 	 * and none of it is the thing you are looking for.
 	 */
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import { AMBIGUOUS } from '$lib/config/review';
 	import { admin } from '$lib/content/admin';
 
 	let { status, size = 'md' }: { status: string; size?: 'sm' | 'md' } = $props();
@@ -24,6 +25,7 @@
 		[UsersStatusOptions.PENDING]: 'border-signal-ink/40 text-signal-ink',
 		[UsersStatusOptions.ACCEPTED]: 'border-dashed border-teal-700/50 text-teal-700',
 		[UsersStatusOptions.DECLINED]: 'border-dashed border-danger/45 text-danger',
+		[AMBIGUOUS]: 'border-dashed border-caution/50 text-caution',
 		[UsersStatusOptions.VERIFIED]: 'border-teal-700/40 text-teal-700',
 		[UsersStatusOptions.REJECTED]: 'border-danger/35 text-danger'
 	};

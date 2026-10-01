@@ -11,6 +11,17 @@
  * Anything a participant can read stays in `$lib/i18n`. This is only the tool.
  */
 
+/* Standings as they read inside a team warning: "Jordi and Nil already verified". */
+const DISCORD = {
+	ACCEPTED: 'accepted',
+	VERIFIED: 'already verified',
+	DECLINED: 'declined',
+	REJECTED: 'turned down',
+	AMBIGUOUS: 'ambiguous',
+	PENDING: 'not voted yet',
+	DRAFT: 'no form yet'
+} as const;
+
 export const admin = {
 	nav: {
 		label: 'Staff',
@@ -23,6 +34,8 @@ export const admin = {
 		/* Decided, not sent. The applicant cannot tell these from PENDING. */
 		ACCEPTED: 'Accepted · unsent',
 		DECLINED: 'Declined · unsent',
+		/* Votes on both sides. Stays PENDING on the server, so it cannot be sent. */
+		AMBIGUOUS: 'Ambiguous',
 		VERIFIED: 'Verified',
 		REJECTED: 'Turned down'
 	},
@@ -69,6 +82,7 @@ export const admin = {
 		whoBody: 'Everyone who has sent the form.',
 		universities: 'Where they study',
 		others: (n: number) => (n === 1 ? '1 more place' : `${n} more places`),
+		studying: 'What they study',
 		levels: 'Level',
 		years: 'Year',
 		yearLabel: (year: string) => `Year ${year}`,
@@ -85,13 +99,21 @@ export const admin = {
 		columns: { name: 'Team', members: 'Members', code: 'Code' }
 	},
 
+	/* The review screen: three views over the same people. */
+	review: {
+		title: 'Applications',
+		views: { queue: 'Review', everyone: 'Everyone', pool: 'Ready to send' },
+		keys: 'A for · D against · ← → move · 1–4 teammate · C CV · / find'
+	},
+
 	queue: {
-		title: 'Review queue',
-		/** `{n}` waiting, `{total}` submitted in all. */
-		position: 'Application {n} of {total}',
+		title: 'Your queue',
+		left: (left: number, total: number) => (left ? `${left} left of ${total}` : 'All voted'),
+		find: 'Find in queue',
+		noMatch: 'Nobody in your queue matches.',
 		empty: 'You have voted on everyone.',
 		emptyBody:
-			'An application stays in your queue until you vote on it, even if somebody else already has. New ones appear here as participants send them in.',
+			'New applications land here as they are sent. Decisions go out from Ready to send, and split votes wait there until they are settled.',
 		refresh: 'Check again',
 		loading: 'Loading the queue',
 		failed: 'Could not load the queue.',
@@ -99,91 +121,217 @@ export const admin = {
 		retry: 'Try again',
 		prev: 'Previous',
 		next: 'Next',
-		decide: 'Your vote',
-		/* Who the application came with. Teams form before anybody is verified,
-		   so a group can be taken together. */
-		team: 'Team',
-		noTeam: 'Not in a team',
-		solo: 'Entering without a team',
-		teammateInQueue: 'Waiting on your vote — open',
-		/* Other reviewers' votes, shown before yours is cast. */
-		sofar: 'Votes so far',
-		/* The opposite of the old "this is final" warning, and the reason the
-		   screen has no confirmation step left. */
-		reversible: 'Nothing is sent yet. You can change your vote until the batch goes out.',
+		withoutTeam: 'Without a team',
+		/* Shown over a record opened from outside the queue. */
+		outside: {
+			DRAFT: 'has not sent the form yet.',
+			sent: 'was sent with an earlier batch.',
+			voted: 'is outside your queue because you already voted.'
+		},
+		back: 'Back to queue',
+		sofar: (others: number, against: number) =>
+			others || against
+				? `Others: ${others} for, ${against} against.`
+				: 'Nobody else has voted yet.',
+		closed: {
+			DRAFT: 'Nothing to vote on until the form is sent.',
+			sent: 'Already sent. Votes are closed.'
+		},
 		votes: {
-			FOR: 'Vote for',
-			AGAINST: 'Vote against'
+			FOR: 'For',
+			AGAINST: 'Against'
 		},
-		voteHints: {
-			FOR: 'One vote for is enough to put them in the accepted pool.',
-			AGAINST: 'They are declined only if nobody votes for them.'
+		voted: {
+			FOR: 'Voted for',
+			AGAINST: 'Voted against'
 		},
-		shortcuts: 'Keys: A for · D against · ← → move through the queue'
+		/* The line that confirms a vote, with a way to take it back. */
+		done: {
+			FOR: (name: string) => `Voted for ${name}`,
+			AGAINST: (name: string) => `Voted against ${name}`,
+			none: (name: string) => `Took back your vote on ${name}`
+		},
+		undo: 'Undo'
 	},
 
-	/* The pool: where the votes put people, shared by every reviewer. */
+	/* Teammates, and where they stand next to the person on screen. */
+	team: {
+		label: 'Team',
+		places: (n: number, max: number) => `${n}/${max}`,
+		solo: 'Without a team, paired on the day',
+		undecided: 'Has not said how they are taking part',
+		noForm: 'no form',
+		leader: 'leader',
+		discord: DISCORD,
+		discordLabel: 'The team does not all stand the same way',
+		/** "Jordi and Nil already verified · Ona no form yet". */
+		describe: (discord: { standing: string; names: string[] }[]) =>
+			discord
+				.map(({ standing, names }) => {
+					const who =
+						names.length < 2
+							? names.join('')
+							: `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+					const word = (DISCORD as Record<string, string>)[standing] ?? standing;
+					return `${who} ${word}`;
+				})
+				.join(' · ')
+	},
+
+	/* The application itself, as the record in the middle of the screen. */
+	record: {
+		age: (years: number) => `${years} y/o`,
+		sent: (when: string) => `Sent ${when}`,
+		studies: 'Studies',
+		experience: 'Experience',
+		level: 'Level',
+		year: (year: string) => `Year ${year}`,
+		where: 'Where',
+		degree: 'Degree',
+		fieldHint: 'Estimated from the degree name',
+		firstHackathon: 'First hackathon',
+		joining: 'Joining as',
+		links: 'CV and links',
+		readCv: 'Read CV',
+		noLinks: 'None given',
+		chars: (n: number) => `${n} chars`,
+		unanswered: 'Not answered.',
+		rest: 'Logistics and consents',
+		notes: (n: number) => (n === 1 ? '1 note' : `${n} notes`)
+	},
+
+	cv: {
+		title: (name: string) => `CV · ${name}`,
+		close: 'Close',
+		newTab: 'Open in a new tab',
+		loading: 'Loading the CV',
+		failed: 'Could not load the CV.'
+	},
+
+	/* Where the votes put people. Each pile is sent on its own. */
 	pool: {
-		title: 'Ready to send',
-		body: 'Where the votes put them: one vote for is an acceptance. Everyone hears on the day you send the batch, and until then any vote can change.',
-		empty: 'No votes cast yet.',
-		emptyBody: 'Applications land here as soon as somebody votes on them.',
 		accepted: 'Accepted',
+		ambiguous: 'Ambiguous',
 		declined: 'Declined',
-		/* One side of the pool with nobody on it, while the other side has people. */
-		groupEmpty: 'Nobody here yet.',
+		groupEmpty: 'Nobody here.',
 		yourVote: 'Your vote',
 		/** The pressed vote button, read aloud: pressing it again takes it back. */
 		retract: 'Take back your vote',
-		send: 'Send {n} decisions',
-		sendOne: 'Send 1 decision',
+		send: {
+			ACCEPTED: (n: number) => (n === 1 ? 'Send 1 acceptance' : `Send ${n} acceptances`),
+			DECLINED: (n: number) => (n === 1 ? 'Send 1 refusal' : `Send ${n} refusals`)
+		},
+		confirm: {
+			ACCEPTED: (n: number) =>
+				`Send ${n === 1 ? '1 acceptance' : `${n} acceptances`} now? Each person is emailed immediately, and this cannot be undone.`,
+			DECLINED: (n: number) =>
+				`Send ${n === 1 ? '1 refusal' : `${n} refusals`} now? Each person is emailed immediately, and this cannot be undone.`
+		},
+		confirmSend: (n: number) => `Send ${n}`,
+		cancel: 'Cancel',
 		sending: 'Sending',
-		confirm:
-			'Send {accepted} acceptances and {declined} refusals? Everyone in the pool is emailed now, and that cannot be undone.',
-		sent: 'Sent: {verified} accepted, {rejected} turned down.',
-		partial: '{failed} could not be sent and are still in the pool.',
-		failed: 'Could not send the batch.'
+		sent: (n: number) => (n === 1 ? 'Sent 1 email.' : `Sent ${n} emails.`),
+		partial: (n: number) =>
+			n === 1
+				? '1 could not be sent and is still in the pile.'
+				: `${n} could not be sent and are still in the pile.`,
+		failed: 'Could not send the pile.'
 	},
 
+	/* Everybody who signed up. */
 	register: {
-		title: 'Register',
-		tabs: { people: 'People', teams: 'Teams' },
 		all: 'All',
-		review: 'Review',
-		search: 'Search name or email',
+		/* The status filters. Parked or sent is in the pill on each row. */
+		standings: {
+			PENDING: 'Waiting',
+			ACCEPTED: 'Accepted',
+			AMBIGUOUS: 'Ambiguous',
+			DECLINED: 'Declined',
+			VERIFIED: 'Verified',
+			REJECTED: 'Turned down',
+			DRAFT: 'Draft'
+		},
+		search: 'Name, email, degree or team',
 		searchLabel: 'Search applicants',
-		counts: 'Showing {shown} of {total}',
+		anyField: 'Any field',
+		anyUniversity: 'Any university',
+		anyTeam: 'Any team situation',
+		inTeam: 'In a team',
+		solo: 'Without a team',
+		undecided: 'Not said yet',
+		fieldLabel: 'Field',
+		universityLabel: 'University',
+		teamLabel: 'Team situation',
+		counts: (shown: number, total: number) => `${shown} of ${total}`,
 		sortBy: 'Sort by {column}',
-		empty: 'Nobody matches those filters.',
-		emptyBody: 'Clear the search or pick a different status.',
+		empty: 'Nobody matches these filters.',
 		clear: 'Clear filters',
 		loading: 'Loading the register',
 		failed: 'Could not load the register.',
 		columns: {
 			name: 'Name',
-			email: 'Email',
-			status: 'Status',
 			university: 'University',
 			degree: 'Degree',
-			submitted: 'Submitted',
 			year: 'Year',
 			team: 'Team',
-			votes: 'Votes'
+			status: 'Status',
+			votes: 'Votes',
+			submitted: 'Sent'
 		},
-		noProfile: 'No application yet.',
-		selectHint: 'Pick somebody to see their application.',
-		close: 'Close',
 		teams: {
 			empty: 'No teams yet.',
 			emptyBody: 'Teams appear here as verified participants create or join them.',
-			code: 'Join code',
-			leader: 'Leader',
-			members: 'Members',
-			none: 'nobody yet',
 			delete: 'Delete team',
 			confirmDelete: 'Delete "{name}"? Its members go back to having no team.',
 			deleteFailed: 'Could not delete the team.'
 		}
+	},
+
+	/* The spreadsheet of everybody, from the Everyone view. */
+	exporting: {
+		button: 'Download Excel',
+		working: 'Preparing',
+		hint: 'Everybody and every answer, with teams, in one .xlsx',
+		failed: 'Could not build the spreadsheet.',
+		filename: (day: string) => `datathon-applications-${day}.xlsx`,
+		sheets: { people: 'Applicants', teams: 'Teams' },
+		columns: {
+			id: 'Account id',
+			email: 'Account email',
+			standing: 'Standing',
+			status: 'Status (raw)',
+			submitted: 'Sent at',
+			created: 'Signed up at',
+			for: 'Votes for',
+			against: 'Votes against',
+			mine: 'Your vote',
+			team: 'Team',
+			teamCode: 'Team code',
+			teamRole: 'Team role',
+			teamSize: 'Team size',
+			discord: 'Teammates standing differently',
+			joining: 'Joining as',
+			field: 'Field (estimated from degree)',
+			cv: 'CV attached',
+			privacyVersion: 'Privacy policy version',
+			members: 'Members',
+			leader: 'Leader',
+			standings: 'Standings',
+			agreed: 'All on one side'
+		},
+		roles: { leader: 'Leader', member: 'Member' },
+		yes: 'Yes',
+		no: 'No'
+	},
+
+	/* `degree_field`, which the server fills from the free-text degree. */
+	fields: {
+		DATA_AI: 'Data & AI',
+		SOFTWARE: 'Software',
+		MATHS_STATS: 'Maths & stats',
+		ENGINEERING: 'Engineering',
+		BUSINESS: 'Business',
+		OTHER: 'Other'
 	},
 
 	/* The fold at the foot of every staff list longer than LIST_PREVIEW. */
@@ -193,10 +341,9 @@ export const admin = {
 	},
 
 	applicant: {
-		openCV: 'Open CV',
 		noName: 'No name given',
-		submitted: 'Submitted',
-		notSubmitted: 'Not submitted',
+		noProfile: 'No application yet.',
+		notSubmitted: 'Not sent',
 		fallbackMissing: '-'
 	},
 
