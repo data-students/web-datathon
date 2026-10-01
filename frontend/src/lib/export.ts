@@ -8,8 +8,8 @@
  * without touching this file, and answers read as the words the applicant was
  * shown rather than as stored keys.
  *
- * What it leaves out, on purpose: who cast which vote (staff votes are counted,
- * not attributed), and the CV itself, which is a protected file whose links
+ * What it leaves out, on purpose: who cast which vote (staff votes are counted
+ * and their notes listed, never attributed), and the CV itself, which is a protected file whose links
  * expire within minutes. The export says whether there is one.
  */
 
@@ -21,6 +21,7 @@ import {
 	standingOf,
 	teamDiscord,
 	teammatesOf,
+	Vote,
 	type Person
 } from '$lib/config/review';
 import { MAX_TEAM_SIZE } from '$lib/config/teams';
@@ -42,6 +43,13 @@ const stamp = (value: string | undefined): string => {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+/** The reasons given on one side of the vote, one per line. */
+const notesOn = (person: Person, side: Vote): string =>
+	person.votes.notes
+		.filter((note) => note.vote === side)
+		.map((note) => note.text)
+		.join('\n');
+
 /** The form's questions, minus what is only ever told, never asked. */
 const questions = registrationFields.filter((field) => field.kind !== 'notice');
 
@@ -56,6 +64,8 @@ function applicants(people: Person[], byId: Map<string, Person>, form: Form): Sh
 		c.for,
 		c.against,
 		c.mine,
+		c.notesFor,
+		c.notesAgainst,
 		c.team,
 		c.teamCode,
 		c.teamRole,
@@ -87,6 +97,8 @@ function applicants(people: Person[], byId: Map<string, Person>, form: Form): Sh
 			person.votes.for,
 			person.votes.against,
 			person.votes.mine ? admin.queue.votes[person.votes.mine] : '',
+			notesOn(person, Vote.FOR),
+			notesOn(person, Vote.AGAINST),
 			team?.name ?? '',
 			team?.code ?? '',
 			team ? (team.leader === person.user.id ? x.roles.leader : x.roles.member) : '',

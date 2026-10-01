@@ -14,6 +14,13 @@ import type {
 import { noVotes, Vote, type Person, type Pile, type Tally } from '$lib/config/review';
 
 /**
+ * A vote row with its note. `note` arrives with the 1790001100 migration;
+ * `pocketbase-types.ts` picks it up on the next `bun run typegen`, after which
+ * this intersection only restates what the generated type says.
+ */
+type VoteRow = ReviewVotesResponse & { note?: string };
+
+/**
  * Everyone who signed up, with their profile, the votes on them and the team
  * they are in — and the teams themselves, which the overview lists.
  *
@@ -26,7 +33,7 @@ export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResp
 	const [users, profiles, votes, teams] = await Promise.all([
 		pb.collection('users').getFullList<UsersResponse>({ sort: 'created' }),
 		pb.collection('profiles').getFullList<ProfilesResponse>(),
-		pb.collection('review_votes').getFullList<ReviewVotesResponse>(),
+		pb.collection('review_votes').getFullList<VoteRow>(),
 		pb.collection('teams').getFullList<TeamsResponse>({ sort: 'name' })
 	]);
 
@@ -38,17 +45,19 @@ export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResp
 	const byUid = new Map(profiles.map((profile) => [profile.uid, profile]));
 	const tallies = new Map<string, Tally>();
 	for (const vote of votes) {
-		const tally = tallies.get(vote.applicant) ?? { ...noVotes };
+		const tally = tallies.get(vote.applicant) ?? noVotes();
 		if (vote.vote === Vote.FOR) tally.for++;
 		else tally.against++;
 		if (vote.reviewer === me) tally.mine = vote.vote;
+		if (vote.note)
+			tally.notes.push({ vote: vote.vote, text: vote.note, mine: vote.reviewer === me });
 		tallies.set(vote.applicant, tally);
 	}
 
 	const people = users.map((user) => ({
 		user,
 		profile: byUid.get(user.id) ?? null,
-		votes: tallies.get(user.id) ?? noVotes,
+		votes: tallies.get(user.id) ?? noVotes(),
 		team: teamOf.get(user.id) ?? null
 	}));
 	return { people, teams };
@@ -60,22 +69,34 @@ interface VoteResult {
 	for: number;
 	against: number;
 	vote: Vote | '';
+	note: string;
 }
 
 /**
  * Casts, changes or (with `null`) takes back the signed-in reviewer's vote,
  * and returns the person as the server now has them. The pool they land in
  * comes back from the server rather than being guessed here.
+ *
+ * `note` is the reviewer's reason. Left out, the note already on the vote
+ * stays; taking the vote back takes the note with it.
  */
-export async function castVote(person: Person, vote: Vote | null): Promise<Person> {
+export async function castVote(person: Person, vote: Vote | null, note?: string): Promise<Person> {
 	const result = await pb.send<VoteResult>(`/api/applications/${person.user.id}/vote`, {
 		method: 'POST',
-		body: { vote: vote ?? '' }
+		body: note === undefined ? { vote: vote ?? '' } : { vote: vote ?? '', note }
 	});
+	const others = person.votes.notes.filter((n) => !n.mine);
+	const mine =
+		result.vote && result.note ? [{ vote: result.vote, text: result.note, mine: true }] : [];
 	return {
 		...person,
 		user: { ...person.user, status: result.status },
-		votes: { for: result.for, against: result.against, mine: result.vote || null }
+		votes: {
+			for: result.for,
+			against: result.against,
+			mine: result.vote || null,
+			notes: [...others, ...mine]
+		}
 	};
 }
 

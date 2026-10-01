@@ -27,6 +27,7 @@
 	import MyVote from './MyVote.svelte';
 	import TeamWarning from './TeamWarning.svelte';
 	import VoteTally from './VoteTally.svelte';
+	import VoteNotes from './VoteNotes.svelte';
 
 	let {
 		people,
@@ -162,6 +163,11 @@
 							<span>{person.team?.name ?? admin.queue.withoutTeam}</span>
 							<TeamWarning discord={teamDiscord(person, byId)} />
 						</span>
+						{#if person.votes.notes.length}
+							<div class="col-span-2 mt-1">
+								<VoteNotes notes={person.votes.notes} compact />
+							</div>
+						{/if}
 					</li>
 				{:else}
 					<li class="px-4 py-6 text-center text-[0.84375rem] text-ink-muted">

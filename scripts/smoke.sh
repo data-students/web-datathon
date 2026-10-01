@@ -233,7 +233,11 @@ check "a lone vote for parks an acceptance" ACCEPTED "$(status_of "$USER_ID")"
 check "nothing is mailed while a decision is parked" no "$(mailed draft@datathon.test "tens plaça")"
 
 # A vote is its caster's to change until the batch goes out.
+check "a vote can carry a note" "strong motivation" \
+	"$(code -X POST "$PB/api/applications/$USER_ID/vote" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"vote":"FOR","note":"  strong motivation "}' >/dev/null; json 'd["note"]' </tmp/smoke-body.json)"
 check "a vote can be changed" 200 "$(vote "$USER_ID" AGAINST)"
+check "changing the vote keeps its note" "strong motivation" "$(json 'd["note"]' </tmp/smoke-body.json)"
 check "a lone vote against parks a refusal" DECLINED "$(status_of "$USER_ID")"
 check "a vote can be taken back" 200 "$(vote "$USER_ID" "")"
 check "with no votes left the application is back in the queue" PENDING "$(status_of "$USER_ID")"

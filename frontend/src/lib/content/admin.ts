@@ -103,7 +103,7 @@ export const admin = {
 	review: {
 		title: 'Applications',
 		views: { queue: 'Review', everyone: 'Everyone', pool: 'Ready to send' },
-		keys: 'A for · D against · ← → move · 1–4 teammate · C CV · / find'
+		keys: 'A for · D against · N note · ← → move · 1–4 teammate · C CV · / find'
 	},
 
 	queue: {
@@ -129,10 +129,6 @@ export const admin = {
 			voted: 'is outside your queue because you already voted.'
 		},
 		back: 'Back to queue',
-		sofar: (others: number, against: number) =>
-			others || against
-				? `Others: ${others} for, ${against} against.`
-				: 'Nobody else has voted yet.',
 		closed: {
 			DRAFT: 'Nothing to vote on until the form is sent.',
 			sent: 'Already sent. Votes are closed.'
@@ -206,6 +202,18 @@ export const admin = {
 		newTab: 'Open in a new tab',
 		loading: 'Loading the CV',
 		failed: 'Could not load the CV.'
+	},
+
+	/* A reviewer's reason for their vote. Staff read them; applicants never do. */
+	notes: {
+		label: 'Your note',
+		placeholder: 'Why for or against? Only staff read this.',
+		unsaved: 'Saved when you vote',
+		saved: 'Note saved',
+		failed: 'Could not save your note.',
+		title: 'Staff notes',
+		you: 'You',
+		side: { FOR: 'For', AGAINST: 'Against' }
 	},
 
 	/* Where the votes put people. Each pile is sent on its own. */
@@ -314,6 +322,8 @@ export const admin = {
 			field: 'Field (estimated from degree)',
 			cv: 'CV attached',
 			privacyVersion: 'Privacy policy version',
+			notesFor: 'Notes for',
+			notesAgainst: 'Notes against',
 			members: 'Members',
 			leader: 'Leader',
 			standings: 'Standings',
