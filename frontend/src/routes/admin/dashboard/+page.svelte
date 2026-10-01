@@ -26,6 +26,7 @@
 	import { loadPeople } from '$lib/review';
 	import {
 		daysToEvent,
+		fields,
 		funnel,
 		levels,
 		reviewerProgress,
@@ -77,6 +78,7 @@
 	const paceTotal = $derived(pace.reduce((sum, day) => sum + day.n, 0));
 	const me = $derived(reviewerProgress(people));
 	const places = $derived(universities(people, TOP_UNIVERSITIES));
+	const fieldRows = $derived(fields(people));
 	const levelRows = $derived(levels(people));
 	const yearRows = $derived(years(people));
 	const yearMax = $derived(Math.max(1, ...yearRows.map((row) => row.n)));
@@ -257,7 +259,7 @@
 						{#if me.ready}
 							<li class="py-2.5">
 								<a
-									href="/admin/review"
+									href="/admin/review?view=pool"
 									class="inline-flex items-center gap-1.5 text-teal-700 hover:underline"
 								>
 									{o.ready(me.ready)}
@@ -299,6 +301,15 @@
 						{#if places.rest}
 							<p class="mt-3 text-[0.8125rem] text-ink-muted">{o.others(places.rest)}</p>
 						{/if}
+
+						<!-- The server's reading of the degree each applicant typed. -->
+						<h3 class="mt-8 text-[0.9375rem] font-medium">{o.studying}</h3>
+						<div class="mt-4">
+							<BarList
+								rows={fieldRows}
+								label={(key) => admin.fields[key as keyof typeof admin.fields] ?? key}
+							/>
+						</div>
 					</div>
 
 					<div class="flex flex-col gap-8">

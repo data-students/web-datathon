@@ -1,81 +1,75 @@
 <script lang="ts">
 	/**
-	 * Where applications are decided: your queue, the pool, and everybody.
+	 * Where applications are decided, in three views over the same people.
 	 *
-	 * Every reviewer votes on every application, and the votes decide the pool:
-	 * one vote for is an acceptance, and with none for, one against is a
-	 * refusal (`poolFor` in `status.go` owns that rule). Reviewing runs for
-	 * weeks and every applicant has to hear on the same day, so nothing is sent
-	 * when a vote is cast; one dispatch at the end mails the lot. That is what
-	 * the screen is shaped around:
+	 * - **Review.** The reviewer's queue down the left, one application in the
+	 *   middle, the vote pinned underneath. Teammates sit in the record's header,
+	 *   and the queue is worked a team at a time, because friends apply together
+	 *   and accepting most of a group without noticing is the mistake to avoid.
+	 * - **Everyone.** Every account, to look somebody up without losing your
+	 *   place. A row opens that person here.
+	 * - **Ready to send.** The accepted, ambiguous and declined piles. Accepted
+	 *   and declined are each sent on their own; ambiguous cannot be sent.
 	 *
-	 * - **Your queue, not the queue.** It holds every unsent application *you*
-	 *   have not voted on, oldest submission first, whether or not somebody
-	 *   else already has. A colleague's vote does not take anyone off your list.
-	 * - **Two buttons.** The job has two answers, and moving on is what the
-	 *   arrows are for.
-	 * - **No confirmation step.** Nothing is sent, so nothing needs guarding. A
-	 *   vote is a keystroke and a mistake is another keystroke, from the pool.
-	 * - **The register is here.** Deciding constantly raises "did we already
-	 *   turn her down?", and answering it in another tab loses your place.
+	 * Votes are private until a pile is sent, so voting has no confirmation step:
+	 * a vote is a keystroke, it moves you on, and a mistake is the Undo beside
+	 * the confirmation or another keystroke. Rules live in `$lib/config/review`
+	 * and the server, never here.
 	 *
-	 * `?id=` opens the queue at one person, which is how the dashboard hands an
-	 * application over.
+	 * `?id=` opens one application and `?view=` one of the three views, which is
+	 * how the overview hands work over.
 	 */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { pb } from '$lib/utils/pocketbase';
-	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import { admin } from '$lib/content/admin';
 	import {
-		awaitsMyVote,
-		bySubmission,
 		isParked,
-		previewOf,
-		teammatesOf,
+		isSplit,
+		isUnsent,
+		nameOf,
+		reviewQueue,
 		Vote,
-		type Person
+		type Person,
+		type Pile
 	} from '$lib/config/review';
-	import { castVote, loadPeople } from '$lib/review';
+	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import { castVote, dispatchPile, loadPeople } from '$lib/review';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Applicant from '$lib/components/admin/Applicant.svelte';
-	import MyVote from '$lib/components/admin/MyVote.svelte';
-	import ShowMore from '$lib/components/admin/ShowMore.svelte';
-	import StatusMark from '$lib/components/admin/StatusMark.svelte';
+	import QueueRail from '$lib/components/admin/QueueRail.svelte';
+	import TeamRow from '$lib/components/admin/TeamRow.svelte';
 	import Register from '$lib/components/admin/Register.svelte';
-	import VoteTally from '$lib/components/admin/VoteTally.svelte';
+	import Piles from '$lib/components/admin/Piles.svelte';
+	import CvSheet from '$lib/components/admin/CvSheet.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
+
+	type View = 'queue' | 'everyone' | 'pool';
+	const VIEWS: View[] = ['queue', 'everyone', 'pool'];
 
 	let people = $state<Person[]>([]);
 	let loading = $state(true);
-	let saving = $state(false);
-	let sending = $state(false);
+	let busy = $state(false);
 	let error = $state('');
-	let notice = $state('');
+	let view = $state<View>('queue');
+	/** Position in the queue. */
 	let at = $state(0);
-
-	/** Everything waiting on this reviewer's vote, oldest submission first. */
-	const queue = $derived(people.filter(awaitsMyVote).sort(bySubmission));
-	const current = $derived(queue[at] ?? null);
-	const total = $derived(queue.length);
+	/** Somebody opened from outside the queue, shown in its place. */
+	let peek = $state<string | null>(null);
+	/** Voted on during this visit, and so kept in the queue. */
+	let kept = $state(new Set<string>());
+	let cvOpen = $state(false);
+	let search = $state<HTMLInputElement | null>(null);
+	let scroller = $state<HTMLElement | null>(null);
 
 	const byId = $derived(new Map(people.map((person) => [person.user.id, person])));
-	/** The current applicant's teammates, themselves excluded. */
-	const teammates = $derived(
-		current?.team
-			? teammatesOf(current.team, byId).filter((person) => person.user.id !== current.user.id)
-			: []
+	const queue = $derived(reviewQueue(people, kept));
+	const unsent = $derived(people.filter((person) => isUnsent(person.user.status)).length);
+	const left = $derived(people.filter((p) => isUnsent(p.user.status) && !p.votes.mine).length);
+	/** Everybody in one of the three piles. */
+	const piled = $derived(people.filter((p) => isParked(p.user.status) || isSplit(p)).length);
+	const current = $derived(
+		peek ? (byId.get(peek) ?? null) : (queue[Math.min(at, queue.length - 1)] ?? null)
 	);
-
-	/** Open the queue at a teammate, if they are still in it. */
-	function openInQueue(id: string) {
-		const index = queue.findIndex((person) => person.user.id === id);
-		if (index >= 0) at = index;
-	}
-
-	const pool = $derived(people.filter((person) => isParked(person.user.status)).sort(bySubmission));
-	const accepted = $derived(pool.filter((p) => p.user.status === UsersStatusOptions.ACCEPTED));
-	const declined = $derived(pool.filter((p) => p.user.status === UsersStatusOptions.DECLINED));
 
 	async function load() {
 		loading = true;
@@ -93,385 +87,371 @@
 		load();
 	});
 
-	// A `?id=` from the dashboard opens the queue on that application. It is
-	// cleared once honoured so a later refresh does not jump back to it.
+	// `?view=` and `?id=` are honoured once, then cleared, so a refresh does not
+	// jump back to them.
 	$effect(() => {
-		const wanted = page.url.searchParams.get('id');
-		if (!wanted || loading) return;
-		const index = queue.findIndex((person) => person.user.id === wanted);
-		if (index >= 0) at = index;
+		const params = page.url.searchParams;
+		const wanted = params.get('view') as View | null;
+		const id = params.get('id');
+		if (loading || (!wanted && !id)) return;
+		if (wanted && VIEWS.includes(wanted)) view = wanted;
+		if (id) open(id);
 		goto('/admin/review', { replaceState: true, noScroll: true, keepFocus: true });
 	});
 
+	/** Open somebody in the review view: in the queue if they are in it. */
+	function open(id: string) {
+		view = 'queue';
+		const index = queue.findIndex((person) => person.user.id === id);
+		if (index >= 0) {
+			at = index;
+			peek = null;
+		} else peek = id;
+		scroller?.scrollTo({ top: 0 });
+	}
+
+	function move(by: number) {
+		if (!queue.length) return;
+		peek = null;
+		at = Math.max(0, Math.min(queue.length - 1, at + by));
+		scroller?.scrollTo({ top: 0 });
+	}
+
+	/* ---- the confirmation line, with its undo ---- */
+	let notice = $state<{ text: string; undo?: () => void } | null>(null);
+	let noticeTimer: ReturnType<typeof setTimeout>;
+	function say(text: string, undo?: () => void) {
+		notice = { text, undo };
+		clearTimeout(noticeTimer);
+		noticeTimer = setTimeout(() => (notice = null), 5000);
+	}
+
 	/**
-	 * Casts, changes or takes back this reviewer's vote. The pool the person
-	 * lands in comes back from the server, which derives it from everybody's
-	 * votes; the screen never decides it.
+	 * Casts, changes or takes back this reviewer's vote. Where the person lands
+	 * comes back from the server. From the queue, a cast vote moves on to the
+	 * next person still waiting; taking a vote back stays put.
 	 */
-	async function vote(person: Person, choice: Vote | null) {
-		if (saving) return;
-		saving = true;
+	async function vote(person: Person, choice: Vote | null, { advance = true } = {}) {
+		if (busy || !isUnsent(person.user.status)) return;
+		const before = person.votes.mine;
+		const from = { at, peek };
+		busy = true;
 		error = '';
-		notice = '';
 		try {
 			const updated = await castVote(person, choice);
-			people = people.map((candidate) =>
-				candidate.user.id === updated.user.id ? updated : candidate
-			);
-			// The queue shrank under the pointer; stay in range rather than
-			// falling off the end of it.
-			if (at >= queue.length) at = Math.max(0, queue.length - 1);
+			people = people.map((p) => (p.user.id === updated.user.id ? updated : p));
+			kept = new Set(kept).add(person.user.id);
+
+			const name = nameOf(person).split(/[\s@]/)[0];
+			const done = admin.queue.done;
+			say(choice ? done[choice](name) : done.none(name), () => {
+				at = from.at;
+				peek = from.peek;
+				vote(updated, before, { advance: false });
+			});
+
+			if (choice && advance && !peek && view === 'queue') {
+				const index = queue.findIndex((p) => p.user.id === person.user.id);
+				const next = queue.findIndex((p, i) => i > index && !p.votes.mine);
+				at = next >= 0 ? next : Math.min(index + 1, queue.length - 1);
+				scroller?.scrollTo({ top: 0 });
+			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : admin.queue.decisionFailed;
 		} finally {
-			saving = false;
+			busy = false;
 		}
 	}
 
-	async function dispatch() {
-		const message = admin.pool.confirm
-			.replace('{accepted}', String(accepted.length))
-			.replace('{declined}', String(declined.length));
-		if (!confirm(message)) return;
-
-		sending = true;
+	async function send(pile: Pile) {
+		busy = true;
 		error = '';
-		notice = '';
 		try {
-			const result = await pb.send<{ verified: number; rejected: number; failed: number }>(
-				'/api/applications/dispatch',
-				{ method: 'POST' }
+			const result = await dispatchPile(pile);
+			say(
+				admin.pool.sent(result.sent) +
+					(result.failed ? ' ' + admin.pool.partial(result.failed) : '')
 			);
-			notice = admin.pool.sent
-				.replace('{verified}', String(result.verified))
-				.replace('{rejected}', String(result.rejected));
-			if (result.failed) {
-				notice += ' ' + admin.pool.partial.replace('{failed}', String(result.failed));
-			}
+			busy = false;
 			await load();
 		} catch (e) {
 			error = e instanceof Error ? e.message : admin.pool.failed;
 		} finally {
-			sending = false;
+			busy = false;
 		}
-	}
-
-	function move(by: number) {
-		if (total < 2) return;
-		at = (at + by + total) % total;
 	}
 
 	function onKey(event: KeyboardEvent) {
+		if (event.key === 'Escape' && cvOpen) {
+			cvOpen = false;
+			return;
+		}
 		const target = event.target as HTMLElement | null;
 		if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		if (!current) return;
+		if (event.metaKey || event.ctrlKey || event.altKey || view !== 'queue') return;
 
 		const key = event.key.toLowerCase();
-		if (key === 'a') vote(current, Vote.FOR);
-		else if (key === 'd') vote(current, Vote.AGAINST);
-		else if (event.key === 'ArrowRight') move(1);
-		else if (event.key === 'ArrowLeft') move(-1);
-		else return;
+		if (key === 'escape' && peek) peek = null;
+		else if (key === 'a' && current)
+			vote(current, current.votes.mine === Vote.FOR ? null : Vote.FOR);
+		else if (key === 'd' && current)
+			vote(current, current.votes.mine === Vote.AGAINST ? null : Vote.AGAINST);
+		else if (key === 'arrowright' || key === 'j') move(1);
+		else if (key === 'arrowleft' || key === 'k') move(-1);
+		else if (key === 'c' && current?.profile?.cv) cvOpen = !cvOpen;
+		else if (key === '/') search?.focus();
+		else if (/^[1-4]$/.test(key) && current?.team) {
+			const id = [current.team.leader, ...(current.team.team_members ?? [])][Number(key) - 1];
+			if (id) open(id);
+		} else return;
 		event.preventDefault();
 	}
 
-	const choices: { value: Vote; tone: string }[] = [
-		{
-			value: Vote.FOR,
-			tone: 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600'
-		},
-		{
-			value: Vote.AGAINST,
-			tone: 'border-danger/40 text-danger hover:border-danger hover:bg-danger/5'
-		}
-	];
+	/** Why a record opened from outside the queue is not in it. */
+	const outside = (person: Person) =>
+		person.user.status === UsersStatusOptions.DRAFT
+			? admin.queue.outside.DRAFT
+			: isUnsent(person.user.status)
+				? admin.queue.outside.voted
+				: admin.queue.outside.sent;
 
-	const nameOf = (person: Person) => person.profile?.name || person.user.email;
+	const closed = (person: Person) =>
+		person.user.status === UsersStatusOptions.DRAFT
+			? admin.queue.closed.DRAFT
+			: admin.queue.closed.sent;
 
-	/** Which halves of the pool are unfolded, by label. */
-	let poolOpen = $state<Record<string, boolean>>({});
-
-	const groups = $derived([
-		{ rows: accepted, label: admin.pool.accepted },
-		{ rows: declined, label: admin.pool.declined }
-	]);
+	const counts = $derived({ queue: left, everyone: people.length, pool: piled });
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<AdminShell title={admin.queue.title}>
-	{#snippet actions()}
-		{#if !loading && total > 0}
-			<p class="text-[0.875rem] text-ink-muted tabular-nums">
-				{admin.queue.position.replace('{n}', String(at + 1)).replace('{total}', String(total))}
-			</p>
-		{/if}
-		<button
-			type="button"
-			onclick={load}
-			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+<AdminShell title={admin.review.title} bare>
+	<div class="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-3.5rem)]">
+		<div
+			class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border-subtle bg-surface-raised px-4 pt-3 sm:px-6"
 		>
-			{admin.queue.refresh}
-		</button>
-	{/snippet}
-
-	{#if error}
-		<p
-			class="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-[0.875rem] text-danger"
-			role="alert"
-		>
-			<Icon name="alert" size="1.1rem" />
-			{error}
-			<button type="button" onclick={load} class="underline underline-offset-2">
-				{admin.queue.retry}
-			</button>
-		</p>
-	{/if}
-
-	{#if notice}
-		<p
-			role="status"
-			class="mb-5 flex items-center gap-3 rounded-md border border-teal-700/30 bg-teal-700/5 px-4 py-3 text-[0.875rem] text-teal-700"
-		>
-			<Icon name="check" size="1.1rem" />
-			{notice}
-		</p>
-	{/if}
-
-	<!-- 1. The queue -->
-	{#if loading}
-		<!-- A skeleton of the record that is coming, not a spinner over nothing. -->
-		<div class="rounded-lg border border-border-subtle bg-surface-raised p-6" aria-busy="true">
-			<span class="sr-only">{admin.queue.loading}</span>
-			<div class="h-6 w-56 animate-pulse rounded bg-border-subtle"></div>
-			<div class="mt-3 h-4 w-72 animate-pulse rounded bg-border-subtle"></div>
-			<div class="mt-8 grid gap-5 sm:grid-cols-2">
-				{#each Array(8), i (i)}
-					<div>
-						<div class="h-3 w-20 animate-pulse rounded bg-border-subtle"></div>
-						<div class="mt-2 h-4 w-40 animate-pulse rounded bg-border-subtle"></div>
-					</div>
-				{/each}
-			</div>
-		</div>
-	{:else if !current}
-		<div class="rounded-lg border border-border-subtle bg-surface-raised p-10 text-center">
-			<span
-				class="inline-flex size-11 items-center justify-center rounded-full bg-teal-700/10 text-teal-700"
+			<h1 class="mb-3 text-[1.25rem] font-medium tracking-[-0.02em]">{admin.review.title}</h1>
+			<div
+				role="tablist"
+				aria-label={admin.review.title}
+				class="flex gap-0.5 self-end overflow-x-auto"
 			>
-				<Icon name="check" size="1.4rem" />
-			</span>
-			<h2 class="mt-4 text-[1.125rem] font-medium">{admin.queue.empty}</h2>
-			<p class="mx-auto mt-2 max-w-[42ch] text-[0.9375rem] leading-[1.5] text-ink-muted">
-				{admin.queue.emptyBody}
-			</p>
-		</div>
-	{:else}
-		<div class="grid items-start gap-6 lg:grid-cols-[1fr_19rem]">
-			<Applicant user={current.user} profile={current.profile} />
-
-			<aside class="lg:sticky lg:top-20">
-				<div class="rounded-lg border border-border-subtle bg-surface-raised p-5">
-					<!-- Who they came with. Friends apply together, and this is what lets
-					     a reviewer take a group together rather than split it. -->
-					<div class="mb-4 border-b border-border-subtle pb-4">
-						<div class="flex items-baseline justify-between gap-3">
-							<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
-								{admin.queue.team}
-							</h2>
-							{#if current.team}
-								<span class="truncate text-[0.875rem] font-medium">{current.team.name}</span>
-							{/if}
-						</div>
-						{#if current.team}
-							{#if teammates.length}
-								<ul class="mt-3 flex flex-col gap-2">
-									{#each teammates as mate (mate.user.id)}
-										{@const queued = awaitsMyVote(mate)}
-										<li class="flex items-center gap-2.5 text-[0.875rem]">
-											<StatusMark status={mate.user.status} />
-											{#if queued}
-												<button
-													type="button"
-													onclick={() => openInQueue(mate.user.id)}
-													title={admin.queue.teammateInQueue}
-													class="min-w-0 truncate text-left underline decoration-border-subtle underline-offset-2 hover:decoration-current"
-												>
-													{nameOf(mate)}
-												</button>
-											{:else}
-												<span class="min-w-0 truncate">{nameOf(mate)}</span>
-											{/if}
-											<span class="ml-auto"><VoteTally votes={mate.votes} /></span>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						{:else}
-							<p class="mt-2 text-[0.875rem] text-ink-muted">
-								{current.profile?.participation === 'SOLO' ? admin.queue.solo : admin.queue.noTeam}
-							</p>
-						{/if}
-					</div>
-
-					<!-- What colleagues have said so far. It is here rather than hidden
-					     because the rule is "one advocate is enough": knowing somebody
-					     already vouched for an application is part of reading it. -->
-					<div
-						class="mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-4"
-					>
-						<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
-							{admin.queue.sofar}
-						</h2>
-						<VoteTally votes={current.votes} />
-					</div>
-
-					<h2 class="text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase">
-						{admin.queue.decide}
-					</h2>
-
-					<div class="mt-3 flex flex-col gap-2.5">
-						{#each choices as choice (choice.value)}
-							<div>
-								<button
-									type="button"
-									disabled={saving}
-									onclick={() => vote(current, choice.value)}
-									class="w-full rounded-md border px-3 py-2.5 text-[0.9375rem] transition-colors duration-150 disabled:opacity-60 {choice.tone}"
-								>
-									{admin.queue.votes[choice.value]}
-								</button>
-								<p class="mt-1.5 text-[0.8125rem] leading-[1.4] text-ink-muted">
-									{admin.queue.voteHints[choice.value]}
-								</p>
-							</div>
-						{/each}
-					</div>
-
-					<p
-						class="mt-5 border-t border-border-subtle pt-4 text-[0.8125rem] leading-[1.45] text-ink-muted"
-					>
-						{admin.queue.reversible}
-					</p>
-
-					{#if total > 1}
-						<!-- Moving on is navigation, not a decision, so it reads as
-						     navigation: two arrows, no verb. -->
-						<div class="mt-4 flex gap-2">
-							<button
-								type="button"
-								onclick={() => move(-1)}
-								class="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-border-subtle px-3 py-2 text-[0.875rem] text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:bg-surface hover:text-ink"
-							>
-								<Icon name="arrow-right" size="0.9rem" class="rotate-180" />
-								{admin.queue.prev}
-							</button>
-							<button
-								type="button"
-								onclick={() => move(1)}
-								class="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-border-subtle px-3 py-2 text-[0.875rem] text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:bg-surface hover:text-ink"
-							>
-								{admin.queue.next}
-								<Icon name="arrow-right" size="0.9rem" />
-							</button>
-						</div>
-					{/if}
-				</div>
-
-				<p class="mt-3 px-1 text-[0.75rem] leading-[1.5] text-ink-muted">
-					{admin.queue.shortcuts}
-				</p>
-			</aside>
-		</div>
-	{/if}
-
-	<!-- 2. The pool -->
-	{#if !loading}
-		<section class="mt-10">
-			<div class="flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<h2 class="text-[1.125rem] font-medium">{admin.pool.title}</h2>
-					<p class="measure mt-1 text-[0.875rem] leading-[1.5] text-ink-muted">
-						{admin.pool.body}
-					</p>
-				</div>
-
-				{#if pool.length}
+				{#each VIEWS as key (key)}
 					<button
 						type="button"
-						disabled={sending}
-						onclick={dispatch}
-						class="rounded-md border border-ink bg-ink px-4 py-2.5 text-[0.9375rem] text-white transition-colors duration-150 hover:bg-graphite disabled:opacity-60"
+						role="tab"
+						aria-selected={view === key}
+						onclick={() => (view = key)}
+						class="border-b-2 border-transparent px-3 pt-2 pb-2.5 text-[0.875rem] whitespace-nowrap text-ink-muted transition-colors duration-150 hover:text-ink aria-selected:border-ink aria-selected:text-ink"
 					>
-						{sending
-							? admin.pool.sending
-							: pool.length === 1
-								? admin.pool.sendOne
-								: admin.pool.send.replace('{n}', String(pool.length))}
-					</button>
-				{/if}
-			</div>
-
-			{#if !pool.length}
-				<div
-					class="mt-4 rounded-lg border border-dashed border-border-subtle px-5 py-8 text-center"
-				>
-					<p class="text-[0.9375rem] font-medium">{admin.pool.empty}</p>
-					<p class="mt-1 text-[0.875rem] text-ink-muted">{admin.pool.emptyBody}</p>
-				</div>
-			{:else}
-				<div class="mt-4 grid gap-4 lg:grid-cols-2">
-					{#each groups as group (group.label)}
-						<div class="rounded-lg border border-border-subtle bg-surface-raised">
-							<h3
-								class="flex items-center gap-2 border-b border-border-subtle px-4 py-3 text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase"
+						{admin.review.views[key]}
+						{#if !loading}
+							<span
+								class="ml-1.5 rounded-full px-1.5 py-px text-[0.75rem] tabular-nums {view === key
+									? 'bg-ink text-white'
+									: 'bg-paper-sunk text-ink-muted'}">{counts[key]}</span
 							>
-								{group.label}
-								<span class="tabular-nums">{group.rows.length}</span>
-							</h3>
-							<ul>
-								{#each previewOf(group.rows, !!poolOpen[group.label]) as person (person.user.id)}
-									<li
-										class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-2.5 last:border-0"
-									>
-										<span class="min-w-0 flex-1 truncate text-[0.875rem]">{nameOf(person)}</span>
-										<VoteTally votes={person.votes} />
-										<MyVote
-											mine={person.votes.mine}
-											disabled={saving}
-											onvote={(choice) => vote(person, choice)}
-										/>
-									</li>
-								{:else}
-									<li class="px-4 py-5 text-center text-[0.875rem] text-ink-muted">
-										{admin.pool.groupEmpty}
-									</li>
-								{/each}
-							</ul>
-							<ShowMore
-								total={group.rows.length}
-								bind:expanded={
-									() => !!poolOpen[group.label],
-									(open) => (poolOpen = { ...poolOpen, [group.label]: open })
-								}
-								class="border-t border-border-subtle"
-							/>
-						</div>
+						{/if}
+					</button>
+				{/each}
+			</div>
+			<div class="mb-3 ml-auto flex items-center gap-4">
+				{#if view === 'queue'}
+					<p class="hidden text-[0.75rem] text-ink-muted xl:block">{admin.review.keys}</p>
+				{/if}
+				<button
+					type="button"
+					onclick={load}
+					disabled={loading}
+					class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.8125rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+				>
+					{admin.queue.refresh}
+				</button>
+			</div>
+		</div>
+
+		{#if error}
+			<p
+				class="flex flex-wrap items-center gap-3 border-b border-danger/30 bg-danger/5 px-4 py-2.5 text-[0.875rem] text-danger sm:px-6"
+				role="alert"
+			>
+				<Icon name="alert" size="1.05rem" />
+				{error}
+				<button type="button" onclick={load} class="underline underline-offset-2">
+					{admin.queue.retry}
+				</button>
+			</p>
+		{/if}
+
+		{#if loading}
+			<!-- The shape of the screen that is coming, not a spinner over nothing. -->
+			<div class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true">
+				<span class="sr-only">{admin.queue.loading}</span>
+				<div
+					class="hidden flex-col gap-2 border-r border-border-subtle bg-surface-raised p-4 lg:flex"
+				>
+					{#each Array(10), i (i)}
+						<div class="h-6 animate-pulse rounded bg-paper-sunk"></div>
 					{/each}
 				</div>
-			{/if}
-		</section>
-	{/if}
+				<div class="flex flex-col gap-4 p-6 sm:px-12">
+					<div class="h-7 w-64 animate-pulse rounded bg-paper-sunk"></div>
+					<div class="h-4 w-96 max-w-full animate-pulse rounded bg-paper-sunk"></div>
+					<div class="mt-6 h-24 max-w-[62rem] animate-pulse rounded bg-paper-sunk"></div>
+					<div class="h-40 max-w-[62rem] animate-pulse rounded bg-paper-sunk"></div>
+				</div>
+			</div>
+		{:else if view === 'queue'}
+			<div class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+				<QueueRail
+					{queue}
+					{byId}
+					currentId={peek ? null : (current?.user.id ?? null)}
+					{left}
+					total={unsent}
+					onopen={open}
+					bind:search
+				/>
 
-	<!-- 3. Everybody -->
-	<section class="mt-10">
-		<h2 class="mb-4 text-[1.125rem] font-medium">{admin.register.title}</h2>
-		<Register
-			{people}
-			{loading}
-			onReview={(id) => (at = queue.findIndex((p) => p.user.id === id))}
-		/>
-	</section>
+				<section class="flex min-h-0 flex-col" aria-label={admin.review.views.queue}>
+					{#if current}
+						<div bind:this={scroller} class="min-h-0 flex-1 lg:overflow-y-auto">
+							<Applicant person={current} oncv={() => (cvOpen = true)}>
+								{#snippet above()}
+									{#if peek}
+										<p
+											class="flex flex-wrap items-center gap-2.5 rounded-md bg-paper-sunk px-3.5 py-2 text-[0.84375rem] text-ink-muted"
+										>
+											<Icon name="alert" size="0.95rem" />
+											<span>{nameOf(current).split(/[\s@]/)[0]} {outside(current)}</span>
+											<button
+												type="button"
+												onclick={() => (peek = null)}
+												class="ml-auto rounded px-2 py-0.5 text-ink transition-colors duration-150 hover:bg-surface-raised"
+											>
+												{admin.queue.back}
+											</button>
+										</p>
+									{/if}
+								{/snippet}
+								{#snippet context()}
+									<TeamRow person={current} {byId} onopen={open} />
+								{/snippet}
+							</Applicant>
+						</div>
+
+						<div
+							class="sticky bottom-0 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border-subtle bg-surface-raised px-4 py-3 sm:px-[clamp(1.25rem,3.4vw,3.25rem)]"
+						>
+							<p class="min-w-0 flex-[1_1_16rem] text-[0.8125rem] text-ink-muted">
+								{#if isUnsent(current.user.status)}
+									{admin.queue.sofar(
+										current.votes.for - (current.votes.mine === Vote.FOR ? 1 : 0),
+										current.votes.against - (current.votes.mine === Vote.AGAINST ? 1 : 0)
+									)}
+								{:else}
+									{closed(current)}
+								{/if}
+							</p>
+							<div class="flex gap-2.5">
+								{#each [Vote.AGAINST, Vote.FOR] as side (side)}
+									{@const pressed = current.votes.mine === side}
+									<button
+										type="button"
+										aria-pressed={pressed}
+										disabled={busy || !isUnsent(current.user.status)}
+										onclick={() => vote(current, pressed ? null : side)}
+										class="inline-flex items-center gap-2.5 rounded-md border px-4 py-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 disabled:opacity-40 {side ===
+										Vote.FOR
+											? 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600 aria-pressed:shadow-[0_0_0_3px_rgba(33,145,140,0.25)]'
+											: 'border-danger/40 bg-surface-raised text-danger hover:border-danger hover:bg-danger/5 aria-pressed:border-danger aria-pressed:bg-danger aria-pressed:text-white'}"
+									>
+										<Icon name={side === Vote.FOR ? 'check' : 'close'} size="1rem" />
+										{pressed ? admin.queue.voted[side] : admin.queue.votes[side]}
+										<kbd
+											class="rounded border border-current px-1 font-mono text-[0.6875rem] opacity-75"
+											>{side === Vote.FOR ? 'A' : 'D'}</kbd
+										>
+									</button>
+								{/each}
+							</div>
+							<div class="flex gap-1">
+								<button
+									type="button"
+									onclick={() => move(-1)}
+									aria-label={admin.queue.prev}
+									class="grid size-10 place-items-center rounded-md border border-border-subtle transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
+								>
+									<Icon name="arrow-right" size="1rem" class="rotate-180" />
+								</button>
+								<button
+									type="button"
+									onclick={() => move(1)}
+									aria-label={admin.queue.next}
+									class="grid size-10 place-items-center rounded-md border border-border-subtle transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
+								>
+									<Icon name="arrow-right" size="1rem" />
+								</button>
+							</div>
+						</div>
+					{:else}
+						<div class="m-auto max-w-[46ch] px-4 py-16 text-center">
+							<span
+								class="mx-auto mb-4 grid size-11 place-items-center rounded-full bg-teal-700/10 text-teal-700"
+							>
+								<Icon name="check" size="1.3rem" />
+							</span>
+							<h2 class="text-[1.125rem] font-medium">{admin.queue.empty}</h2>
+							<p class="mt-2 text-[0.9375rem] leading-[1.5] text-ink-muted">
+								{admin.queue.emptyBody}
+							</p>
+						</div>
+					{/if}
+				</section>
+			</div>
+		{:else}
+			<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-10 sm:px-6">
+				<div class="mx-auto max-w-[80rem]">
+					{#if view === 'everyone'}
+						<Register {people} onopen={open} />
+					{:else}
+						<Piles
+							{people}
+							{byId}
+							{busy}
+							onvote={(person, choice) => vote(person, choice, { advance: false })}
+							onsend={send}
+							onopen={open}
+						/>
+					{/if}
+				</div>
+			</div>
+		{/if}
+	</div>
+
+	<CvSheet
+		profile={cvOpen && current?.profile?.cv ? current.profile : null}
+		onclose={() => (cvOpen = false)}
+	/>
+
+	{#if notice}
+		<div
+			role="status"
+			class="fixed bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-full bg-night py-2 pr-2 pl-4.5 text-[0.875rem] text-white shadow-[0_10px_30px_-10px_rgba(4,10,11,0.5)]"
+		>
+			<span>{notice.text}</span>
+			{#if notice.undo}
+				<button
+					type="button"
+					onclick={() => {
+						notice?.undo?.();
+						notice = null;
+					}}
+					class="rounded-full bg-white/12 px-3 py-1 text-[0.8125rem] transition-colors duration-150 hover:bg-white/20"
+				>
+					{admin.queue.undo}
+				</button>
+			{/if}
+		</div>
+	{/if}
 </AdminShell>

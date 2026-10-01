@@ -7,12 +7,16 @@
 	 * and dashed instead of filled.
 	 */
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import { AMBIGUOUS } from '$lib/config/review';
 	import { admin } from '$lib/content/admin';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
 	let { status }: { status: string } = $props();
 
-	const marks: Record<string, { icon: 'check' | 'close' | 'clock' | 'file'; tone: string }> = {
+	const marks: Record<
+		string,
+		{ icon: 'check' | 'close' | 'clock' | 'file' | 'split'; tone: string }
+	> = {
 		[UsersStatusOptions.DRAFT]: {
 			icon: 'file',
 			tone: 'border border-black/15 bg-surface-raised text-ink-muted'
@@ -24,6 +28,10 @@
 		[UsersStatusOptions.ACCEPTED]: {
 			icon: 'check',
 			tone: 'border border-dashed border-teal-700/60 bg-surface-raised text-teal-700'
+		},
+		[AMBIGUOUS]: {
+			icon: 'split',
+			tone: 'border border-dashed border-caution/60 bg-surface-raised text-caution'
 		},
 		[UsersStatusOptions.VERIFIED]: { icon: 'check', tone: 'bg-teal-700 text-white' },
 		[UsersStatusOptions.DECLINED]: {

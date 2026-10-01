@@ -20,11 +20,19 @@ interface FileOwner {
 	collectionName: string;
 }
 
+/**
+ * A URL that serves a protected file right now. The token in it expires within
+ * minutes, so use it at once — to point a frame or a tab at — and never keep it.
+ */
+export async function fileUrl(record: FileOwner, filename: string): Promise<string> {
+	const token = await pb.files.getToken();
+	return pb.files.getURL(record, filename, { token });
+}
+
 export async function openFile(record: FileOwner, filename: string): Promise<void> {
 	const tab = window.open('', '_blank');
 	try {
-		const token = await pb.files.getToken();
-		const url = pb.files.getURL(record, filename, { token });
+		const url = await fileUrl(record, filename);
 		if (tab) {
 			tab.opener = null;
 			tab.location.href = url;
