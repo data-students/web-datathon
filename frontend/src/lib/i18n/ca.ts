@@ -79,7 +79,7 @@ export const ca = {
 	// The comp shows the 2025 logo wall with no label. The 2026 roster is not
 	// closed, so the label says which edition these companies backed.
 	sponsors: {
-		label: 'Ens van fer costat el 2025',
+		label: 'Alguns dels nostres col·laboradors',
 		alt: (name: string) => `Logotip de ${name}`
 	},
 
