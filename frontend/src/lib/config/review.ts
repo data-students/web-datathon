@@ -27,9 +27,26 @@ export interface Tally {
 	for: number;
 	against: number;
 	mine: Vote | null;
+	/**
+	 * Why reviewers voted as they did, where they said. Notes are not signed:
+	 * staff read the reasons, not who gave them, as with the counts.
+	 */
+	notes: VoteNote[];
 }
 
-export const noVotes: Tally = { for: 0, against: 0, mine: null };
+/** One reviewer's reason for their vote. */
+export interface VoteNote {
+	vote: Vote;
+	text: string;
+	/** Written by the reviewer looking at the screen. */
+	mine: boolean;
+}
+
+/** A tally with nobody's vote in it. A function, so no two share a notes list. */
+export const noVotes = (): Tally => ({ for: 0, against: 0, mine: null, notes: [] });
+
+/** This reviewer's own note on an application, or an empty string. */
+export const myNote = (tally: Tally): string => tally.notes.find((note) => note.mine)?.text ?? '';
 
 /**
  * One applicant, as every staff screen holds them: the account that carries the

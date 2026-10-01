@@ -15,7 +15,8 @@
 	 *
 	 * It has no decisions on it. The header is sticky and takes two snippets the
 	 * screen fills: `above` for a notice about where the record was opened from,
-	 * and `context` for who the applicant came with.
+	 * and `context` for who the applicant came with. `after` follows what the
+	 * applicant wrote, for what staff wrote about it.
 	 */
 	import type { Snippet } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
@@ -32,13 +33,16 @@
 		person,
 		oncv,
 		above,
-		context
+		context,
+		after
 	}: {
 		person: Person;
 		/** Opens the CV beside the record. Only offered when there is one. */
 		oncv: () => void;
 		above?: Snippet;
 		context?: Snippet;
+		/** Under the applicant's own words, before the folded remainder. */
+		after?: Snippet;
 	} = $props();
 
 	const r = admin.record;
@@ -284,6 +288,8 @@
 				</section>
 			{/each}
 		</div>
+
+		{@render after?.()}
 
 		<details class="group border-t border-border-subtle pt-3">
 			<summary

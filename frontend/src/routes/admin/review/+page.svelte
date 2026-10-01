@@ -26,6 +26,7 @@
 		isParked,
 		isSplit,
 		isUnsent,
+		myNote,
 		nameOf,
 		reviewQueue,
 		Vote,
@@ -41,6 +42,7 @@
 	import Register from '$lib/components/admin/Register.svelte';
 	import Piles from '$lib/components/admin/Piles.svelte';
 	import CvSheet from '$lib/components/admin/CvSheet.svelte';
+	import VoteNotes from '$lib/components/admin/VoteNotes.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
 	type View = 'queue' | 'everyone' | 'pool';
@@ -131,26 +133,32 @@
 	 * comes back from the server. From the queue, a cast vote moves on to the
 	 * next person still waiting; taking a vote back stays put.
 	 */
-	async function vote(person: Person, choice: Vote | null, { advance = true } = {}) {
+	async function vote(
+		person: Person,
+		choice: Vote | null,
+		{ advance = true, note }: { advance?: boolean; note?: string } = {}
+	) {
 		if (busy || !isUnsent(person.user.status)) return;
-		const before = person.votes.mine;
+		const before = { vote: person.votes.mine, note: myNote(person.votes) };
 		const from = { at, peek };
 		busy = true;
 		error = '';
 		try {
-			const updated = await castVote(person, choice);
+			const updated = await castVote(person, choice, choice ? note : undefined);
 			people = people.map((p) => (p.user.id === updated.user.id ? updated : p));
 			kept = new Set(kept).add(person.user.id);
 
-			const name = nameOf(person).split(/[\s@]/)[0];
-			const done = admin.queue.done;
-			say(choice ? done[choice](name) : done.none(name), () => {
+			const undo = () => {
 				at = from.at;
 				peek = from.peek;
-				vote(updated, before, { advance: false });
-			});
+				vote(updated, before.vote, { advance: false, note: before.note });
+			};
+			const name = nameOf(person).split(/[\s@]/)[0];
+			const done = admin.queue.done;
+			if (choice === before.vote && note !== undefined) say(admin.notes.saved, undo);
+			else say(choice ? done[choice](name) : done.none(name), undo);
 
-			if (choice && advance && !peek && view === 'queue') {
+			if (choice && choice !== before.vote && advance && !peek && view === 'queue') {
 				const index = queue.findIndex((p) => p.user.id === person.user.id);
 				const next = queue.findIndex((p, i) => i > index && !p.votes.mine);
 				at = next >= 0 ? next : Math.min(index + 1, queue.length - 1);
@@ -161,6 +169,27 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/* ---- the reviewer's note on the person on screen ---- */
+	let draft = $state('');
+	let noteInput = $state<HTMLInputElement | null>(null);
+	const savedNote = $derived(current ? myNote(current.votes) : '');
+	const noteChanged = $derived(draft.trim() !== savedNote);
+
+	// A new person on screen starts from whatever this reviewer wrote about them.
+	$effect(() => {
+		draft = current ? myNote(current.votes) : '';
+	});
+
+	/** Casts a vote from the queue, taking the note being written with it. */
+	const decide = (person: Person, choice: Vote | null) =>
+		vote(person, choice, { note: noteChanged ? draft : undefined });
+
+	/** Saves an edited note on a vote already cast. Before a vote, it waits for one. */
+	function saveNote() {
+		if (current?.votes.mine && noteChanged)
+			vote(current, current.votes.mine, { advance: false, note: draft });
 	}
 
 	async function send(pile: Pile) {
@@ -193,9 +222,10 @@
 		const key = event.key.toLowerCase();
 		if (key === 'escape' && peek) peek = null;
 		else if (key === 'a' && current)
-			vote(current, current.votes.mine === Vote.FOR ? null : Vote.FOR);
+			decide(current, current.votes.mine === Vote.FOR ? null : Vote.FOR);
 		else if (key === 'd' && current)
-			vote(current, current.votes.mine === Vote.AGAINST ? null : Vote.AGAINST);
+			decide(current, current.votes.mine === Vote.AGAINST ? null : Vote.AGAINST);
+		else if (key === 'n' && current && isUnsent(current.user.status)) noteInput?.focus();
 		else if (key === 'arrowright' || key === 'j') move(1);
 		else if (key === 'arrowleft' || key === 'k') move(-1);
 		else if (key === 'c' && current?.profile?.cv) cvOpen = !cvOpen;
@@ -337,30 +367,65 @@
 								{#snippet context()}
 									<TeamRow person={current} {byId} onopen={open} />
 								{/snippet}
+								{#snippet after()}
+									{#if current.votes.notes.some((note) => !note.mine)}
+										<section class="max-w-[68ch]">
+											<h3 class="mb-2 text-[0.8125rem] font-medium text-ink-muted">
+												{admin.notes.title}
+											</h3>
+											<VoteNotes notes={current.votes.notes} excludeMine />
+										</section>
+									{/if}
+								{/snippet}
 							</Applicant>
 						</div>
 
 						<div
 							class="sticky bottom-0 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border-subtle bg-surface-raised px-4 py-3 sm:px-[clamp(1.25rem,3.4vw,3.25rem)]"
 						>
-							<p class="min-w-0 flex-[1_1_16rem] text-[0.8125rem] text-ink-muted">
-								{#if isUnsent(current.user.status)}
-									{admin.queue.sofar(
-										current.votes.for - (current.votes.mine === Vote.FOR ? 1 : 0),
-										current.votes.against - (current.votes.mine === Vote.AGAINST ? 1 : 0)
-									)}
-								{:else}
+							{#if isUnsent(current.user.status)}
+								<label class="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+									<span class="sr-only">{admin.notes.label}</span>
+									<input
+										bind:this={noteInput}
+										bind:value={draft}
+										type="text"
+										maxlength="500"
+										placeholder={admin.notes.placeholder}
+										onkeydown={(event) => {
+											if (event.key === 'Enter') {
+												saveNote();
+												noteInput?.blur();
+											} else if (event.key === 'Escape') {
+												draft = savedNote;
+												noteInput?.blur();
+											}
+										}}
+										onblur={(event) => {
+											// Leaving for a vote button sends the note with that vote.
+											const next = event.relatedTarget as HTMLElement | null;
+											if (!next?.closest('[data-vote]')) saveNote();
+										}}
+										class="w-full rounded-md border border-border-subtle bg-surface px-3 py-2 text-[0.875rem] placeholder:text-ink-muted focus:bg-surface-raised"
+									/>
+									{#if noteChanged && !current.votes.mine}
+										<span class="text-[0.75rem] text-ink-muted">{admin.notes.unsaved}</span>
+									{/if}
+								</label>
+							{:else}
+								<p class="min-w-0 flex-[1_1_16rem] text-[0.8125rem] text-ink-muted">
 									{closed(current)}
-								{/if}
-							</p>
+								</p>
+							{/if}
 							<div class="flex gap-2.5">
 								{#each [Vote.AGAINST, Vote.FOR] as side (side)}
 									{@const pressed = current.votes.mine === side}
 									<button
 										type="button"
+										data-vote={side}
 										aria-pressed={pressed}
 										disabled={busy || !isUnsent(current.user.status)}
-										onclick={() => vote(current, pressed ? null : side)}
+										onclick={() => decide(current, pressed ? null : side)}
 										class="inline-flex items-center gap-2.5 rounded-md border px-4 py-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 disabled:opacity-40 {side ===
 										Vote.FOR
 											? 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600 aria-pressed:shadow-[0_0_0_3px_rgba(33,145,140,0.25)]'
