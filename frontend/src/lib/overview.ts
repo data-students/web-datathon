@@ -7,6 +7,7 @@
  */
 
 import {
+	ProfilesDegreeFieldOptions,
 	ProfilesParticipationOptions,
 	ProfilesStudyLevelOptions,
 	ProfilesStudyYearOptions,
@@ -100,6 +101,21 @@ export function universities(people: Person[], top: number): { top: Share[]; res
 		top: sorted.slice(0, top),
 		rest: sorted.slice(top).reduce((sum, share) => sum + share.n, 0)
 	};
+}
+
+/**
+ * Submitted applicants per field of study, largest first. The field is the
+ * server's reading of the degree they typed (`degrees.go`), so an empty one
+ * means it has not been normalised yet and is left out rather than guessed.
+ */
+export function fields(people: Person[]): Share[] {
+	return Object.values(ProfilesDegreeFieldOptions)
+		.map((field) => ({
+			key: field,
+			n: submitted(people).filter((person) => person.profile?.degree_field === field).length
+		}))
+		.filter((share) => share.n)
+		.sort((a, b) => b.n - a.n);
 }
 
 /** Submitted applicants per study level, in the order the form lists them. */
