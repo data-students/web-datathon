@@ -86,7 +86,9 @@
 		{#key notice.id}
 			<div
 				role="status"
-				class="pointer-events-auto flex max-w-full items-center gap-3.5 rounded-full bg-night py-2 pr-2 pl-4.5 text-[0.875rem] text-white shadow-[0_10px_30px_-10px_rgba(4,10,11,0.5)]"
+				class="pointer-events-auto flex max-w-full items-center gap-3.5 rounded-full bg-night py-2 pl-4.5 {notice.undo
+					? 'pr-2'
+					: 'pr-4.5'} text-[0.875rem] text-white shadow-[0_10px_30px_-10px_rgba(4,10,11,0.5)]"
 			>
 				<span class="min-w-0">{notice.text}</span>
 				{#if notice.undo}

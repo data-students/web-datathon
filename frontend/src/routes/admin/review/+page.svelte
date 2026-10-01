@@ -35,7 +35,7 @@
 	} from '$lib/config/review';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import { castVote, loadPeople } from '$lib/review';
-	import { sending, startDispatch } from '$lib/dispatch.svelte';
+	import { dispatchOne, sending, startDispatch } from '$lib/dispatch.svelte';
 	import { say } from '$lib/stores/notice.svelte';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Applicant from '$lib/components/admin/Applicant.svelte';
@@ -199,6 +199,24 @@
 		}
 	}
 
+	/** Sends one person's decision now, without the rest of their pile. */
+	async function sendOne(person: Person) {
+		error = '';
+		busy = true;
+		try {
+			const { status } = await dispatchOne(person.user.id);
+			people = people.map((p) =>
+				p.user.id === person.user.id ? { ...p, user: { ...p.user, status } } : p
+			);
+			say(admin.pool.one.sent(nameOf(person)));
+		} catch (e) {
+			const refused = (e as { status?: number })?.status === 409;
+			error = refused ? admin.pool.busy : e instanceof Error ? e.message : admin.pool.failed;
+		} finally {
+			busy = false;
+		}
+	}
+
 	// A send that ends moved people out of the piles: read them again.
 	let seen = sending.finished;
 	$effect(() => {
@@ -253,7 +271,12 @@
 <svelte:window onkeydown={onKey} />
 
 <AdminShell title={admin.review.title} bare>
-	<div class="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-3.5rem)]">
+	<!-- On a laptop the screen is one viewport tall and each column scrolls on
+	     its own: a long queue must not stretch the page, or the vote bar and the
+	     record scroll away with it. The single grid row is pinned to that height
+	     (minmax(0, 1fr)), and the frame is a fixed height rather than flex-1, which
+	     would let it grow with whatever it holds. -->
+	<div class="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-3.5rem)] lg:flex-none">
 		<div
 			class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border-subtle bg-surface-raised px-4 pt-3 sm:px-6"
 		>
@@ -312,7 +335,10 @@
 
 		{#if loading}
 			<!-- The shape of the screen that is coming, not a spinner over nothing. -->
-			<div class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true">
+			<div
+				class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+				aria-busy="true"
+			>
 				<span class="sr-only">{admin.queue.loading}</span>
 				<div
 					class="hidden flex-col gap-2 border-r border-border-subtle bg-surface-raised p-4 lg:flex"
@@ -329,7 +355,9 @@
 				</div>
 			</div>
 		{:else if view === 'queue'}
-			<div class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+			<div
+				class="grid min-h-0 flex-1 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+			>
 				<QueueRail
 					{queue}
 					{byId}
@@ -484,6 +512,7 @@
 							sending={!!sending.job?.running}
 							onvote={(person, choice) => vote(person, choice, { advance: false })}
 							onsend={send}
+							onsendone={sendOne}
 							onopen={open}
 						/>
 					{/if}

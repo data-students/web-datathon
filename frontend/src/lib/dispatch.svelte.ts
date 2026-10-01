@@ -11,6 +11,7 @@
 
 import { pb } from '$lib/utils/pocketbase';
 import type { Pile } from '$lib/config/review';
+import type { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 
 export interface DispatchJob {
 	pile: Pile;
@@ -59,6 +60,16 @@ export async function startDispatch(pile: Pile): Promise<void> {
 	sending.dismissed = false;
 	follow();
 }
+
+/**
+ * Sends one person's parked decision on its own and returns the status it
+ * became. Refused (409) while a pile is going out, which may be about to mail
+ * the same person.
+ */
+export const dispatchOne = (userId: string) =>
+	pb.send<{ id: string; status: UsersStatusOptions }>(`/api/applications/${userId}/dispatch`, {
+		method: 'POST'
+	});
 
 let watched = false;
 

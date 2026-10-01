@@ -108,6 +108,31 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 			return re.JSON(http.StatusAccepted, dispatchSnapshot())
 		}).Bind(apis.RequireAuth("admins"))
 
+		// Sends one person's parked decision on its own, without the rest of
+		// their pile. One mail is quick, so this one answers when it is done.
+		// It waits while a pile is going out: that send may be about to mail
+		// the same person.
+		e.Router.POST("/api/applications/{id}/dispatch", func(re *core.RequestEvent) error {
+			if job := dispatchSnapshot(); job != nil && job.Running {
+				return re.Error(http.StatusConflict, "A pile is being sent; try again when it is done", nil)
+			}
+
+			id := re.Request.PathValue("id")
+			user, err := re.App.FindRecordById("users", id)
+			if err != nil {
+				return re.NotFoundError("No such applicant", err)
+			}
+			pile := user.GetString("status")
+			outcome, ok := decisionOutcome[pile]
+			if !ok {
+				return re.BadRequestError("Only an accepted or declined application can be sent", nil)
+			}
+			if !sendOne(re.App, id, pile, outcome) {
+				return re.InternalServerError("Could not send the decision", nil)
+			}
+			return re.JSON(http.StatusOK, map[string]string{"id": id, "status": outcome})
+		}).Bind(apis.RequireAuth("admins"))
+
 		// How the current or last send is going. `null` before any.
 		e.Router.GET("/api/applications/dispatch", func(re *core.RequestEvent) error {
 			return re.JSON(http.StatusOK, dispatchSnapshot())

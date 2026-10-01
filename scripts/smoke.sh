@@ -285,6 +285,12 @@ check "the acceptance became verified" VERIFIED \
 check "the refusal became rejected" REJECTED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" | json 'd["status"]')"
 
+check "a sent decision cannot be sent again on its own" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $STAFF")"
+
+check "a participant cannot send a decision" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $TOKEN")"
+
 check "a sent decision cannot be voted on again" 400 "$(vote "$USER_ID" AGAINST)"
 
 # The decision is only half of a review: the applicant has to hear about it, and
