@@ -251,6 +251,16 @@ export const admin = {
 			dismiss: 'Dismiss'
 		},
 		busy: 'Another pile is being sent. Wait for it to finish.',
+		/* One person's decision, sent ahead of the pile. */
+		one: {
+			action: 'Send just this one',
+			send: 'Send',
+			confirm: {
+				ACCEPTED: (name: string) => `Email ${name} their acceptance now? This cannot be undone.`,
+				DECLINED: (name: string) => `Email ${name} their refusal now? This cannot be undone.`
+			},
+			sent: (name: string) => `Sent to ${name}`
+		},
 		failed: 'Could not send the pile.'
 	},
 

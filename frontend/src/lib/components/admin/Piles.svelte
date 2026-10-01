@@ -36,6 +36,7 @@
 		sending = false,
 		onvote,
 		onsend,
+		onsendone,
 		onopen
 	}: {
 		people: Person[];
@@ -46,10 +47,19 @@
 		sending?: boolean;
 		onvote: (person: Person, vote: Vote | null) => void;
 		onsend: (pile: Pile) => Promise<void>;
+		/** Sends one person's decision on its own, ahead of their pile. */
+		onsendone: (person: Person) => Promise<void>;
 		onopen: (userId: string) => void;
 	} = $props();
 
 	let confirming = $state<Pile | null>(null);
+	/** The one person whose send is being confirmed, by user id. */
+	let confirmingOne = $state<string | null>(null);
+
+	async function sendOne(person: Person) {
+		await onsendone(person);
+		confirmingOne = null;
+	}
 
 	const piles = $derived([
 		{
@@ -159,6 +169,21 @@
 								disabled={busy}
 								onvote={(vote) => onvote(person, vote)}
 							/>
+							{#if pile.key}
+								<!-- Beside the vote, the same size, so the row stays one line. -->
+								<button
+									type="button"
+									onclick={() =>
+										(confirmingOne = confirmingOne === person.user.id ? null : person.user.id)}
+									disabled={busy || sending}
+									aria-expanded={confirmingOne === person.user.id}
+									title={admin.pool.one.action}
+									class="grid size-8 place-items-center rounded-md border border-border-subtle text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:bg-surface hover:text-ink disabled:opacity-50 aria-expanded:border-ink aria-expanded:text-ink"
+								>
+									<span class="sr-only">{admin.pool.one.action}</span>
+									<Icon name="mail" size="0.95rem" />
+								</button>
+							{/if}
 						</span>
 						<span
 							class="col-span-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.78125rem] text-ink-muted"
@@ -170,6 +195,38 @@
 							<div class="col-span-2 mt-1">
 								<VoteNotes notes={person.votes.notes} compact />
 							</div>
+						{/if}
+						{#if pile.key}
+							{@const key = pile.key}
+							<!-- One mail, ahead of the pile: for the person who cannot wait for
+							     the batch. Confirmed in the row, because it cannot be undone; the
+							     line exists only while it is being confirmed. -->
+							{#if confirmingOne === person.user.id}
+								<div
+									class="col-span-2 mt-1 flex flex-wrap items-center justify-end gap-2 rounded-md bg-paper-sunk px-3 py-2 text-[0.8125rem]"
+									role="alert"
+								>
+									<span class="mr-auto">{admin.pool.one.confirm[key](nameOf(person))}</span>
+									<button
+										type="button"
+										onclick={() => (confirmingOne = null)}
+										class="rounded-md border border-border-subtle bg-surface-raised px-2.5 py-1 transition-colors duration-150 hover:border-ink/25"
+									>
+										{admin.pool.cancel}
+									</button>
+									<button
+										type="button"
+										onclick={() => sendOne(person)}
+										disabled={busy || sending}
+										class="rounded-md border px-2.5 py-1 text-white transition-colors duration-150 disabled:opacity-60 {key ===
+										UsersStatusOptions.ACCEPTED
+											? 'border-teal-700 bg-teal-700 hover:bg-teal-600'
+											: 'border-danger bg-danger hover:bg-danger/90'}"
+									>
+										{admin.pool.one.send}
+									</button>
+								</div>
+							{/if}
 						{/if}
 					</li>
 				{:else}
