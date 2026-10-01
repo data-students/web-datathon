@@ -4,12 +4,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/mail"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
@@ -300,7 +300,12 @@ type voteResult struct {
 	For     int    `json:"for"`
 	Against int    `json:"against"`
 	Vote    string `json:"vote"`
+	Note    string `json:"note"`
 }
+
+// maxVoteNote mirrors `review_votes.note.max`; checked here too so a long note
+// is refused with a sentence rather than a field error.
+const maxVoteNote = 500
 
 // registerReviewAPI exposes voting as its own endpoint rather than opening
 // users.updateRule or review_votes to staff.
@@ -312,8 +317,12 @@ type voteResult struct {
 func registerReviewAPI(app *pocketbase.PocketBase) {
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		e.Router.POST("/api/applications/{id}/vote", func(re *core.RequestEvent) error {
+			// A missing note leaves the one already on the vote; an empty one
+			// clears it. That lets a reviewer change their vote with a keystroke
+			// without losing what they wrote about it.
 			var body struct {
-				Vote string `json:"vote"`
+				Vote string  `json:"vote"`
+				Note *string `json:"note"`
 			}
 			if err := re.BindBody(&body); err != nil {
 				return re.BadRequestError("Could not read the vote", err)
@@ -321,6 +330,15 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 			if !reviewVotes[body.Vote] {
 				return re.BadRequestError(
 					fmt.Sprintf("Vote must be %s, %s or empty", VoteFor, VoteAgainst), nil)
+			}
+
+			if body.Note != nil {
+				trimmed := strings.TrimSpace(*body.Note)
+				if utf8.RuneCountInString(trimmed) > maxVoteNote {
+					return re.BadRequestError(
+						fmt.Sprintf("A note can be at most %d characters", maxVoteNote), nil)
+				}
+				body.Note = &trimmed
 			}
 
 			result := voteResult{ID: re.Request.PathValue("id"), Vote: body.Vote}
@@ -336,9 +354,11 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 					return apis.NewBadRequestError("Only an unsent application can be voted on", nil)
 				}
 
-				if err := castVote(tx, result.ID, re.Auth.Id, body.Vote); err != nil {
+				note, err := castVote(tx, result.ID, re.Auth.Id, body.Vote, body.Note)
+				if err != nil {
 					return err
 				}
+				result.Note = note
 
 				votesFor, err := countVotes(tx, result.ID, VoteFor)
 				if err != nil {
@@ -367,82 +387,42 @@ func registerReviewAPI(app *pocketbase.PocketBase) {
 			return re.JSON(http.StatusOK, result)
 		}).Bind(apis.RequireAuth("admins"))
 
-		// Sends every parked decision, and is the only thing on this server that
-		// mails an applicant about one.
-		//
-		// It is deliberately all-or-nothing over the pool rather than a list of
-		// ids: the pool *is* the batch, staff curate it until it reads right,
-		// and a second selection step at the moment of sending would be a second
-		// chance to send half of it by accident.
-		e.Router.POST("/api/applications/dispatch", func(re *core.RequestEvent) error {
-			sent := map[string]int{StatusVerified: 0, StatusRejected: 0}
-			failed := 0
-
-			for parked, outcome := range decisionOutcome {
-				users, err := re.App.FindRecordsByFilter("users", "status = {:status}", "created", 0, 0,
-					map[string]any{"status": parked})
-				if err != nil {
-					return re.InternalServerError("Could not read the decision pool", err)
-				}
-
-				for _, user := range users {
-					user.Set("status", outcome)
-					if err := re.App.Save(user); err != nil {
-						// One bad record must not strand the rest of the batch;
-						// it stays parked and the count says so.
-						log.Println("Could not dispatch decision for", user.Id, err)
-						failed++
-						continue
-					}
-					sent[outcome]++
-
-					// The decision stands even if the mail does not: it is
-					// recorded, and the applicant sees it on their next visit.
-					if err := sendReviewEmail(re.App, user, outcome); err != nil {
-						log.Println("Failed to send review email:", err)
-					}
-				}
-			}
-
-			return re.JSON(http.StatusOK, map[string]int{
-				"verified": sent[StatusVerified],
-				"rejected": sent[StatusRejected],
-				"failed":   failed,
-			})
-		}).Bind(apis.RequireAuth("admins"))
-
 		return e.Next()
 	})
 }
 
 // castVote records one reviewer's vote on one applicant, replacing any vote
-// they cast before. An empty vote removes theirs.
-func castVote(tx core.App, applicant, reviewer, vote string) error {
+// they cast before, and returns the note that now stands on it. An empty vote
+// removes theirs, note and all. A nil note keeps whatever note was there.
+func castVote(tx core.App, applicant, reviewer, vote string, note *string) (string, error) {
 	existing, err := tx.FindFirstRecordByFilter("review_votes",
 		"applicant = {:applicant} && reviewer = {:reviewer}",
 		dbx.Params{"applicant": applicant, "reviewer": reviewer})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
+		return "", err
 	}
 
 	if vote == "" {
 		if existing == nil {
-			return nil
+			return "", nil
 		}
-		return tx.Delete(existing)
+		return "", tx.Delete(existing)
 	}
 
 	if existing == nil {
 		collection, err := tx.FindCollectionByNameOrId("review_votes")
 		if err != nil {
-			return err
+			return "", err
 		}
 		existing = core.NewRecord(collection)
 		existing.Set("applicant", applicant)
 		existing.Set("reviewer", reviewer)
 	}
 	existing.Set("vote", vote)
-	return tx.Save(existing)
+	if note != nil {
+		existing.Set("note", *note)
+	}
+	return existing.GetString("note"), tx.Save(existing)
 }
 
 // forgetVotes removes every vote cast on one applicant. Only the development

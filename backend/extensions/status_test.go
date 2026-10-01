@@ -3,7 +3,7 @@ package extensions
 import "testing"
 
 // poolFor is the whole of the voting rule, so its cases are the rule written
-// out: a single vote for accepts, whatever is against it.
+// out: a decision parks only when every vote points the same way.
 func TestPoolFor(t *testing.T) {
 	cases := []struct {
 		name              string
@@ -13,8 +13,11 @@ func TestPoolFor(t *testing.T) {
 		{"nobody has voted", 0, 0, StatusPending},
 		{"one vote for", 1, 0, StatusAccepted},
 		{"one vote against", 0, 1, StatusDeclined},
-		{"one for outweighs several against", 1, 3, StatusAccepted},
+		{"several for, none against", 3, 0, StatusAccepted},
 		{"several against, none for", 0, 4, StatusDeclined},
+		{"a split stays undecided", 1, 1, StatusPending},
+		{"one dissent holds back a majority", 3, 1, StatusPending},
+		{"one advocate holds back a majority", 1, 3, StatusPending},
 	}
 
 	for _, tc := range cases {

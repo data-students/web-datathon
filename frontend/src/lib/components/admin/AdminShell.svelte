@@ -17,6 +17,7 @@
 	import { admin } from '$lib/content/admin';
 	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import Corner from './Corner.svelte';
 
 	let bar = $state<HTMLElement | null>(null);
 
@@ -78,6 +79,8 @@
 			</button>
 		</div>
 	</header>
+
+	<Corner />
 
 	{#if bare}
 		{@render children()}

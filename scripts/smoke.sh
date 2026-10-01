@@ -229,12 +229,16 @@ check "a participant cannot read the votes" 0 \
 
 check "staff vote for" 200 "$(vote "$USER_ID" FOR)"
 check "the vote comes back counted" "1 0 FOR" "$(json "' '.join(str(d[k]) for k in ('for', 'against', 'vote'))" </tmp/smoke-body.json)"
-check "one vote for parks an acceptance" ACCEPTED "$(status_of "$USER_ID")"
+check "a lone vote for parks an acceptance" ACCEPTED "$(status_of "$USER_ID")"
 check "nothing is mailed while a decision is parked" no "$(mailed draft@datathon.test "tens plaça")"
 
 # A vote is its caster's to change until the batch goes out.
+check "a vote can carry a note" "strong motivation" \
+	"$(code -X POST "$PB/api/applications/$USER_ID/vote" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"vote":"FOR","note":"  strong motivation "}' >/dev/null; json 'd["note"]' </tmp/smoke-body.json)"
 check "a vote can be changed" 200 "$(vote "$USER_ID" AGAINST)"
-check "with no vote for, one against parks a refusal" DECLINED "$(status_of "$USER_ID")"
+check "changing the vote keeps its note" "strong motivation" "$(json 'd["note"]' </tmp/smoke-body.json)"
+check "a lone vote against parks a refusal" DECLINED "$(status_of "$USER_ID")"
 check "a vote can be taken back" 200 "$(vote "$USER_ID" "")"
 check "with no votes left the application is back in the queue" PENDING "$(status_of "$USER_ID")"
 
@@ -245,14 +249,47 @@ vote "$PENDING_ID" AGAINST >/dev/null
 check "a participant cannot dispatch the pool" 403 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $TOKEN")"
 
-check "staff dispatch the pool" 200 \
+check "a dispatch must name its pile" 400 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF")"
+
+check "only a parked pile can be sent" 400 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"PENDING"}')"
+
+# A send runs in the background; wait_dispatch polls until it is done.
+wait_dispatch() {
+	for _ in $(seq 1 60); do
+		[ "$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json 'd and d["running"]')" = "False" ] && return
+		sleep 1
+	done
+}
+
+check "staff start sending the accepted pile" 202 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"ACCEPTED"}')"
+check "the send reports its size" 1 "$(json 'd["total"]' </tmp/smoke-body.json)"
+wait_dispatch
+
+check "sending one pile leaves the other parked" DECLINED "$(status_of "$PENDING_ID")"
+
+check "staff start sending the declined pile" 202 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"DECLINED"}')"
+wait_dispatch
+check "the finished send counts what went out" "1 0" \
+	"$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json "f'{d[\"sent\"]} {d[\"failed\"]}'")"
 
 check "the acceptance became verified" VERIFIED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"
 
 check "the refusal became rejected" REJECTED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" | json 'd["status"]')"
+
+check "a sent decision cannot be sent again on its own" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $STAFF")"
+
+check "a participant cannot send a decision" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $TOKEN")"
 
 check "a sent decision cannot be voted on again" 400 "$(vote "$USER_ID" AGAINST)"
 
