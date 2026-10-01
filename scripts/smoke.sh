@@ -256,15 +256,28 @@ check "only a parked pile can be sent" 400 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"pile":"PENDING"}')"
 
-check "staff send the accepted pile" 200 \
+# A send runs in the background; wait_dispatch polls until it is done.
+wait_dispatch() {
+	for _ in $(seq 1 60); do
+		[ "$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json 'd and d["running"]')" = "False" ] && return
+		sleep 1
+	done
+}
+
+check "staff start sending the accepted pile" 202 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"pile":"ACCEPTED"}')"
+check "the send reports its size" 1 "$(json 'd["total"]' </tmp/smoke-body.json)"
+wait_dispatch
 
 check "sending one pile leaves the other parked" DECLINED "$(status_of "$PENDING_ID")"
 
-check "staff send the declined pile" 200 \
+check "staff start sending the declined pile" 202 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"pile":"DECLINED"}')"
+wait_dispatch
+check "the finished send counts what went out" "1 0" \
+	"$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json "f'{d[\"sent\"]} {d[\"failed\"]}'")"
 
 check "the acceptance became verified" VERIFIED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"

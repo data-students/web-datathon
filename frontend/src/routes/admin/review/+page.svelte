@@ -12,8 +12,8 @@
 	 *   and declined are each sent on their own; ambiguous cannot be sent.
 	 *
 	 * Votes are private until a pile is sent, so voting has no confirmation step:
-	 * a vote is a keystroke, it moves you on, and a mistake is the Undo beside
-	 * the confirmation or another keystroke. Rules live in `$lib/config/review`
+	 * a vote is a keystroke, it moves you on, and a mistake is the Undo in the
+	 * corner or another keystroke. Rules live in `$lib/config/review`
 	 * and the server, never here.
 	 *
 	 * `?id=` opens one application and `?view=` one of the three views, which is
@@ -34,7 +34,9 @@
 		type Pile
 	} from '$lib/config/review';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
-	import { castVote, dispatchPile, loadPeople } from '$lib/review';
+	import { castVote, loadPeople } from '$lib/review';
+	import { sending, startDispatch } from '$lib/dispatch.svelte';
+	import { say } from '$lib/stores/notice.svelte';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Applicant from '$lib/components/admin/Applicant.svelte';
 	import QueueRail from '$lib/components/admin/QueueRail.svelte';
@@ -119,15 +121,6 @@
 		scroller?.scrollTo({ top: 0 });
 	}
 
-	/* ---- the confirmation line, with its undo ---- */
-	let notice = $state<{ text: string; undo?: () => void } | null>(null);
-	let noticeTimer: ReturnType<typeof setTimeout>;
-	function say(text: string, undo?: () => void) {
-		notice = { text, undo };
-		clearTimeout(noticeTimer);
-		noticeTimer = setTimeout(() => (notice = null), 5000);
-	}
-
 	/**
 	 * Casts, changes or takes back this reviewer's vote. Where the person lands
 	 * comes back from the server. From the queue, a cast vote moves on to the
@@ -192,23 +185,27 @@
 			vote(current, current.votes.mine, { advance: false, note: draft });
 	}
 
+	/**
+	 * Starts sending a pile. The send runs on the server; the corner of every
+	 * staff screen follows it, and the people here reload when it ends.
+	 */
 	async function send(pile: Pile) {
-		busy = true;
 		error = '';
 		try {
-			const result = await dispatchPile(pile);
-			say(
-				admin.pool.sent(result.sent) +
-					(result.failed ? ' ' + admin.pool.partial(result.failed) : '')
-			);
-			busy = false;
-			await load();
+			await startDispatch(pile);
 		} catch (e) {
-			error = e instanceof Error ? e.message : admin.pool.failed;
-		} finally {
-			busy = false;
+			const refused = (e as { status?: number })?.status === 409;
+			error = refused ? admin.pool.busy : e instanceof Error ? e.message : admin.pool.failed;
 		}
 	}
+
+	// A send that ends moved people out of the piles: read them again.
+	let seen = sending.finished;
+	$effect(() => {
+		if (sending.finished === seen) return;
+		seen = sending.finished;
+		load();
+	});
 
 	function onKey(event: KeyboardEvent) {
 		if (event.key === 'Escape' && cvOpen) {
@@ -484,6 +481,7 @@
 							{people}
 							{byId}
 							{busy}
+							sending={!!sending.job?.running}
 							onvote={(person, choice) => vote(person, choice, { advance: false })}
 							onsend={send}
 							onopen={open}
@@ -498,25 +496,4 @@
 		profile={cvOpen && current?.profile?.cv ? current.profile : null}
 		onclose={() => (cvOpen = false)}
 	/>
-
-	{#if notice}
-		<div
-			role="status"
-			class="fixed bottom-24 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-full bg-night py-2 pr-2 pl-4.5 text-[0.875rem] text-white shadow-[0_10px_30px_-10px_rgba(4,10,11,0.5)]"
-		>
-			<span>{notice.text}</span>
-			{#if notice.undo}
-				<button
-					type="button"
-					onclick={() => {
-						notice?.undo?.();
-						notice = null;
-					}}
-					class="rounded-full bg-white/12 px-3 py-1 text-[0.8125rem] transition-colors duration-150 hover:bg-white/20"
-				>
-					{admin.queue.undo}
-				</button>
-			{/if}
-		</div>
-	{/if}
 </AdminShell>
