@@ -75,7 +75,7 @@ export const en: Dictionary = {
 	},
 
 	sponsors: {
-		label: 'They backed us in 2025',
+		label: 'Some of our previous partners',
 		alt: (name: string) => `${name} logo`
 	},
 
