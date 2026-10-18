@@ -19,6 +19,8 @@ const DISCORD = {
 	REJECTED: 'turned down',
 	AMBIGUOUS: 'ambiguous',
 	PENDING: 'not voted yet',
+	WAITLIST: 'on the waitlist',
+	WITHDRAWN: 'gave up their place',
 	DRAFT: 'no form yet'
 } as const;
 
@@ -30,6 +32,8 @@ export const admin = {
 
 	status: {
 		DRAFT: 'Draft',
+		/* Sent after the places ran out. Out of the queue until admitted. */
+		WAITLIST: 'Waitlist',
 		PENDING: 'Waiting',
 		/* Decided, not sent. The applicant cannot tell these from PENDING. */
 		ACCEPTED: 'Accepted · unsent',
@@ -37,7 +41,23 @@ export const admin = {
 		/* Votes on both sides. Stays PENDING on the server, so it cannot be sent. */
 		AMBIGUOUS: 'Ambiguous',
 		VERIFIED: 'Verified',
-		REJECTED: 'Turned down'
+		REJECTED: 'Turned down',
+		/* Gave up their place from the portal. Final, and out of their team. */
+		WITHDRAWN: 'Withdrew'
+	},
+
+	/* The mail that goes to everyone with a place a few days before. */
+	reminder: {
+		title: 'Pre-event reminder',
+		body: 'Tips, the schedule, and how to give up a place they cannot use. Goes to everyone verified.',
+		counts: (sent: number, total: number) => `${sent} of ${total} with a place have it`,
+		send: (n: number) => (n === 1 ? 'Send to 1 person' : `Send to ${n} people`),
+		confirm: (n: number) =>
+			`Email ${n === 1 ? '1 person' : `${n} people`} now? Each one is emailed once; this cannot be undone.`,
+		confirmSend: 'Send now',
+		allSent: 'Everyone with a place has it. Anybody verified later can be sent the rest.',
+		failed: 'Could not start the reminder.',
+		loadFailed: 'Could not read who has had the reminder.'
 	},
 
 	/* The dashboard reads the event, not the people: every figure is a way in. */
@@ -125,14 +145,23 @@ export const admin = {
 		/* Shown over a record opened from outside the queue. */
 		outside: {
 			DRAFT: 'has not sent the form yet.',
+			WAITLIST: 'is on the waitlist, outside the queue.',
+			WITHDRAWN: 'gave up their place.',
 			sent: 'was sent with an earlier batch.',
 			voted: 'is outside your queue because you already voted.'
 		},
 		back: 'Back to queue',
 		closed: {
 			DRAFT: 'Nothing to vote on until the form is sent.',
+			WITHDRAWN: 'Gave up their place from the portal. Their seat is free for the waitlist.',
+			WAITLIST: (since: string) =>
+				`On the waitlist since ${since}. Admit them when a place frees up, and they join the queue.`,
 			sent: 'Already sent. Votes are closed.'
 		},
+		/* Moving somebody off the waitlist and into the queue. */
+		admit: 'Admit to the queue',
+		admitted: (name: string) => `${name} joined the queue`,
+		admitFailed: 'Could not admit them from the waitlist.',
 		votes: {
 			FOR: 'For',
 			AGAINST: 'Against'
@@ -240,8 +269,12 @@ export const admin = {
 		sending: 'Sending',
 		/* The progress card in the corner, while a pile goes out and after. */
 		progress: {
-			running: { ACCEPTED: 'Sending acceptances', DECLINED: 'Sending refusals' },
-			done: { ACCEPTED: 'Acceptances sent', DECLINED: 'Refusals sent' },
+			running: {
+				ACCEPTED: 'Sending acceptances',
+				DECLINED: 'Sending refusals',
+				REMINDER: 'Sending the reminder'
+			},
+			done: { ACCEPTED: 'Acceptances sent', DECLINED: 'Refusals sent', REMINDER: 'Reminder sent' },
 			count: (sent: number, total: number) => `${sent} of ${total}`,
 			notSent: (n: number) =>
 				n === 1
@@ -275,6 +308,8 @@ export const admin = {
 			DECLINED: 'Declined',
 			VERIFIED: 'Verified',
 			REJECTED: 'Turned down',
+			WAITLIST: 'Waitlist',
+			WITHDRAWN: 'Withdrew',
 			DRAFT: 'Draft'
 		},
 		search: 'Name, email, degree or team',

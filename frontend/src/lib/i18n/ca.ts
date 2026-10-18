@@ -52,7 +52,14 @@ export const ca = {
 	// leads to Instagram, where the opening will be announced.
 	registration: {
 		soon: 'Inscripcions aviat',
-		soonHint: '(obre Instagram en una pestanya nova)'
+		soonHint: '(obre Instagram en una pestanya nova)',
+		// Never the figure: the count is ours, the urgency is theirs.
+		fewLeft: 'Queden poques places',
+		fewLeftNudge: "Inscriu-te abans que s'esgotin",
+		// Once the backend has gone to the waitlist (REGISTRATION_WAITLIST).
+		waitlist: 'Places esgotades',
+		waitlistNudge: "Apunta't a la llista d'espera",
+		dismiss: "Amaga l'avís"
 	},
 
 	hero: {
@@ -261,7 +268,8 @@ export const ca = {
 		account: {
 			verified: 'COMPTE VERIFICAT', // FIXED: comp reads "CONTA VERIFICADA"
 			unverified: 'COMPTE NO VERIFICAT',
-			rejected: 'SOL·LICITUD NO ACCEPTADA'
+			rejected: 'SOL·LICITUD NO ACCEPTADA',
+			withdrawn: 'PLAÇA ALLIBERADA'
 		},
 
 		greeting: (name: string) => `Hola ${name}!`,
@@ -276,6 +284,12 @@ export const ca = {
 				// The comp said "crear el teu perfil", which hid that somebody reads it.
 				statement: "Tot comença aquí: explica'ns qui ets i envia'ns la sol·licitud!",
 				step: 'Envia la teva sol·licitud'
+			},
+			// Not a step of its own: it stands where REVIEW does, with other words.
+			WAITLIST: {
+				statement:
+					"Les places s'han esgotat, però ja ets a la llista d'espera. Si se n'allibera alguna, t'escriurem.",
+				step: "A la llista d'espera"
 			},
 			REVIEW: {
 				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
@@ -294,6 +308,19 @@ export const ca = {
 				statement: 'Preparats... Llestos... Ja!',
 				step: 'Comença el repte'
 			}
+		},
+
+		/** Giving up a place. Final, so it asks once before it goes. */
+		withdraw: {
+			ask: 'Ja no pots venir?',
+			link: 'Renuncia a la plaça',
+			title: 'Segur que vols renunciar a la plaça?',
+			body: "No hi ha marxa enrere: sortiràs del teu equip i la plaça passarà a algú de la llista d'espera. Gràcies per avisar-nos!",
+			confirm: 'Sí, renuncio a la plaça',
+			cancel: 'Millor no',
+			busy: 'Renunciant…',
+			failed: 'No hem pogut registrar la renúncia. Torna-ho a provar o escriu-nos a {email}.',
+			done: "Has renunciat a la plaça. Gràcies per avisar-nos: algú de la llista d'espera la podrà aprofitar."
 		},
 
 		actions: {
@@ -338,6 +365,9 @@ export const ca = {
 			back: 'Enrere',
 			next: 'Següent',
 			submit: 'Enviar la sol·licitud',
+			submitWaitlist: "Apuntar-me a la llista d'espera",
+			waitlistNotice:
+				"Les places s'han esgotat. Si envies la sol·licitud ara, entraràs a la llista d'espera: si algú deixa la seva plaça, revisarem la teva com qualsevol altra.",
 			save: 'Desar els canvis',
 			saving: 'Desant…',
 			saved: 'Canvis desats',
@@ -366,6 +396,7 @@ export const ca = {
 				inTeam: "Ja formes part d'un equip. Surt-ne primer si vols una altra opció.",
 				// Per a qui lidera, "sortir" vol dir desfer l'equip i treure'n tothom.
 				// El missatge ho diu, perquè el botó que ho fa és a l'altra targeta.
+				withdrawn: 'Has renunciat a la plaça, així que ja no pots formar part de cap equip.',
 				leading: "Lideres un equip. L'has de desfer abans de triar una altra opció.",
 				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció.",
 				rejected:

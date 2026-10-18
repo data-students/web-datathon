@@ -207,6 +207,15 @@ export async function submitApplication(): Promise<void> {
 }
 
 /**
+ * Gives up the applicant's place, for good. The server takes them out of the
+ * review and out of their team, and tells them and the organisers by mail
+ * (`extensions/withdraw.go`).
+ */
+export async function withdrawApplication(): Promise<void> {
+	await pb.send('/api/applications/withdraw', { method: 'POST' });
+}
+
+/**
  * Which visible fields are still blank. Mirrors the backend check purely so the
  * form can point at the gaps before a round trip — the server decides.
  */

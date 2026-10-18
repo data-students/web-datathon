@@ -35,6 +35,8 @@
 		UsersStatusOptions.DECLINED,
 		UsersStatusOptions.VERIFIED,
 		UsersStatusOptions.REJECTED,
+		UsersStatusOptions.WAITLIST,
+		UsersStatusOptions.WITHDRAWN,
 		UsersStatusOptions.DRAFT
 	];
 

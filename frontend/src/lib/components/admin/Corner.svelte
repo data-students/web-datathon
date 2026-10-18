@@ -22,7 +22,8 @@
 
 	const job = $derived(sending.dismissed ? null : sending.job);
 	const share = $derived(job && job.total ? (job.sent + job.failed) / job.total : 0);
-	const accepting = $derived(job?.pile === UsersStatusOptions.ACCEPTED);
+	// Only a pile of refusals reads in red; acceptances and announcements are teal.
+	const accepting = $derived(job?.pile !== UsersStatusOptions.DECLINED);
 </script>
 
 <div

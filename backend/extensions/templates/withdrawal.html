@@ -1,0 +1,14 @@
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Hola {{.Name}},</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Hem rebut la teva renúncia a la
+	<span style="color: #101828; font-weight: 700;">{{.Event}}</span>. La plaça que tenies
+	ja és lliure i la podrà fer servir algú de la llista d'espera, així que
+	<span style="color: #101828; font-weight: 700;">moltes gràcies per avisar-nos</span>.
+</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Si ha estat un error, escriu-nos a
+	<a href="mailto:{{.Contact}}" style="color: #1a6f6a; text-decoration: underline;">{{.Contact}}</a>
+	i ho mirarem. Esperem veure't en una propera edició!
+</p>
+{{end}}

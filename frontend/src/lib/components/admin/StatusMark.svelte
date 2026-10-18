@@ -15,11 +15,15 @@
 
 	const marks: Record<
 		string,
-		{ icon: 'check' | 'close' | 'clock' | 'file' | 'split'; tone: string }
+		{ icon: 'check' | 'close' | 'clock' | 'file' | 'split' | 'hourglass' | 'log-out'; tone: string }
 	> = {
 		[UsersStatusOptions.DRAFT]: {
 			icon: 'file',
 			tone: 'border border-black/15 bg-surface-raised text-ink-muted'
+		},
+		[UsersStatusOptions.WAITLIST]: {
+			icon: 'hourglass',
+			tone: 'border border-dotted border-ink/45 bg-surface-raised text-ink'
 		},
 		[UsersStatusOptions.PENDING]: {
 			icon: 'clock',
@@ -38,7 +42,11 @@
 			icon: 'close',
 			tone: 'border border-dashed border-danger/55 bg-surface-raised text-danger'
 		},
-		[UsersStatusOptions.REJECTED]: { icon: 'close', tone: 'bg-danger text-white' }
+		[UsersStatusOptions.REJECTED]: { icon: 'close', tone: 'bg-danger text-white' },
+		[UsersStatusOptions.WITHDRAWN]: {
+			icon: 'log-out',
+			tone: 'border border-black/15 bg-paper-sunk text-ink-muted'
+		}
 	};
 
 	const mark = $derived(marks[status] ?? marks[UsersStatusOptions.DRAFT]);

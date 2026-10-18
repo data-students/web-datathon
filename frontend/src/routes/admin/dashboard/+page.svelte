@@ -42,6 +42,7 @@
 	import PaceChart from '$lib/components/admin/overview/PaceChart.svelte';
 	import BarList from '$lib/components/admin/overview/BarList.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import ReminderCard from '$lib/components/admin/ReminderCard.svelte';
 
 	/** How far back the pace chart looks. Three weeks shows a rhythm, not noise. */
 	const PACE_DAYS = 21;
@@ -191,95 +192,98 @@
 				</div>
 			</section>
 
-			<!-- 2. Your part -->
-			<section class="{card} p-5 sm:p-6" aria-labelledby="overview-yours">
-				<h2 id="overview-yours" class={sectionTitle}>{o.yours}</h2>
+			<!-- 2. Your part, and the mail that goes to everyone with a place -->
+			<div class="flex flex-col gap-4">
+				<section class="{card} p-5 sm:p-6" aria-labelledby="overview-yours">
+					<h2 id="overview-yours" class={sectionTitle}>{o.yours}</h2>
 
-				{#if me.waiting}
-					<p class="mt-5 text-[0.9375rem] leading-snug">
-						<span
-							class="block text-[3rem] leading-none font-medium tracking-[-0.03em] text-teal-700"
-						>
-							{me.waiting}
-						</span>
-						<span class="mt-2 block">{o.waitingAfter(me.waiting)}</span>
-					</p>
-				{:else}
-					<p class="mt-5 flex items-start gap-2.5 text-[0.9375rem] leading-snug">
-						<span
-							class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-teal-700/10 text-teal-700"
-						>
-							<Icon name="check" size="0.9rem" />
-						</span>
-						<span>
-							<span class="block font-medium">{o.upToDate}</span>
-							<span class="mt-1 block text-[0.875rem] text-ink-muted">{o.upToDateBody}</span>
-						</span>
-					</p>
-				{/if}
-
-				<!-- Progress only once there is some: an empty bar under "23 waiting"
-				     says the same thing twice. -->
-				{#if me.voted}
-					<div class="mt-6">
-						<p class="text-[0.8125rem] text-ink-muted tabular-nums">
-							{o.progress
-								.replace('{voted}', String(me.voted))
-								.replace('{unsent}', String(me.unsent))}
+					{#if me.waiting}
+						<p class="mt-5 text-[0.9375rem] leading-snug">
+							<span
+								class="block text-[3rem] leading-none font-medium tracking-[-0.03em] text-teal-700"
+							>
+								{me.waiting}
+							</span>
+							<span class="mt-2 block">{o.waitingAfter(me.waiting)}</span>
 						</p>
-						<div
-							class="mt-2 h-2 overflow-hidden rounded-full bg-teal-700/12"
-							role="progressbar"
-							aria-valuenow={me.voted}
-							aria-valuemin="0"
-							aria-valuemax={me.unsent}
-							aria-label={o.progress
-								.replace('{voted}', String(me.voted))
-								.replace('{unsent}', String(me.unsent))}
-						>
+					{:else}
+						<p class="mt-5 flex items-start gap-2.5 text-[0.9375rem] leading-snug">
+							<span
+								class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-teal-700/10 text-teal-700"
+							>
+								<Icon name="check" size="0.9rem" />
+							</span>
+							<span>
+								<span class="block font-medium">{o.upToDate}</span>
+								<span class="mt-1 block text-[0.875rem] text-ink-muted">{o.upToDateBody}</span>
+							</span>
+						</p>
+					{/if}
+
+					<!-- Progress only once there is some: an empty bar under "23 waiting"
+				     says the same thing twice. -->
+					{#if me.voted}
+						<div class="mt-6">
+							<p class="text-[0.8125rem] text-ink-muted tabular-nums">
+								{o.progress
+									.replace('{voted}', String(me.voted))
+									.replace('{unsent}', String(me.unsent))}
+							</p>
 							<div
-								class="h-full rounded-full bg-teal-700 transition-[width] duration-500 ease-out-expo"
-								style="width: {(me.voted / me.unsent) * 100}%"
-							></div>
+								class="mt-2 h-2 overflow-hidden rounded-full bg-teal-700/12"
+								role="progressbar"
+								aria-valuenow={me.voted}
+								aria-valuemin="0"
+								aria-valuemax={me.unsent}
+								aria-label={o.progress
+									.replace('{voted}', String(me.voted))
+									.replace('{unsent}', String(me.unsent))}
+							>
+								<div
+									class="h-full rounded-full bg-teal-700 transition-[width] duration-500 ease-out-expo"
+									style="width: {(me.voted / me.unsent) * 100}%"
+								></div>
+							</div>
 						</div>
-					</div>
-				{/if}
+					{/if}
 
-				{#if (me.oldest && me.waiting) || (me.untouched && me.untouched !== me.waiting) || me.ready}
-					<ul
-						class="mt-6 flex flex-col divide-y divide-border-subtle border-t border-border-subtle text-[0.875rem]"
-					>
-						{#if me.oldest && me.waiting}
-							<li class="py-2.5">{o.oldest.replace('{day}', dayFormat.format(me.oldest))}</li>
-						{/if}
-						{#if me.untouched && me.untouched !== me.waiting}
-							<!-- The one thing a reviewer's own queue cannot tell them. -->
-							<li class="py-2.5">{o.untouched(me.untouched)}</li>
-						{/if}
-						{#if me.ready}
-							<li class="py-2.5">
-								<a
-									href="/admin/review?view=pool"
-									class="inline-flex items-center gap-1.5 text-teal-700 hover:underline"
-								>
-									{o.ready(me.ready)}
-									<Icon name="arrow-right" size="0.85rem" />
-								</a>
-							</li>
-						{/if}
-					</ul>
-				{/if}
+					{#if (me.oldest && me.waiting) || (me.untouched && me.untouched !== me.waiting) || me.ready}
+						<ul
+							class="mt-6 flex flex-col divide-y divide-border-subtle border-t border-border-subtle text-[0.875rem]"
+						>
+							{#if me.oldest && me.waiting}
+								<li class="py-2.5">{o.oldest.replace('{day}', dayFormat.format(me.oldest))}</li>
+							{/if}
+							{#if me.untouched && me.untouched !== me.waiting}
+								<!-- The one thing a reviewer's own queue cannot tell them. -->
+								<li class="py-2.5">{o.untouched(me.untouched)}</li>
+							{/if}
+							{#if me.ready}
+								<li class="py-2.5">
+									<a
+										href="/admin/review?view=pool"
+										class="inline-flex items-center gap-1.5 text-teal-700 hover:underline"
+									>
+										{o.ready(me.ready)}
+										<Icon name="arrow-right" size="0.85rem" />
+									</a>
+								</li>
+							{/if}
+						</ul>
+					{/if}
 
-				{#if me.waiting}
-					<a
-						href="/admin/review"
-						class="mt-6 flex items-center justify-center gap-2 rounded-md border border-ink bg-ink px-4 py-2.5 text-[0.9375rem] text-white transition-colors duration-150 hover:bg-graphite"
-					>
-						{o.review}
-						<Icon name="arrow-right" size="0.95rem" />
-					</a>
-				{/if}
-			</section>
+					{#if me.waiting}
+						<a
+							href="/admin/review"
+							class="mt-6 flex items-center justify-center gap-2 rounded-md border border-ink bg-ink px-4 py-2.5 text-[0.9375rem] text-white transition-colors duration-150 hover:bg-graphite"
+						>
+							{o.review}
+							<Icon name="arrow-right" size="0.95rem" />
+						</a>
+					{/if}
+				</section>
+				<ReminderCard />
+			</div>
 		</div>
 
 		<!-- 3. Who is applying -->

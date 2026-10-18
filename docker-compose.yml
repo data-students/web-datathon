@@ -31,6 +31,11 @@ services:
       - MAIL_SENDER_NAME=${MAIL_SENDER_NAME:-Datathon}
       - CONTACT_EMAIL=${CONTACT_EMAIL:-}
 
+      # `true` once the places are gone: new submissions join the waitlist.
+      - REGISTRATION_WAITLIST=${REGISTRATION_WAITLIST:-false}
+      # `true` once the reminder copy is signed off: staff can then send it.
+      - REMINDER_ENABLED=${REMINDER_ENABLED:-false}
+
       # Participant OAuth2. Until these are set there is no OAuth2 login.
       - OAUTH_GOOGLE_CLIENT_ID=${OAUTH_GOOGLE_CLIENT_ID:-}
       - OAUTH_GOOGLE_CLIENT_SECRET=${OAUTH_GOOGLE_CLIENT_SECRET:-}

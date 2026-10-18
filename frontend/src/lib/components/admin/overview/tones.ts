@@ -9,9 +9,11 @@ import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
  */
 export const fill: Record<string, string> = {
 	[UsersStatusOptions.DRAFT]: 'bg-[#9aa1ad]',
+	[UsersStatusOptions.WAITLIST]: 'bg-[#4b5563]',
 	[UsersStatusOptions.PENDING]: 'bg-signal-ink',
 	[UsersStatusOptions.ACCEPTED]: 'hatch bg-[#4fbfc0]',
 	[UsersStatusOptions.VERIFIED]: 'bg-[#1b7f7a]',
 	[UsersStatusOptions.DECLINED]: 'hatch bg-[#e07f75]',
-	[UsersStatusOptions.REJECTED]: 'bg-danger'
+	[UsersStatusOptions.REJECTED]: 'bg-danger',
+	[UsersStatusOptions.WITHDRAWN]: 'bg-[#cfd3d9]'
 };

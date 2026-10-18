@@ -215,6 +215,18 @@ func sendRegistrationSuccessEmail(app core.App, email, name string) error {
 	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
 
+// sendWaitlistEmail is the confirmation for a form that arrived after the
+// places ran out. It says the form is safe with us and that a place depends on
+// somebody else leaving one, so a reply can be a long time coming or never.
+func sendWaitlistEmail(app core.App, email, name string) error {
+	data := registrationEmail{mailShell: shellFor(app), Name: name}
+	data.Subject = data.Event + ": estàs a la llista d'espera"
+	data.Heading = "Ets a la llista d'espera ⏳"
+	data.Preview = "Les places s'han esgotat, però la teva sol·licitud ja és a la cua."
+
+	return sendEmail(app, email, data.Subject, "registration_waitlist", data)
+}
+
 func registerTeamHooks(app *pocketbase.PocketBase) {
 	app.OnRecordCreateRequest("teams").BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Auth == nil {

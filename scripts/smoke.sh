@@ -9,6 +9,8 @@
 #   set -a && . ./.env && set +a && ./scripts/smoke.sh
 #
 # The seeded draft account is reset as it goes, so this can be run repeatedly.
+# Run it with REGISTRATION_WAITLIST off: the review checks need a submitted
+# form to land in the queue, not on the waitlist.
 
 set -u
 
@@ -241,6 +243,22 @@ check "changing the vote keeps its note" "strong motivation" "$(json 'd["note"]'
 check "a lone vote against parks a refusal" DECLINED "$(status_of "$USER_ID")"
 check "a vote can be taken back" 200 "$(vote "$USER_ID" "")"
 check "with no votes left the application is back in the queue" PENDING "$(status_of "$USER_ID")"
+
+# The waitlist (waitlist.go). The switch itself is the environment's, so this
+# reads it rather than flipping it, and parks the applicant there by hand.
+check "anyone can ask whether registration has gone to the waitlist" 200 "$(code "$PB/api/registration")"
+check "the answer is a yes or a no, never a count" '["waitlist"] bool' \
+	"$(json '"%s %s" % (json.dumps(sorted(d)), type(d["waitlist"]).__name__)' </tmp/smoke-body.json)"
+check "only a waitlisted application can be admitted" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $STAFF")"
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"WAITLIST"}' -o /dev/null
+check "a waitlisted application cannot be voted on" 400 "$(vote "$USER_ID" FOR)"
+check "a participant cannot admit themselves" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $TOKEN")"
+check "staff admit an application from the waitlist" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $STAFF")"
+check "an admitted application joins the queue" PENDING "$(status_of "$USER_ID")"
 
 # Park one of each, then send the batch.
 vote "$USER_ID" FOR >/dev/null
@@ -531,6 +549,48 @@ check "the leader cannot write somebody into the team" 400 \
 	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\"]}")"
 
+echo "REMINDER AND WITHDRAWAL"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"VERIFIED","reminded_at":""}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$VERIFIED_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"reminded_at":""}' -o /dev/null
+
+# The reminder only exists while REMINDER_ENABLED is on (reminder.go).
+if [ "$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF")" = 404 ]; then
+	echo "  SKIP  reminder checks: REMINDER_ENABLED is off"
+else
+	check "a participant cannot read the reminder counts" 403 \
+		"$(code "$PB/api/announcements/reminder" -H "Authorization: $TOKEN")"
+	check "a participant cannot send the reminder" 403 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $TOKEN")"
+	check "staff start the reminder" 202 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $STAFF")"
+	sleep 3
+	check "the reminder reaches somebody with a place" yes "$(mailed verified@datathon.test "ens veiem aviat")"
+	check "once sent, nobody with a place is left to remind" 0 \
+		"$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["pending"]' </tmp/smoke-body.json)"
+	check "sending again mails nobody twice" 0 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["total"]' </tmp/smoke-body.json)"
+	sleep 1
+fi
+
+check "somebody with a place can give it up" 200 \
+	"$(code -X POST "$PB/api/applications/withdraw" -H "Authorization: $TOKEN")"
+check "giving it up is recorded" WITHDRAWN "$(status_of "$USER_ID")"
+check "a place cannot be given up twice" 400 \
+	"$(code -X POST "$PB/api/applications/withdraw" -H "Authorization: $TOKEN")"
+check "withdrawing is refused without an account" 401 \
+	"$(code -X POST "$PB/api/applications/withdraw")"
+check "somebody who withdrew cannot found a team" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Back again\",\"leader\":\"$USER_ID\"}")"
+sleep 2
+check "the person who withdrew is told" yes "$(mailed draft@datathon.test "has renunciat")"
+if [ -n "${CONTACT_EMAIL:-}" ]; then
+	check "the registrations inbox is told who left" yes "$(mailed "$CONTACT_EMAIL" "ha renunciat a la plaça")"
+fi
+
 # --- leave the stack as it was found ----------------------------------------
 #
 # The seeded accounts are named after the state they exist to demonstrate, and
@@ -542,9 +602,12 @@ for pair in "$USER_ID:DRAFT" "$PENDING_ID:PENDING"; do
 	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/${pair%:*}" -H "Authorization: $SU" \
 		-H 'Content-Type: application/json' -d "{\"status\":\"${pair#*:}\"}" -o /dev/null
 done
-# A draft has not been submitted, so it has no submission time either.
+# A draft has not been submitted, so it has no submission time either, and
+# nobody seeded has had the reminder.
 curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
-	-H 'Content-Type: application/json' -d '{"submitted_at":""}' -o /dev/null
+	-H 'Content-Type: application/json' -d '{"submitted_at":"","reminded_at":""}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$VERIFIED_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"reminded_at":""}' -o /dev/null
 # Their votes go too, or pending@ would sit in the queue with a vote against.
 forget_votes
 

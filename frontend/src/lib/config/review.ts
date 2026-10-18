@@ -147,6 +147,8 @@ const SIDE: Record<string, string> = {
 	[UsersStatusOptions.REJECTED]: 'out',
 	[AMBIGUOUS]: 'split',
 	[UsersStatusOptions.PENDING]: 'waiting',
+	[UsersStatusOptions.WAITLIST]: 'waitlist',
+	[UsersStatusOptions.WITHDRAWN]: 'out',
 	[UsersStatusOptions.DRAFT]: 'draft'
 };
 

@@ -20,11 +20,13 @@ import { awaitsMyVote, isParked, isUnsent, parseDate, type Person } from '$lib/c
 /** The statuses in the order an application moves through them. */
 export const FUNNEL = [
 	UsersStatusOptions.DRAFT,
+	UsersStatusOptions.WAITLIST,
 	UsersStatusOptions.PENDING,
 	UsersStatusOptions.ACCEPTED,
 	UsersStatusOptions.VERIFIED,
 	UsersStatusOptions.DECLINED,
-	UsersStatusOptions.REJECTED
+	UsersStatusOptions.REJECTED,
+	UsersStatusOptions.WITHDRAWN
 ] as const;
 
 export interface Share {
