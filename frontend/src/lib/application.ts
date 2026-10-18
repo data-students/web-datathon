@@ -39,6 +39,21 @@ export function emptyFileMap(): Record<string, File | null> {
  */
 const PRIVACY_FIELD = 'privacy_accepted_at';
 
+/**
+ * Whether a consent box is held: given, on an application that has been sent.
+ * Mirrors `keepSubmittedConsents` in extensions/application.go, which puts a
+ * cleared box back whatever this says; this only greys it out so nobody tries.
+ */
+export function consentLocked(
+	field: FormField,
+	profile: ProfilesResponse | null,
+	status: string | undefined
+): boolean {
+	if (field.kind !== 'checkbox' || !profile || !status || status === UsersStatusOptions.DRAFT)
+		return false;
+	return !!profile[field.name as keyof ProfilesResponse];
+}
+
 /** Prefilled from the account on a blank form; see `toFormValues`. */
 const ACADEMIC_EMAIL_FIELD = 'email_academic';
 
