@@ -19,6 +19,7 @@
 		fieldProblems,
 		isTimeout,
 		missingFields,
+		consentLocked,
 		saveProfile,
 		submitApplication,
 		toFormValues
@@ -393,6 +394,7 @@
 							bind:file={files[field.name]}
 							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
+							locked={consentLocked(field, participant.profile, participant.status)}
 						/>
 					{/each}
 				</div>

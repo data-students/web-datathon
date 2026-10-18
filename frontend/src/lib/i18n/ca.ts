@@ -497,6 +497,10 @@ export const ca = {
 				consents: 'Consentiments'
 			},
 
+			// Under a consent that was given when the application was sent.
+			consentLocked: (email: string) =>
+				`Ho vas acceptar en enviar la sol·licitud. Si vols retirar-ho, escriu-nos a ${email}.`,
+
 			fields: {
 				name: { label: 'Nom i cognoms' },
 				birthdate: { label: 'Data de naixement' },

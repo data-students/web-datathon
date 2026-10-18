@@ -443,6 +443,9 @@ export const en: Dictionary = {
 				consents: 'Consents'
 			},
 
+			consentLocked: (email: string) =>
+				`You accepted this when you sent your application. To withdraw it, write to us at ${email}.`,
+
 			fields: {
 				name: { label: 'Full name' },
 				birthdate: { label: 'Date of birth' },

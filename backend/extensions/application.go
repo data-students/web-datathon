@@ -116,6 +116,9 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 		if err := validateProfile(e.Record); err != nil {
 			return err
 		}
+		if !isStaff(e) {
+			keepSubmittedConsents(app, e.Record)
+		}
 		stampConsent(app, e.Record)
 
 		// Derived from degree_raw on every save, so the two can never disagree.
@@ -190,6 +193,47 @@ func validateProfile(profile *core.Record) error {
 			fmt.Sprintf("You must be at least %d years old to take part.", minimumAge), nil)
 	}
 	return nil
+}
+
+// consentFields are the boxes an application is sent with: the privacy policy
+// (a timestamp) and the two conditional permissions (booleans).
+var consentFields = []string{"privacy_accepted_at", "consent_catering", "consent_cv_sponsors"}
+
+// keepSubmittedConsents holds every consent a sent application carries.
+//
+// The registration form is also the profile editor, so after submitting an
+// applicant could untick a box the application was accepted on — the privacy
+// policy included — and the save went through. Once the form has left DRAFT a
+// consent given stays given: a cleared box is put back to what is stored.
+// Ticking one that was not given is still allowed, which is how somebody who
+// adds a dietary need afterwards gives the catering consent it needs.
+//
+// Withdrawing consent is still a right; it is exercised by writing to the
+// address in the privacy policy, and staff edit the record from the admin UI.
+func keepSubmittedConsents(app core.App, profile *core.Record) {
+	if profile.Id == "" {
+		return
+	}
+	user, err := app.FindRecordById("users", profile.GetString("uid"))
+	if err != nil || user.GetString("status") == StatusDraft {
+		return
+	}
+	original, err := app.FindRecordById("profiles", profile.Id)
+	if err != nil {
+		return
+	}
+	for _, field := range consentFields {
+		if consentGiven(original, field) && !consentGiven(profile, field) {
+			profile.Set(field, original.Get(field))
+		}
+	}
+}
+
+func consentGiven(profile *core.Record, field string) bool {
+	if field == "privacy_accepted_at" {
+		return !profile.GetDateTime(field).IsZero()
+	}
+	return profile.GetBool(field)
 }
 
 // stampConsent records privacy acceptance with the server's clock and the

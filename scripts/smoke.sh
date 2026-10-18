@@ -189,6 +189,14 @@ check "a participant cannot move their own submission time" 403 \
 	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
 		-H 'Content-Type: application/json' -d '{"submitted_at":"2020-01-01 00:00:00.000Z"}')"
 
+# The form is also the profile editor, so a sent application must not be able to
+# untick the consents it was sent with (keepSubmittedConsents).
+code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"privacy_accepted_at":"","consent_catering":false}' >/dev/null
+check "a sent application keeps its privacy acceptance" yes \
+	"$(curl -s -m 15 "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" |
+		json '"yes" if d["privacy_accepted_at"] and d["privacy_version"] else "no"')"
+
 # mailed <address> <subject fragment> -> "yes" when mailpit holds such a message.
 # Both go through the environment: a subject like "You're in" would otherwise
 # end the quoted string it is spliced into.
