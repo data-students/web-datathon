@@ -84,18 +84,9 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 				return re.InternalServerError("Could not read the decision pool", err)
 			}
 
-			dispatch.Lock()
-			if dispatch.job != nil && dispatch.job.Running {
-				dispatch.Unlock()
+			if !startJob(body.Pile, len(users)) {
 				return re.Error(http.StatusConflict, "Another pile is still being sent", nil)
 			}
-			dispatch.job = &dispatchJob{
-				Pile:    body.Pile,
-				Total:   len(users),
-				Running: true,
-				Started: time.Now(),
-			}
-			dispatch.Unlock()
 
 			ids := make([]string, len(users))
 			for i, user := range users {
@@ -103,7 +94,9 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 			}
 			// The app, not the request: the request is over long before the
 			// pile is.
-			go runDispatch(re.App, body.Pile, outcome, ids)
+			go runJob(re.App, ids, func(app core.App, id string) bool {
+				return sendOne(app, id, body.Pile, outcome)
+			})
 
 			return re.JSON(http.StatusAccepted, dispatchSnapshot())
 		}).Bind(apis.RequireAuth("admins"))
@@ -142,12 +135,25 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 	})
 }
 
-// runDispatch sends each decision in turn: status first, then the mail.
-//
-// Every person is read again before sending. Votes stay open while the pile
-// goes out, and somebody whose vote moved them out of it in the meantime is
-// left where they now are rather than sent the wrong decision.
-func runDispatch(app core.App, pile, outcome string, ids []string) {
+// startJob claims the one send slot for `pile`, sized `total`. False when a
+// send is already running: decisions and announcements share the slot, so the
+// mail host is never asked for two lists at once.
+func startJob(pile string, total int) bool {
+	dispatch.Lock()
+	defer dispatch.Unlock()
+	if dispatch.job != nil && dispatch.job.Running {
+		return false
+	}
+	dispatch.job = &dispatchJob{Pile: pile, Total: total, Running: true, Started: time.Now()}
+	return true
+}
+
+// runJob sends to each person in turn, counting what went and what did not.
+// For a decision, every person is read again before sending (sendOne): votes
+// stay open while the pile goes out, and somebody whose vote moved them out
+// of it in the meantime is left where they now are rather than sent the wrong
+// decision.
+func runJob(app core.App, ids []string, send func(app core.App, id string) bool) {
 	defer func() {
 		// A panic in one mail must not leave the job "running" for ever,
 		// which would refuse every later send.
@@ -161,7 +167,7 @@ func runDispatch(app core.App, pile, outcome string, ids []string) {
 	}()
 
 	for _, id := range ids {
-		sent := sendOne(app, id, pile, outcome)
+		sent := send(app, id)
 		dispatch.Lock()
 		if sent {
 			dispatch.job.Sent++

@@ -30,12 +30,13 @@ func TestPoolFor(t *testing.T) {
 // Teams form alongside the application, and close only to anyone turned down.
 func TestCanTeamUp(t *testing.T) {
 	cases := map[string]bool{
-		StatusDraft:    true,
-		StatusPending:  true,
-		StatusAccepted: true,
-		StatusDeclined: true,
-		StatusVerified: true,
-		StatusRejected: false,
+		StatusDraft:     true,
+		StatusPending:   true,
+		StatusAccepted:  true,
+		StatusDeclined:  true,
+		StatusVerified:  true,
+		StatusRejected:  false,
+		StatusWithdrawn: false,
 	}
 	for status, want := range cases {
 		if got := canTeamUp(status); got != want {

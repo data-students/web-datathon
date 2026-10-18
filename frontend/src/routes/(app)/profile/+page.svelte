@@ -13,6 +13,7 @@
 	import { goto } from '$app/navigation';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
+	import { registration } from '$lib/stores/registration.svelte';
 	import {
 		emptyFileMap,
 		fieldProblems,
@@ -36,6 +37,7 @@
 	import Card from '$lib/components/portal/Card.svelte';
 	import FormField from '$lib/components/FormField.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import Icon from '$lib/components/landing/Icon.svelte';
 	import TeamPanel from '$lib/components/portal/TeamPanel.svelte';
 
 	const t = $derived(locale.t);
@@ -43,6 +45,13 @@
 	const formCopy = $derived(t.portal.form);
 
 	const isDraft = $derived(participant.status === UsersStatusOptions.DRAFT);
+
+	// Asked here so the last step knows, before the press, where the form goes.
+	// The server decides it either way; this only makes the button say so.
+	$effect(() => {
+		if (isDraft) registration.ask();
+	});
+	const toWaitlist = $derived(isDraft && registration.waitlist === true);
 
 	/**
 	 * The wizard's steps come from `wizardSteps`. `consents` is not one of them —
@@ -247,7 +256,19 @@
 </svelte:head>
 
 {#snippet stepNav()}
-	<div class="mt-9 flex flex-wrap items-center gap-3">
+	<!-- Said before the press, beside the button it renames: nobody should
+	     learn from the dashboard that the form they just sent is on a list. -->
+	{#if toWaitlist && step === steps.length - 1}
+		<p class="mt-9 flex items-start gap-2.5 text-[0.875rem] leading-[1.5] text-slate">
+			<Icon name="hourglass" size="1.05rem" class="mt-0.5 shrink-0 text-graphite" />
+			<span class="max-w-[60ch]">{p.waitlistNotice}</span>
+		</p>
+	{/if}
+	<div
+		class="flex flex-wrap items-center gap-3 {toWaitlist && step === steps.length - 1
+			? 'mt-5'
+			: 'mt-9'}"
+	>
 		{#if step > 0}
 			<Pill variant="outline" onclick={previousStep} disabled={busy}>{p.back}</Pill>
 		{/if}
@@ -256,7 +277,7 @@
 			<Pill variant="dark" onclick={nextStep} disabled={busy}>{p.next}</Pill>
 		{:else}
 			<Pill variant="dark" onclick={onSubmit} disabled={busy}>
-				{busy ? p.submitting : p.submit}
+				{busy ? p.submitting : toWaitlist ? p.submitWaitlist : p.submit}
 			</Pill>
 			{#if missing.length}
 				<span class="text-[0.875rem] text-slate">{p.incomplete(missing.length)}</span>

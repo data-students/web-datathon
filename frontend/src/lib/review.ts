@@ -63,6 +63,18 @@ export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResp
 	return { people, teams };
 }
 
+/**
+ * Moves one application off the waitlist and into the review queue, once a
+ * place has freed up. Returns the status the server gave it.
+ */
+export async function admitFromWaitlist(person: Person): Promise<Person> {
+	const { status } = await pb.send<{ status: UsersStatusOptions }>(
+		`/api/applications/${person.user.id}/admit`,
+		{ method: 'POST' }
+	);
+	return { ...person, user: { ...person.user, status } };
+}
+
 interface VoteResult {
 	id: string;
 	status: UsersStatusOptions;

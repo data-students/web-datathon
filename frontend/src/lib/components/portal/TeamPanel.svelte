@@ -49,7 +49,12 @@
 	 * Turned down: the server will not let them found or join a team any more
 	 * (`canTeamUp`), but they keep this screen so they can see and leave theirs.
 	 */
-	const rejected = $derived(participant.status === UsersStatusOptions.REJECTED);
+	// A withdrawal closes teams the way a refusal does, and the server says the
+	// same (`canTeamUp`); the words differ, below.
+	const rejected = $derived(
+		participant.status === UsersStatusOptions.REJECTED ||
+			participant.status === UsersStatusOptions.WITHDRAWN
+	);
 	const settled = $derived(!!team || isSolo || rejected);
 
 	/**
@@ -66,7 +71,9 @@
 			: isSolo
 				? tm.blocked.solo
 				: rejected
-					? tm.blocked.rejected
+					? participant.status === UsersStatusOptions.WITHDRAWN
+						? tm.blocked.withdrawn
+						: tm.blocked.rejected
 					: ''
 	);
 
@@ -282,7 +289,11 @@
 			</Pill>
 		</div>
 	{:else if rejected}
-		<p class="measure text-slate">{tm.blocked.rejected}</p>
+		<p class="measure text-slate">
+			{participant.status === UsersStatusOptions.WITHDRAWN
+				? tm.blocked.withdrawn
+				: tm.blocked.rejected}
+		</p>
 	{:else}
 		<p class="measure text-slate">{tm.status.none}</p>
 

@@ -265,6 +265,7 @@ export type ReviewVotesRecord = {
 	applicant: RecordIdString
 	created: IsoAutoDateString
 	id: string
+	note?: string
 	reviewer: RecordIdString
 	updated: IsoAutoDateString
 	vote: ReviewVotesVoteOptions
@@ -290,11 +291,13 @@ export type TeamsRecord = {
 
 export enum UsersStatusOptions {
 	"DRAFT" = "DRAFT",
+	"WAITLIST" = "WAITLIST",
 	"PENDING" = "PENDING",
 	"ACCEPTED" = "ACCEPTED",
 	"DECLINED" = "DECLINED",
 	"VERIFIED" = "VERIFIED",
 	"REJECTED" = "REJECTED",
+	"WITHDRAWN" = "WITHDRAWN",
 }
 export type UsersRecord = {
 	created: IsoAutoDateString
@@ -302,6 +305,7 @@ export type UsersRecord = {
 	emailVisibility?: boolean
 	id: string
 	password: string
+	reminded_at?: IsoDateString
 	status?: UsersStatusOptions
 	submitted_at?: IsoDateString
 	tokenKey: string

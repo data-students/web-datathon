@@ -29,12 +29,13 @@
 		myNote,
 		nameOf,
 		reviewQueue,
+		submittedOn,
 		Vote,
 		type Person,
 		type Pile
 	} from '$lib/config/review';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
-	import { castVote, loadPeople } from '$lib/review';
+	import { admitFromWaitlist, castVote, loadPeople } from '$lib/review';
 	import { dispatchOne, sending, startDispatch } from '$lib/dispatch.svelte';
 	import { say } from '$lib/stores/notice.svelte';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
@@ -217,6 +218,26 @@
 		}
 	}
 
+	/**
+	 * A place has freed up: this person leaves the waitlist for the queue, and
+	 * the screen moves to them there so the next thing is their vote.
+	 */
+	async function admit(person: Person) {
+		if (busy) return;
+		error = '';
+		busy = true;
+		try {
+			const updated = await admitFromWaitlist(person);
+			people = people.map((p) => (p.user.id === updated.user.id ? updated : p));
+			say(admin.queue.admitted(nameOf(person)));
+			open(updated.user.id);
+		} catch (e) {
+			error = e instanceof Error ? e.message : admin.queue.admitFailed;
+		} finally {
+			busy = false;
+		}
+	}
+
 	// A send that ends moved people out of the piles: read them again.
 	let seen = sending.finished;
 	$effect(() => {
@@ -256,14 +277,22 @@
 	const outside = (person: Person) =>
 		person.user.status === UsersStatusOptions.DRAFT
 			? admin.queue.outside.DRAFT
-			: isUnsent(person.user.status)
-				? admin.queue.outside.voted
-				: admin.queue.outside.sent;
+			: person.user.status === UsersStatusOptions.WAITLIST
+				? admin.queue.outside.WAITLIST
+				: person.user.status === UsersStatusOptions.WITHDRAWN
+					? admin.queue.outside.WITHDRAWN
+					: isUnsent(person.user.status)
+						? admin.queue.outside.voted
+						: admin.queue.outside.sent;
 
 	const closed = (person: Person) =>
 		person.user.status === UsersStatusOptions.DRAFT
 			? admin.queue.closed.DRAFT
-			: admin.queue.closed.sent;
+			: person.user.status === UsersStatusOptions.WAITLIST
+				? admin.queue.closed.WAITLIST(submittedOn(person.user))
+				: person.user.status === UsersStatusOptions.WITHDRAWN
+					? admin.queue.closed.WITHDRAWN
+					: admin.queue.closed.sent;
 
 	const counts = $derived({ queue: left, everyone: people.length, pool: piled });
 </script>
@@ -442,29 +471,43 @@
 									{closed(current)}
 								</p>
 							{/if}
-							<div class="flex gap-2.5">
-								{#each [Vote.AGAINST, Vote.FOR] as side (side)}
-									{@const pressed = current.votes.mine === side}
-									<button
-										type="button"
-										data-vote={side}
-										aria-pressed={pressed}
-										disabled={busy || !isUnsent(current.user.status)}
-										onclick={() => decide(current, pressed ? null : side)}
-										class="inline-flex items-center gap-2.5 rounded-md border px-4 py-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 disabled:opacity-40 {side ===
-										Vote.FOR
-											? 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600 aria-pressed:shadow-[0_0_0_3px_rgba(33,145,140,0.25)]'
-											: 'border-danger/40 bg-surface-raised text-danger hover:border-danger hover:bg-danger/5 aria-pressed:border-danger aria-pressed:bg-danger aria-pressed:text-white'}"
-									>
-										<Icon name={side === Vote.FOR ? 'check' : 'close'} size="1rem" />
-										{pressed ? admin.queue.voted[side] : admin.queue.votes[side]}
-										<kbd
-											class="rounded border border-current px-1 font-mono text-[0.6875rem] opacity-75"
-											>{side === Vote.FOR ? 'A' : 'D'}</kbd
+							{#if current.user.status === UsersStatusOptions.WAITLIST}
+								<!-- Voting opens once they are in the queue, so the one action
+								     a waitlisted record offers takes the place of the vote. -->
+								<button
+									type="button"
+									disabled={busy}
+									onclick={() => admit(current)}
+									class="inline-flex items-center gap-2.5 rounded-md border border-ink bg-ink px-4 py-2.5 text-[0.9375rem] font-medium whitespace-nowrap text-white transition-colors duration-150 hover:bg-ink/85 disabled:opacity-40"
+								>
+									<Icon name="hourglass" size="1rem" />
+									{admin.queue.admit}
+								</button>
+							{:else}
+								<div class="flex gap-2.5">
+									{#each [Vote.AGAINST, Vote.FOR] as side (side)}
+										{@const pressed = current.votes.mine === side}
+										<button
+											type="button"
+											data-vote={side}
+											aria-pressed={pressed}
+											disabled={busy || !isUnsent(current.user.status)}
+											onclick={() => decide(current, pressed ? null : side)}
+											class="inline-flex items-center gap-2.5 rounded-md border px-4 py-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 disabled:opacity-40 {side ===
+											Vote.FOR
+												? 'border-teal-700 bg-teal-700 text-white hover:border-teal-600 hover:bg-teal-600 aria-pressed:shadow-[0_0_0_3px_rgba(33,145,140,0.25)]'
+												: 'border-danger/40 bg-surface-raised text-danger hover:border-danger hover:bg-danger/5 aria-pressed:border-danger aria-pressed:bg-danger aria-pressed:text-white'}"
 										>
-									</button>
-								{/each}
-							</div>
+											<Icon name={side === Vote.FOR ? 'check' : 'close'} size="1rem" />
+											{pressed ? admin.queue.voted[side] : admin.queue.votes[side]}
+											<kbd
+												class="rounded border border-current px-1 font-mono text-[0.6875rem] opacity-75"
+												>{side === Vote.FOR ? 'A' : 'D'}</kbd
+											>
+										</button>
+									{/each}
+								</div>
+							{/if}
 							<div class="flex gap-1">
 								<button
 									type="button"

@@ -53,11 +53,30 @@ export interface PhaseInput {
  * dispatched. The applicant must not be able to tell them from PENDING — that
  * privacy is what lets staff change their mind — so every one of the three
  * reads as the same phase here.
+ *
+ * WAITLIST is submitted too, and stands in the same place on the bar: the form
+ * is sent and the next move is staff's. Only the words differ (`isWaitlisted`).
  */
 const awaitingDecision = (status: string | undefined): boolean =>
+	status === UsersStatusOptions.WAITLIST ||
 	status === UsersStatusOptions.PENDING ||
 	status === UsersStatusOptions.ACCEPTED ||
 	status === UsersStatusOptions.DECLINED;
+
+/**
+ * Holding, or waiting for, a place — what can be given up. Mirrors
+ * `canWithdraw` in `withdraw.go`, which decides; this only shows the button.
+ */
+export const canWithdraw = (status: string | undefined): boolean =>
+	awaitingDecision(status) || status === UsersStatusOptions.VERIFIED;
+
+/** Gave up their place. Final: the dashboard says so and offers nothing. */
+export const hasWithdrawn = (status: string | undefined): boolean =>
+	status === UsersStatusOptions.WITHDRAWN;
+
+/** Sent after the places ran out, and waiting for one to free up. */
+export const isWaitlisted = (status: string | undefined): boolean =>
+	status === UsersStatusOptions.WAITLIST;
 
 export function phaseOf({ status, hasTeam, participation, now }: PhaseInput): Phase {
 	if (status !== UsersStatusOptions.VERIFIED) {

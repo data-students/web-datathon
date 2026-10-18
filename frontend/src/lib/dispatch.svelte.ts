@@ -13,8 +13,11 @@ import { pb } from '$lib/utils/pocketbase';
 import type { Pile } from '$lib/config/review';
 import type { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 
+/** What a send can be: one pile of decisions, or the pre-event reminder. */
+export type SendKind = Pile | 'REMINDER';
+
 export interface DispatchJob {
-	pile: Pile;
+	pile: SendKind;
 	total: number;
 	sent: number;
 	/** Not sent: could not be saved, or voted out of the pile meanwhile. */
@@ -60,6 +63,20 @@ export async function startDispatch(pile: Pile): Promise<void> {
 	sending.dismissed = false;
 	follow();
 }
+
+/**
+ * Starts the pre-event reminder to everyone with a place who has not had it.
+ * It shares the send slot with the piles, so it is followed the same way.
+ */
+export async function startReminder(): Promise<void> {
+	sending.job = await pb.send<DispatchJob>('/api/announcements/reminder', { method: 'POST' });
+	sending.dismissed = false;
+	follow();
+}
+
+/** How many people with a place have had the reminder, and how many have not. */
+export const reminderCounts = () =>
+	pb.send<{ pending: number; sent: number }>('/api/announcements/reminder', { method: 'GET' });
 
 /**
  * Sends one person's parked decision on its own and returns the status it

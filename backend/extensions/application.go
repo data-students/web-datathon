@@ -131,10 +131,13 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 
 	registerReviewAPI(app)
 	registerSubmitAPI(app)
+	registerWaitlistAPI(app)
+	registerWithdrawAPI(app)
+	registerReminderAPI(app)
 }
 
 // registerSubmitAPI lets a participant move their own application from DRAFT
-// to PENDING once it satisfies checkApplicationComplete. Self-service and
+// to PENDING — or to WAITLIST, once the places are gone (waitlist.go) — once it satisfies checkApplicationComplete. Self-service and
 // scoped to the caller's own status, unlike registerReviewAPI below, which is
 // a staff decision made about someone else's.
 func registerSubmitAPI(app *pocketbase.PocketBase) {
@@ -159,7 +162,8 @@ func submitApplication(re *core.RequestEvent) error {
 		return err
 	}
 
-	user.Set("status", StatusPending)
+	status := submittedStatus()
+	user.Set("status", status)
 	user.Set("submitted_at", types.NowDateTime())
 	if err := re.App.Save(user); err != nil {
 		return re.InternalServerError("Could not submit your registration", err)
@@ -167,10 +171,13 @@ func submitApplication(re *core.RequestEvent) error {
 
 	email, name := user.GetString("email"), profile.GetString("name")
 	sendInBackground("registration", func() error {
+		if status == StatusWaitlist {
+			return sendWaitlistEmail(re.App, email, name)
+		}
 		return sendRegistrationSuccessEmail(re.App, email, name)
 	})
 
-	return re.JSON(http.StatusOK, map[string]string{"status": StatusPending})
+	return re.JSON(http.StatusOK, map[string]string{"status": status})
 }
 
 // validateProfile enforces the rules that must hold on every save, as opposed

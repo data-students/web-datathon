@@ -82,6 +82,14 @@ export const REGISTRATION_ANNOUNCEMENTS = SOCIAL.find(
 )!.href;
 
 /**
+ * Whether the landing tells visitors the last places are going. Set by hand
+ * from the real count (400 of 450 on 18-10-2026); the figure itself is never
+ * published. It has no effect while registration is closed — there is nothing
+ * to run out of.
+ */
+export const FEW_PLACES_LEFT = REGISTRATION_OPEN && true;
+
+/**
  * The fifth edition's sponsors. The 2026 roster is not closed, so these are
  * labelled as last year's backers rather than presented as current partners —
  * see `sponsors.label` in the dictionaries.

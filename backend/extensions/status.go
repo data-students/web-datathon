@@ -16,13 +16,23 @@ package extensions
 //
 // VERIFIED and REJECTED are the same two decisions once they have been sent.
 // They are terminal, and they are the only two the applicant ever sees.
+//
+// WAITLIST is a complete application submitted after the places ran out (see
+// waitlist.go). It is not in the review queue and cannot be voted on: it waits
+// until a place frees up and staff move it to PENDING, after which it is an
+// application like any other.
+//
+// WITHDRAWN is somebody who gave up their place themselves (withdraw.go). It
+// is terminal, like the two sent decisions.
 const (
-	StatusDraft    = "DRAFT"
-	StatusPending  = "PENDING"
-	StatusAccepted = "ACCEPTED"
-	StatusDeclined = "DECLINED"
-	StatusVerified = "VERIFIED"
-	StatusRejected = "REJECTED"
+	StatusDraft     = "DRAFT"
+	StatusWithdrawn = "WITHDRAWN"
+	StatusWaitlist  = "WAITLIST"
+	StatusPending   = "PENDING"
+	StatusAccepted  = "ACCEPTED"
+	StatusDeclined  = "DECLINED"
+	StatusVerified  = "VERIFIED"
+	StatusRejected  = "REJECTED"
 )
 
 // decisionOutcome maps a parked decision onto the status it becomes when the
@@ -67,15 +77,16 @@ func poolFor(votesFor, votesAgainst int) string {
 }
 
 // canTeamUp is who may found or join a team: every participant who has not
-// been turned down.
+// been turned down or given up their place.
 //
 // Teams form alongside the application, not after it. Friends apply together —
 // the registration form has a team step — and staff can only take a group
 // together if the group exists while they are deciding. Somebody turned down
 // is the one exception: they keep the team they had until the leader removes
-// them, but cannot start or join another.
+// them, but cannot start or join another. Somebody who withdrew has already
+// left theirs (withdraw.go).
 func canTeamUp(status string) bool {
-	return status != StatusRejected
+	return status != StatusRejected && status != StatusWithdrawn
 }
 
 // The three states a teammate may see of each other. A parked decision reads
