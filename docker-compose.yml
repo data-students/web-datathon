@@ -42,6 +42,9 @@ services:
       - MISSIONS_NOTIFY_DRY_RUN=${MISSIONS_NOTIFY_DRY_RUN:-false}
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
 
+      # Tickets (VR turns, presentations). Off unless set; see .env.example.
+      - TICKETS_ENABLED=${TICKETS_ENABLED:-false}
+
       # Development only: opens password login for participants and seeds two
       # test accounts. Must stay off in production.
       - PB_DEV_SEED=${PB_DEV_SEED:-false}

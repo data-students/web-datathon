@@ -133,6 +133,15 @@ func scanMission(re *core.RequestEvent) error {
 		return re.InternalServerError("Could not load the programme", err)
 	}
 
+	// The VR runs on turns once tickets are on: the door checks the turn before
+	// the mission rules. Off, this never refuses (tickets_vr.go). Prizes and
+	// every other mission never go through it.
+	if body.Mission == "vr" && body.Mode == scanVisit && !done["vr"] {
+		if refusal := vrDoorRefusal(re.App, uid); refusal != "" {
+			return re.JSON(http.StatusOK, scanReply{Outcome: refusal, Who: attendeeName(re.App, uid)})
+		}
+	}
+
 	outcome := decideScan(states, done, claimed, body.Mission, body.Mode, time.Now())
 
 	switch outcome {
@@ -144,6 +153,9 @@ func scanMission(re *core.RequestEvent) error {
 			} else {
 				return re.InternalServerError("Could not record the mission", err)
 			}
+		}
+		if body.Mission == "vr" && outcome == "recorded" {
+			vrDoorCheckIn(re.App, uid, re.Auth.Id)
 		}
 	case "claimed":
 		if err := claimMissionPrize(re.App, uid, body.Mission, re.Auth.Id); err != nil {
