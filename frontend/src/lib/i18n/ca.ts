@@ -245,6 +245,9 @@ export const ca = {
 			profile: 'Perfil',
 			team: 'Equip',
 			qr: 'QR',
+			missions: 'Data Missions',
+			/** A nav item drawn with a lock, named for a screen reader. */
+			locked: (label: string) => `${label} (bloquejat)`,
 			/** Names the menu behind the name chip, for a screen reader. */
 			accountMenu: 'El teu compte',
 			openMenu: 'Obre el menú',
@@ -652,6 +655,21 @@ export const ca = {
 		 */
 		missions: {
 			title: 'Data Missions',
+			/** Shown instead of the game to anybody without a confirmed place. */
+			locked: {
+				title: 'Encara no hi pots jugar',
+				intro:
+					"Data Missions és el joc de la Datathon: fes activitats durant el cap de setmana, desbloqueja l'Eixample i guanya premis.",
+				draft:
+					"És només per a qui té plaça. Envia'ns la sol·licitud i, quan la verifiquem, s'obrirà.",
+				review: "Estem revisant la teva sol·licitud. Quan estiguis verificat/da, s'obrirà.",
+				rejected: 'És només per a les persones amb plaça en aquesta edició.'
+			},
+			/** Placeholder for verified participants until the map lands. */
+			soon: {
+				title: 'Ben aviat',
+				body: 'El mapa de missions arriba aviat. Cada activitat es registra amb el teu QR, així que tingues-lo a mà.'
+			},
 			items: {
 				checkin: {
 					name: 'Check-in',

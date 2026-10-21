@@ -54,7 +54,7 @@ export interface PhaseInput {
  * privacy is what lets staff change their mind — so every one of the three
  * reads as the same phase here.
  */
-const awaitingDecision = (status: string | undefined): boolean =>
+export const awaitingDecision = (status: string | undefined): boolean =>
 	status === UsersStatusOptions.PENDING ||
 	status === UsersStatusOptions.ACCEPTED ||
 	status === UsersStatusOptions.DECLINED;
