@@ -644,6 +644,80 @@ export const ca = {
 			retry: 'Torna-ho a provar',
 			error: 'Alguna cosa no ha anat bé',
 			required: 'Obligatori'
+		},
+
+		/**
+		 * Data Missions. The rules (order, prerequisites, times) live in
+		 * lib/missions/missions.ts; only the words are here, keyed by mission id.
+		 */
+		missions: {
+			title: 'Data Missions',
+			items: {
+				checkin: {
+					name: 'Check-in',
+					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació.",
+					prize: 'Sticker de benvinguda'
+				},
+				challenges: {
+					name: 'Challenges',
+					desc: 'Vine a la presentació dels reptes de les empreses patrocinadores.',
+					prize: 'Pack de stickers Datathon'
+				},
+				github: {
+					name: 'GitHub 101',
+					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.',
+					prize: "Marxandatge d'edicions anteriors"
+				},
+				xerrada1: {
+					name: 'Xerrada 1',
+					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori.",
+					prize: 'Sticker exclusiu de la xerrada'
+				},
+				xerrada2: {
+					name: 'Xerrada 2',
+					desc: 'Xerrada sobre machine learning i models generatius.',
+					prize: 'Pack bonus de marxandatge'
+				},
+				vr: {
+					name: 'VR Experience',
+					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.',
+					prize: 'Passi de cua ràpida per a les activitats'
+				},
+				wikirace: {
+					name: 'Wikirace',
+					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles.",
+					prize: 'Marxandatge Datathon'
+				},
+				snack: {
+					name: 'Ressopó nocturn',
+					desc: 'Carrega piles amb el ressopó de mitjanit a la zona de menjador.',
+					prize: 'Snack extra de mitjanit'
+				},
+				karaoke: {
+					name: 'Karaoke',
+					desc: 'Canta sol o amb el teu equip per desconnectar una estona.',
+					prize: "Sticker d'honor de cantant"
+				},
+				ceremonia: {
+					name: 'Cerimònia final',
+					desc: 'Presentació final dels projectes i entrega dels premis de la Datathon.',
+					prize: 'Premi de cloenda'
+				}
+			},
+			specialPrize: 'Premi especial per completar tota la ruta',
+			bonus: 'Bonus',
+			status: {
+				done: 'Feta',
+				open: 'Oberta',
+				scheduled: 'Programada',
+				inactive: 'Aturada',
+				locked: 'Bloquejada'
+			},
+			tiers: {
+				explorer: 'Data Explorer',
+				runner: 'Data Runner',
+				master: 'Data Master'
+			}
 		}
 	},
 	footer: {
