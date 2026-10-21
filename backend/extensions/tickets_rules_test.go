@@ -1,9 +1,11 @@
 package extensions
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -570,5 +572,50 @@ func TestMovePitchSlot(t *testing.T) {
 	}
 	if got := movePitchSlot(slots, "nobody", 1, 1, 8, start); !slices.Equal(layout(got), layout(slots)) {
 		t.Error("an unknown team moved something")
+	}
+}
+
+func TestPitchAheadOneTeams(t *testing.T) {
+	before := []pitchSlot{testPitch("a", 1, 1), testPitch("b", 1, 2), testPitch("c", 1, 3), testPitch("x", 2, 1), testPitch("y", 2, 2)}
+	after := slices.Clone(before)
+	after[0] = withStatus(after[0], pitchDone)
+	// b reaches none ahead (the page says so, no email); c reaches one.
+	if got := pitchAheadOneTeams(before, after); !slices.Equal(got, []string{"c"}) {
+		t.Errorf("got %v", got)
+	}
+	if got := pitchAheadOneTeams(after, after); len(got) != 0 {
+		t.Errorf("nothing changed, got %v", got)
+	}
+}
+
+func TestPitchTurnEmail(t *testing.T) {
+	base := pitchTurnEmail{
+		mailShell: mailShell{Event: "Datathon FME", AppURL: "https://datathon.cat", Contact: "x@aed.cat"},
+		Jury:      "Jurat 2", Room: "A2", Day: "diumenge", Time: "09:24", Presenter: "Mar Puig",
+	}
+	published := base
+	published.Kind = notifyPublished
+	html, err := renderEmail("pitch_turn", published)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Mar Puig", "ha d'ensenyar"} {
+		if !bytes.Contains([]byte(html), []byte(want)) && !bytes.Contains([]byte(html), []byte(strings.ReplaceAll(want, "'", "&#39;"))) {
+			t.Errorf("published email misses %q", want)
+		}
+	}
+	ahead := base
+	ahead.Kind, ahead.IsPresenter = notifyAhead1, true
+	html, err = renderEmail("pitch_turn", ahead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Només queda", "1 grup", "Ets tu qui"} {
+		if !bytes.Contains([]byte(html), []byte(want)) {
+			t.Errorf("ahead1 email misses %q", want)
+		}
+	}
+	if bytes.Contains([]byte(html), []byte("09:24")) {
+		t.Error("the one-left email should not repeat the planned time")
 	}
 }

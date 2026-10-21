@@ -541,8 +541,8 @@ func pitchGenerate(re *core.RequestEvent) error {
 	return pitchScheduleRoute(re)
 }
 
-// pitchPublish makes the order visible to the teams. It sends nothing: telling
-// teams about their turn is phase T8, behind a switch of its own.
+// pitchPublish makes the order visible to the teams, and — only with
+// TICKETS_NOTIFY_ENABLED — tells each of them their jury and time by email.
 func pitchPublish(re *core.RequestEvent) error {
 	_, slots, err := loadPitchSlots(re.App)
 	if err != nil {
@@ -564,6 +564,7 @@ func pitchPublish(re *core.RequestEvent) error {
 	if err != nil {
 		return re.InternalServerError("Could not publish", err)
 	}
+	notifyPitchPublished(re.App)
 	return re.JSON(http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -582,12 +583,14 @@ func pitchRebalanceRoute(re *core.RequestEvent) error {
 	juries := body.juries()
 
 	var moved []string
+	var before []pitchSlot
 	refusal := ""
 	err := re.App.RunInTransaction(func(tx core.App) error {
 		rows, slots, err := loadPitchSlots(tx)
 		if err != nil {
 			return err
 		}
+		before = slots
 		teamChallenge := map[string]string{}
 		for team := range rows {
 			if t, err := tx.FindRecordById("teams", team); err == nil {
@@ -622,6 +625,7 @@ func pitchRebalanceRoute(re *core.RequestEvent) error {
 	if err != nil {
 		return re.InternalServerError("Could not rebalance", err)
 	}
+	notifyPitchQueueChange(re.App, before)
 	if moved == nil {
 		moved = []string{}
 	}
@@ -641,11 +645,13 @@ func pitchScan(re *core.RequestEvent) error {
 	}
 
 	reply := map[string]any{"who": attendeeName(re.App, uid), "teamName": ""}
+	var before []pitchSlot
 	err := re.App.RunInTransaction(func(tx core.App) error {
 		rows, slots, err := loadPitchSlots(tx)
 		if err != nil {
 			return err
 		}
+		before = slots
 		team := teamOf(tx, uid)
 		teamID, members := "", []string{}
 		if team != nil {
@@ -677,6 +683,9 @@ func pitchScan(re *core.RequestEvent) error {
 	if err != nil {
 		return re.InternalServerError("Could not record the scan", err)
 	}
+	if reply["outcome"] == "recorded" {
+		notifyPitchQueueChange(re.App, before)
+	}
 	return re.JSON(http.StatusOK, reply)
 }
 
@@ -698,12 +707,14 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 	settings := loadPitchSettings(re.App)
 	startAt, _ := time.Parse(time.RFC3339, settings.StartAt)
 	refusal := ""
+	var before []pitchSlot
 
 	err := re.App.RunInTransaction(func(tx core.App) error {
 		rows, slots, err := loadPitchSlots(tx)
 		if err != nil {
 			return err
 		}
+		before = slots
 		i := slices.IndexFunc(slots, func(s pitchSlot) bool { return s.Team == body.Team })
 		if i < 0 {
 			return errNotFound
@@ -769,5 +780,6 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 	case err != nil:
 		return re.InternalServerError("Could not apply the change", err)
 	}
+	notifyPitchQueueChange(re.App, before)
 	return re.JSON(http.StatusOK, map[string]bool{"ok": true})
 }

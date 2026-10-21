@@ -1,0 +1,28 @@
+{{define "content"}}
+{{if eq .Kind "ahead1"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Només queda <span style="color: #101828; font-weight: 700;">1 grup</span> davant vostre al
+	<span style="color: #101828; font-weight: 700;">{{.Jury}}</span>{{if .Room}} ({{.Room}}){{end}}.
+	Aneu cap a la sala.
+</p>
+{{else}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Presenteu davant del <span style="color: #101828; font-weight: 700;">{{.Jury}}</span>{{if .Room}}
+	({{.Room}}){{end}}, {{.Day}} cap a les <span style="color: #101828; font-weight: 700;">{{.Time}}</span>.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	L'hora pot canviar si hi ha retards. A la pestanya Equip veureu quants grups queden davant
+	vostre.
+</p>
+{{end}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	{{if .IsPresenter}}Ets tu qui ha d'ensenyar el QR al jurat.{{else}}<span
+		style="color: #101828; font-weight: 700;"
+		>{{.Presenter}}</span
+	>
+	ha d'ensenyar el seu QR al jurat.{{end}}
+</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #1a6f6a;">
+	Reps aquest avís perquè el teu equip presenta a la Datathon.
+</p>
+{{end}}
