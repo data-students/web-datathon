@@ -209,3 +209,16 @@ test('a draft can only be drawn unpublished, and leaves out who cannot present',
 	await admin.publishPitch();
 	assert.equal((await admin.pitchSchedule()).published, true);
 });
+
+test('the VR door: no ticket, too early, inside the window, then used', async () => {
+	const { source, admin, vrGate, checkInVr, later } = scene();
+	assert.equal(vrGate(MOCK_ME), 'no-ticket');
+	await source.requestVr();
+	assert.equal(vrGate(MOCK_ME), 'too-early', 'the slot starts at 17:15');
+	later(7);
+	assert.equal(vrGate(MOCK_ME), 'ok', '17:14, inside the two early minutes');
+	checkInVr(MOCK_ME);
+	assert.equal((await source.vr()).ticket?.status, 'checked_in');
+	assert.equal(vrGate(MOCK_ME), 'ok', 'a used ticket passes; the mission rules say already');
+	assert.equal(await admin.vrQueueOpen(), true);
+});

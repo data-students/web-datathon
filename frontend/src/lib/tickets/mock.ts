@@ -49,6 +49,7 @@ import {
 	holdsSeat,
 	scanWindow,
 	shiftSlots,
+	vrGate,
 	type VrSlot,
 	type VrTicket
 } from './vr';
@@ -154,7 +155,30 @@ export function createTicketsMock(options: MockOptions = {}) {
 	function record(entry: Omit<AuditEntry, 'at' | 'actor'> & { actor?: string }) {
 		const reason = entry.reason.trim();
 		if (!reason) throw new TicketsError('reason-required');
-		log.push({ ...entry, reason, actor: entry.actor ?? STAFF, at: now().toISOString() });
+		log.push({
+			...entry,
+			reason,
+			targetLabel: labelOf(entry.targetType, entry.targetId),
+			actor: entry.actor ?? STAFF,
+			at: now().toISOString()
+		});
+	}
+
+	/** What the log shows for a target: a name for a person or team, a time for a slot. */
+	function labelOf(type: AuditEntry['targetType'], id: string): string | undefined {
+		if (type === 'vr_ticket') return nameOf(id);
+		if (type === 'pitch_slot' || type === 'pitch_presenter') return teamNames.get(id);
+		if (type === 'vr_slot' && id !== '*') {
+			const at = new Date(id);
+			return Number.isNaN(at.getTime())
+				? undefined
+				: at.toLocaleTimeString('en-GB', {
+						timeZone: 'Europe/Madrid',
+						hour: '2-digit',
+						minute: '2-digit'
+					});
+		}
+		return undefined;
 	}
 
 	/* ------------------------------- VR ------------------------------- */
@@ -581,6 +605,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 			if (tickets.length) throw new TicketsError('tickets-exist');
 			slots = generateSlots(start, end, minutes, capacity);
 		},
+		async vrQueueOpen() {
+			return queueOpen;
+		},
 		async setVrQueueOpen(open, reason) {
 			record({
 				action: open ? 'queue_open' : 'queue_close',
@@ -644,6 +671,19 @@ export function createTicketsMock(options: MockOptions = {}) {
 		/** Rehearsal only: hides the schedule again, so drawing a draft can be tried. */
 		unpublish() {
 			published = false;
+		},
+		/**
+		 * The VR door, for the missions mock: what the gate says about this
+		 * person's ticket, and the ticket marked used once the visit records.
+		 * The server does the same inside its scan (phase T7).
+		 */
+		vrGate(uid: string) {
+			const ticket = ticketOf(uid) ?? null;
+			return vrGate(ticket, ticket ? (slotById(ticket.slot) ?? null) : null, now());
+		},
+		checkInVr(uid: string) {
+			const ticket = ticketOf(uid);
+			if (ticket) ticket.status = 'checked_in';
 		}
 	};
 }
