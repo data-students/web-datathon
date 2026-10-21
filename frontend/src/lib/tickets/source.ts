@@ -7,14 +7,15 @@
  *
  * - `mock`: invented tickets in this tab's memory (mock.ts). Nothing reaches
  *   PocketBase.
- * - `live`: PocketBase. Not built yet — it arrives with the backend, phase T7
- *   of docs/PLAN_TICKETS.md — so `TICKETS_MODE` never says `live` today.
+ * - `live`: PocketBase, through the endpoints in backend/extensions/tickets*.go
+ *   (live.ts).
  *
  * With tickets off neither is ever called: no screen that uses them mounts.
  */
 
 import { TICKETS_MODE } from '$lib/config/site';
 import type { TicketsAdminSource, TicketsSource } from './contract';
+import { liveAdminSource, liveSource } from './live';
 import { createTicketsMock } from './mock';
 
 // One scene shared by both sides, so a scan on the staff screen moves the queue
@@ -35,8 +36,9 @@ const off = new Proxy({ mock: false } as TicketsSource & TicketsAdminSource, {
 			: () => Promise.reject(new Error('Tickets are off on this deployment'))
 });
 
-export const ticketsSource: TicketsSource = mock?.source ?? off;
-export const ticketsAdminSource: TicketsAdminSource = mock?.admin ?? off;
+const live = TICKETS_MODE === 'live';
+export const ticketsSource: TicketsSource = live ? liveSource : (mock?.source ?? off);
+export const ticketsAdminSource: TicketsAdminSource = live ? liveAdminSource : (mock?.admin ?? off);
 /** Rehearsal controls; null outside the mock. */
 export const ticketsRehearsal = mock;
 

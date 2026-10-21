@@ -604,3 +604,64 @@ func rebalancePitch(
 	}
 	return pitchRebalance{OK: true, Slots: out, Moved: moved}
 }
+
+// movePitchSlot puts one team at a place in a jury's queue — the same jury or
+// another — and renumbers both queues without gaps, replanning their pending
+// turns from each jury's first. A place past the end is the end, which is how
+// "back in the queue" is asked for. Mirrors moveTeam in mock.ts.
+func movePitchSlot(slots []pitchSlot, team string, jury, position, minutesPerTeam int, startAt time.Time) []pitchSlot {
+	out := slices.Clone(slots)
+	from := -1
+	for i, s := range out {
+		if s.Team == team {
+			from = i
+		}
+	}
+	if from < 0 {
+		return out
+	}
+	oldJury := out[from].Jury
+
+	queue := func(j int, skip int) []int {
+		var idx []int
+		for i, s := range out {
+			if s.Jury == j && i != skip {
+				idx = append(idx, i)
+			}
+		}
+		sort.SliceStable(idx, func(a, b int) bool { return out[idx[a]].Position < out[idx[b]].Position })
+		return idx
+	}
+	firstPlan := func(j int) time.Time {
+		base := time.Time{}
+		for _, s := range slots {
+			if s.Jury == j && (base.IsZero() || s.ScheduledAt.Before(base)) {
+				base = s.ScheduledAt
+			}
+		}
+		if base.IsZero() {
+			return startAt
+		}
+		return base
+	}
+	step := time.Duration(minutesPerTeam) * time.Minute
+	renumber := func(j int, idx []int) {
+		base := firstPlan(j)
+		for n, i := range idx {
+			out[i].Jury = j
+			out[i].Position = n + 1
+			if out[i].Status == pitchPending {
+				out[i].ScheduledAt = base.Add(time.Duration(n) * step)
+			}
+		}
+	}
+
+	target := queue(jury, from)
+	at := max(0, min(position-1, len(target)))
+	target = slices.Insert(target, at, from)
+	if oldJury != jury {
+		renumber(oldJury, queue(oldJury, from))
+	}
+	renumber(jury, target)
+	return out
+}

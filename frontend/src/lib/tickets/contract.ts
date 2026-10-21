@@ -2,9 +2,9 @@
  * What the ticket screens may ask for, whoever answers.
  *
  * The screens only talk to `ticketsSource` (participants) and
- * `ticketsAdminSource` (staff) in source.ts. Today the only implementation is
- * the mock in mock.ts; the PocketBase one arrives with the backend (phase T7 of
- * docs/PLAN_TICKETS.md) and must keep exactly these shapes.
+ * `ticketsAdminSource` (staff) in source.ts, answered by the mock (mock.ts) or
+ * by PocketBase (live.ts, backend/extensions/tickets*.go). Both keep exactly
+ * these shapes.
  *
  * Every view carries `serverNow`: countdowns run on the server's clock, never
  * on the phone's.

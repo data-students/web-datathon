@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 	"testing"
@@ -535,5 +536,39 @@ func TestRebalancePitch(t *testing.T) {
 	}
 	if r := run(pitchJury{Number: 1, Challenges: []string{"c1", "c2"}}, pitchJury{Number: 2, Challenges: []string{"c2", "c3"}}); r.OK || r.Reason != "jury-problems" {
 		t.Errorf("twice: %+v", r)
+	}
+}
+
+func TestMovePitchSlot(t *testing.T) {
+	slots := []pitchSlot{
+		withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2), testPitch("c", 1, 3),
+		testPitch("x", 2, 1), testPitch("y", 2, 2),
+	}
+	start := mustTime("2026-11-15T09:00:00+01:00")
+	layout := func(s []pitchSlot) []string {
+		var out []string
+		for _, p := range s {
+			out = append(out, fmt.Sprintf("%s/%d/%d", p.Team, p.Jury, p.Position))
+		}
+		return out
+	}
+
+	end := movePitchSlot(slots, "b", 1, math.MaxInt32, 8, start)
+	if !slices.Equal(layout(end), []string{"a/1/1", "b/1/3", "c/1/2", "x/2/1", "y/2/2"}) {
+		t.Errorf("to the end: %v", layout(end))
+	}
+	if !end[2].ScheduledAt.Equal(mustTime("2026-11-15T09:08:00+01:00")) {
+		t.Errorf("c replanned to 09:08, got %v", end[2].ScheduledAt)
+	}
+
+	across := movePitchSlot(slots, "c", 2, 1, 8, start)
+	if !slices.Equal(layout(across), []string{"a/1/1", "b/1/2", "c/2/1", "x/2/2", "y/2/3"}) {
+		t.Errorf("to another jury: %v", layout(across))
+	}
+	if slots[2].Jury != 1 {
+		t.Error("the input changed")
+	}
+	if got := movePitchSlot(slots, "nobody", 1, 1, 8, start); !slices.Equal(layout(got), layout(slots)) {
+		t.Error("an unknown team moved something")
 	}
 }

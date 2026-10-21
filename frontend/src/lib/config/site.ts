@@ -81,15 +81,19 @@ export const MISSIONS_ENABLED = MISSIONS_MODE !== 'off';
  * deployment, from `PUBLIC_TICKETS_ENABLED`, fixed when the site is built.
  *
  * Off unless the variable says so, so a build that states nothing looks exactly
- * as it did before. `mock` runs the screens on invented data held in the
- * browser, and says so. `true` is not accepted yet: the backend does not exist
- * (docs/PLAN_TICKETS.md, phase T7), and until it does a build asking for the
- * real thing gets nothing rather than screens with no server behind them.
+ * as it did before. `true` runs them against PocketBase and needs
+ * pb_migrations/1790000800_tickets.js applied and TICKETS_ENABLED=true on the
+ * server; `mock` runs them on invented data held in the browser, and says so.
  *
  * The VR turn lives inside the `vr` mission, so it also needs MISSIONS_ENABLED;
  * the presentations do not.
  */
-export const TICKETS_MODE: 'off' | 'mock' = env.PUBLIC_TICKETS_ENABLED === 'mock' ? 'mock' : 'off';
+export const TICKETS_MODE: 'off' | 'live' | 'mock' =
+	env.PUBLIC_TICKETS_ENABLED === 'true'
+		? 'live'
+		: env.PUBLIC_TICKETS_ENABLED === 'mock'
+			? 'mock'
+			: 'off';
 export const TICKETS_ENABLED = TICKETS_MODE !== 'off';
 
 /**
