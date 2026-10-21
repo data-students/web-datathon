@@ -48,11 +48,11 @@
 </script>
 
 <div class="flex flex-col gap-7">
-	<p class="measure text-graphite">{explanation}</p>
+	<p class="measure text-pretty text-graphite">{explanation}</p>
 
 	<div>
 		<h3 class="kicker text-slate">{d.what}</h3>
-		<p class="measure mt-2 text-graphite">{copy.desc}</p>
+		<p class="measure text-pretty mt-2 text-graphite">{copy.desc}</p>
 	</div>
 
 	<div>

@@ -205,9 +205,10 @@
 						class="rounded-tile flex w-full items-center gap-3 border border-black/10 px-4 py-3 text-left transition-colors hover:bg-paper-sunk aria-pressed:border-graphite aria-pressed:bg-paper-sunk"
 					>
 						<MissionIcon symbol={mission.symbol} size="1.25rem" class="shrink-0 text-graphite" />
-						<span class="font-mono text-[0.8125rem] text-slate">{mission.code}</span>
+						<span class="font-mono text-[0.8125rem] text-graphite/75">{mission.code}</span>
 						<span class="min-w-0 flex-1 truncate text-graphite">{m.items[mission.id].name}</span>
-						<span class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] text-slate">
+						<!-- graphite/75, not slate: slate is 4.0:1 on the selected row's paper-sunk. -->
+						<span class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] text-graphite/75">
 							<span class="size-2 rounded-full {dot[s]}" aria-hidden="true"></span>
 							{m.status[s]}
 						</span>
