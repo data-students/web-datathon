@@ -43,10 +43,10 @@
 
 		<div class="flex flex-col gap-4">
 			{#if reason === 'rejected'}
-				<p class="measure text-graphite">{l.rejected}</p>
+				<p class="measure text-pretty text-graphite">{l.rejected}</p>
 			{:else}
-				<p class="measure text-graphite">{l.intro}</p>
-				<p class="measure text-slate">{l[reason]}</p>
+				<p class="measure text-pretty text-graphite">{l.intro}</p>
+				<p class="measure text-pretty text-slate">{l[reason]}</p>
 			{/if}
 
 			{#if reason === 'draft'}
