@@ -9,6 +9,7 @@
 
 	const tabs = [
 		{ href: '/admin/tickets', label: admin.tickets.tabs.vr },
+		{ href: '/admin/tickets/pitch', label: admin.tickets.tabs.pitch },
 		{ href: '/admin/tickets/log', label: admin.tickets.tabs.log }
 	];
 </script>

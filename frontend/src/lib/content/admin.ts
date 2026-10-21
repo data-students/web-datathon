@@ -236,7 +236,7 @@ export const admin = {
 	tickets: {
 		title: 'Turns',
 		mock: 'Mock data: turns and changes live in this tab only and nothing is saved.',
-		tabs: { vr: 'VR', log: 'Log' },
+		tabs: { vr: 'VR', pitch: 'Presentations', log: 'Log' },
 		loadFailed: 'Could not load the turns.',
 		retry: 'Try again',
 		refresh: 'Refresh',
@@ -250,6 +250,14 @@ export const admin = {
 			'slot-full': 'That slot is full. Pick another one.',
 			'tickets-exist': 'Somebody already has a turn, so the slots cannot be redrawn. Use Shift.',
 			'not-found': 'It no longer exists. Refresh.',
+			published: 'The order is published: change juries with Rebalance instead.',
+			'not-published': 'Publish the order first.',
+			'jury-problems': 'A challenge is in two juries, or a jury number repeats.',
+			'challenge-started': 'A challenge that has started cannot change jury.',
+			'unassigned-challenge': 'Every challenge with teams needs a jury.',
+			'not-a-member': 'That person is not in the team any more.',
+			'no-jury': 'That jury does not exist.',
+			empty: 'Draw the order first.',
 			generic: 'That did not work. Try again.'
 		} as Record<string, string>,
 		vr: {
@@ -312,6 +320,101 @@ export const admin = {
 				minutes: 'Minutes',
 				submit: 'Shift slots',
 				done: 'Slots shifted.'
+			}
+		},
+		pitch: {
+			state: {
+				draft: 'Draft: teams cannot see it yet.',
+				published: 'Published: every team sees its jury, room and place.'
+			},
+			publish: 'Publish the order',
+			confirmPublish:
+				'Publish the order? Every team will see its jury, room and time, and staff will only be able to move whole challenges after this.',
+			juries: {
+				title: 'Juries',
+				leadDraft: 'How many juries, where, and which challenges each one hears.',
+				leadPublished:
+					'Changing juries now moves whole challenges that have not started. Teams that move are told.',
+				label: 'Name',
+				room: 'Room',
+				add: 'Add a jury',
+				remove: 'Remove',
+				challenge: 'Challenge',
+				teams: (n: number) => `${n} team${n === 1 ? '' : 's'}`,
+				jury: 'Jury',
+				none: 'No jury',
+				save: 'Save juries',
+				rebalance: 'Rebalance',
+				saved: 'Juries saved.',
+				moved: (n: number) =>
+					n ? `Juries saved. ${n} team${n === 1 ? '' : 's'} moved.` : 'Juries saved. Nobody moved.'
+			},
+			draw: {
+				title: 'Draw the order',
+				lead: 'Random order inside each jury. Teams with nobody checked in are left out. Draw again as often as you like until you publish.',
+				start: 'First turn',
+				minutes: 'Minutes per team',
+				submit: 'Draw the order',
+				excluded: 'Left out',
+				reasons: {
+					'no-challenge': 'no challenge',
+					'no-jury': 'its challenge has no jury',
+					'no-checked-in': 'nobody checked in'
+				}
+			},
+			queue: {
+				empty: 'No teams in this jury.',
+				scanner: 'Open scanner',
+				next: 'Next',
+				planned: 'Planned',
+				expected: 'Now',
+				presenter: 'Shows the QR',
+				status: { pending: 'Waiting', done: 'Presented', skipped: 'Skipped' }
+			},
+			actions: {
+				mark_done: 'Mark as presented (no scan)',
+				skip: 'Skip',
+				requeue: 'Back in the queue, at the end',
+				force_on: 'Let them scan now',
+				force_off: 'Put on hold',
+				auto: 'Back to normal',
+				move: 'Move to another place',
+				change_presenter: 'Change who shows the QR'
+			},
+			to: { jury: 'Jury', position: 'Place' },
+			newPresenter: 'Shows the QR'
+		},
+		pitchScan: {
+			jury: 'Jury',
+			back: 'Change jury',
+			next: (team: string, who: string) => `Next: ${team}, ${who} shows the QR`,
+			none: 'Nobody left in this jury.',
+			tally: 'this session',
+			outcome: {
+				recorded: 'Go ahead',
+				already: 'Already presented',
+				'not-yet': 'Not their turn yet',
+				'wrong-jury': 'Wrong jury',
+				'not-presenter': 'Not the presenter',
+				'no-team': 'No turn',
+				skipped: 'Skipped',
+				'forced-off': 'On hold',
+				'not-published': 'Order not published',
+				invalid: 'Not a valid code',
+				offline: 'No connection'
+			},
+			outcomeBody: {
+				recorded: '',
+				already: 'Nothing changed.',
+				'not-yet': '{n} team(s) to go before them.',
+				'wrong-jury': 'They present to jury {jury}.',
+				'not-presenter': '{name} has to scan for this team.',
+				'no-team': 'Their team has no presentation turn.',
+				skipped: 'Put them back in the queue from Turns if they should present.',
+				'forced-off': 'Staff put this team on hold. Change it in Turns.',
+				'not-published': 'Publish the order in Turns first.',
+				invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
+				offline: 'Nothing was recorded. Try again.'
 			}
 		},
 		log: {

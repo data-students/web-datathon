@@ -222,3 +222,38 @@ test('the VR door: no ticket, too early, inside the window, then used', async ()
 	assert.equal(vrGate(MOCK_ME), 'ok', 'a used ticket passes; the mission rules say already');
 	assert.equal(await admin.vrQueueOpen(), true);
 });
+
+test('after publishing, juries change by rebalancing whole challenges that have not started', async () => {
+	const { admin } = scene();
+	const third = [
+		{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['c1'] },
+		{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['c2'] },
+		{ number: 3, label: 'Jurat 3', room: 'A3', challenges: ['c3'] }
+	];
+	await refuses(admin.saveJuries(third, 'x'), 'published');
+	await refuses(admin.rebalancePitch(third, ' '), 'reason-required');
+	assert.deepEqual(await admin.rebalancePitch(third, 'ha arribat un altre jurat'), {
+		moved: ['t-sol']
+	});
+	const schedule = await admin.pitchSchedule();
+	assert.deepEqual(
+		schedule.rows.filter((r) => r.jury === 3).map((r) => [r.team, r.position]),
+		[['t-sol', 1]]
+	);
+	assert.equal(schedule.juries.length, 3);
+	assert.equal(
+		schedule.challenges.find((c) => c.id === 'c1')?.teams,
+		4,
+		'the team plus Ona, Pau and Mar'
+	);
+	assert.deepEqual(
+		schedule.rows.find((r) => r.team === 'mock-team')?.members.map((m) => m.uid),
+		[MOCK_ME, 'mock-anna', 'mock-biel']
+	);
+	// Jury 1 has heard c1 in part: it cannot hand c1 over.
+	await refuses(
+		admin.rebalancePitch([{ number: 2, label: '', room: '', challenges: ['c1', 'c2', 'c3'] }], 'x'),
+		'challenge-started'
+	);
+	assert.equal((await admin.audit())[0].action, 'rebalance');
+});

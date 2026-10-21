@@ -1,0 +1,593 @@
+<script lang="ts">
+	/**
+	 * Running the final presentations.
+	 *
+	 * Before: decide the juries (how many, where, which challenges each one
+	 * hears), draw a random order inside each, look it over, publish. After:
+	 * one queue per jury, its scanner one tap away, and the manual fixes the
+	 * day will need — a team marked as presented when nobody scanned, skipped,
+	 * put back, moved, or given a different presenter.
+	 *
+	 * Juries are set challenge by challenge — each challenge picks one jury — so
+	 * a challenge in two juries cannot even be entered. Once published, changing
+	 * them is a rebalance: whole challenges that have not started move, and the
+	 * server refuses anything else.
+	 *
+	 * Every change asks for a reason and goes to the log with the staff account.
+	 */
+	import { onMount } from 'svelte';
+	import { admin } from '$lib/content/admin';
+	import { parseMadridDateTime, toMadridDateTimeInput } from '$lib/missions/time';
+	import { PITCH_MINUTES_PER_TEAM, PITCH_START, type PitchJury } from '$lib/tickets/pitch';
+	import {
+		TicketsError,
+		ticketsAdminSource,
+		type PitchOverride,
+		type PitchSchedule
+	} from '$lib/tickets/source';
+	import AdminShell from '$lib/components/admin/AdminShell.svelte';
+	import TicketsTabs from '$lib/components/admin/TicketsTabs.svelte';
+	import Icon from '$lib/components/landing/Icon.svelte';
+
+	const a = admin.tickets;
+	const p = a.pitch;
+
+	let schedule = $state<PitchSchedule | null>(null);
+	let loading = $state(true);
+	let failed = $state(false);
+
+	async function load() {
+		loading = true;
+		failed = false;
+		try {
+			schedule = await ticketsAdminSource.pitchSchedule();
+			if (!juriesDirty) resetJuries();
+		} catch {
+			failed = true;
+		} finally {
+			loading = false;
+		}
+	}
+
+	onMount(() => {
+		load();
+		// A jury's scanner moves the queue from another phone; a refresh a
+		// minute keeps this list honest without anyone asking.
+		const id = setInterval(() => {
+			if (document.visibilityState === 'visible') load();
+		}, 30_000);
+		return () => clearInterval(id);
+	});
+
+	const errorText = (e: unknown) =>
+		(e instanceof TicketsError && a.errors[e.code]) || a.errors.generic;
+
+	const time = (iso: string) =>
+		new Date(iso).toLocaleTimeString('en-GB', {
+			timeZone: 'Europe/Madrid',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+
+	/* ---- Juries, edited as a copy until saved ---- */
+
+	let juries = $state<PitchJury[]>([]);
+	/** challenge id → jury number, or 0 for none. */
+	let owner = $state<Record<string, number>>({});
+	let juriesDirty = $state(false);
+	let juriesNote = $state<{ ok: boolean; text: string } | null>(null);
+
+	function resetJuries() {
+		if (!schedule) return;
+		juries = schedule.juries.map((j) => ({ ...j, challenges: [] }));
+		owner = Object.fromEntries(
+			schedule.challenges.map((c) => [
+				c.id,
+				schedule!.juries.find((j) => j.challenges.includes(c.id))?.number ?? 0
+			])
+		);
+		juriesDirty = false;
+	}
+
+	function addJury() {
+		const number = Math.max(0, ...juries.map((j) => j.number)) + 1;
+		// Participants read this name on their team page, so it starts in Catalan.
+		juries = [...juries, { number, label: `Jurat ${number}`, room: '', challenges: [] }];
+		juriesDirty = true;
+	}
+
+	function removeJury(number: number) {
+		juries = juries.filter((j) => j.number !== number);
+		for (const id of Object.keys(owner)) if (owner[id] === number) owner[id] = 0;
+		juriesDirty = true;
+	}
+
+	async function saveJuries(event: SubmitEvent) {
+		event.preventDefault();
+		const reason = String(new FormData(event.currentTarget as HTMLFormElement).get('reason') ?? '');
+		const next = juries.map((j) => ({
+			...j,
+			challenges: Object.keys(owner).filter((id) => owner[id] === j.number)
+		}));
+		juriesNote = null;
+		try {
+			if (schedule?.published) {
+				const { moved } = await ticketsAdminSource.rebalancePitch(next, reason);
+				juriesNote = { ok: true, text: p.juries.moved(moved.length) };
+			} else {
+				await ticketsAdminSource.saveJuries(next, reason);
+				juriesNote = { ok: true, text: p.juries.saved };
+			}
+			juriesDirty = false;
+			await load();
+		} catch (e) {
+			juriesNote = { ok: false, text: errorText(e) };
+		}
+	}
+
+	/* ---- Drawing and publishing ---- */
+
+	let drawNote = $state('');
+
+	async function draw(event: SubmitEvent) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		const start = parseMadridDateTime(String(form.get('start')));
+		drawNote = '';
+		juriesNote = null;
+		if (start === null) {
+			drawNote = admin.missions.schedule.invalidTime;
+			return;
+		}
+		try {
+			schedule = await ticketsAdminSource.generatePitch({
+				startAt: new Date(start).toISOString(),
+				minutesPerTeam: Number(form.get('minutes'))
+			});
+		} catch (e) {
+			drawNote = errorText(e);
+		}
+	}
+
+	let publishNote = $state('');
+	async function publish() {
+		if (!confirm(p.confirmPublish)) return;
+		publishNote = '';
+		try {
+			await ticketsAdminSource.publishPitch();
+			await load();
+		} catch (e) {
+			publishNote = errorText(e);
+		}
+	}
+
+	/* ---- One team's change ---- */
+
+	let editing = $state<string | null>(null);
+	let action = $state<PitchOverride['action']>('mark_done');
+	let saving = $state(false);
+	let formError = $state('');
+
+	function edit(team: string | null) {
+		editing = team;
+		action = 'mark_done';
+		formError = '';
+	}
+
+	async function submitChange(event: SubmitEvent, team: string) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		const reason = String(form.get('reason') ?? '');
+		const change = (
+			action === 'move'
+				? {
+						action,
+						team,
+						jury: Number(form.get('jury')),
+						position: Number(form.get('position')),
+						reason
+					}
+				: action === 'change_presenter'
+					? { action, team, uid: String(form.get('uid')), reason }
+					: { action, team, reason }
+		) as PitchOverride;
+		saving = true;
+		formError = '';
+		try {
+			await ticketsAdminSource.pitchOverride(change);
+			editing = null;
+			await load();
+		} catch (e) {
+			formError = errorText(e);
+		} finally {
+			saving = false;
+		}
+	}
+
+	const queues = $derived(
+		(schedule?.juries ?? []).map((jury) => ({
+			jury,
+			rows: (schedule?.rows ?? []).filter((r) => r.jury === jury.number)
+		}))
+	);
+
+	const field =
+		'rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.9375rem] text-ink focus:border-ink/40';
+	const button =
+		'h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
+	const primary =
+		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
+
+	const statusTone = {
+		pending: 'text-ink-muted',
+		done: 'text-success',
+		skipped: 'text-danger'
+	} as const;
+</script>
+
+{#snippet reasonField(id: string)}
+	<label class="flex min-w-0 flex-1 flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+		{a.reason}
+		<input
+			name="reason"
+			required
+			autocomplete="off"
+			class="{field} w-full"
+			aria-describedby="{id}-hint"
+		/>
+		<span id="{id}-hint" class="text-[0.75rem]">{a.reasonHint}</span>
+	</label>
+{/snippet}
+
+<AdminShell title={a.title}>
+	{#snippet actions()}
+		<button
+			type="button"
+			onclick={load}
+			disabled={loading}
+			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+		>
+			{a.refresh}
+		</button>
+	{/snippet}
+
+	<TicketsTabs />
+
+	{#if ticketsAdminSource.mock}
+		<p
+			class="mb-5 flex items-center gap-3 rounded-md border border-caution/30 bg-caution/5 px-4 py-3 text-[0.875rem] text-caution"
+		>
+			<Icon name="alert" size="1.1rem" />
+			{a.mock}
+		</p>
+	{/if}
+
+	{#if failed}
+		<p
+			class="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-[0.875rem] text-danger"
+			role="alert"
+		>
+			<Icon name="alert" size="1.1rem" />
+			{a.loadFailed}
+			<button type="button" onclick={load} class="underline underline-offset-2">{a.retry}</button>
+		</p>
+	{/if}
+
+	{#if schedule}
+		<div class="flex flex-col gap-6">
+			<!-- Where the order stands, and the one step that changes that. -->
+			<section
+				class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-raised p-5"
+			>
+				<p class="flex items-center gap-2 text-[0.9375rem]">
+					<span
+						class="size-2.5 shrink-0 rounded-full {schedule.published
+							? 'bg-success'
+							: 'bg-caution'}"
+						aria-hidden="true"
+					></span>
+					{schedule.published ? p.state.published : p.state.draft}
+				</p>
+				{#if !schedule.published}
+					<div class="flex flex-wrap items-center gap-3">
+						{#if publishNote}<span role="alert" class="text-[0.8125rem] text-danger"
+								>{publishNote}</span
+							>{/if}
+						<button
+							type="button"
+							onclick={publish}
+							disabled={!schedule.rows.length}
+							class={primary}
+						>
+							{p.publish}
+						</button>
+					</div>
+				{/if}
+			</section>
+
+			<!-- Queues: the screen's job on the day, so it comes first once there is one. -->
+			{#if schedule.rows.length}
+				<div class="grid gap-4 xl:grid-cols-2">
+					{#each queues as { jury, rows } (jury.number)}
+						{@const next = rows.find((r) => r.status === 'pending')}
+						<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
+							<div class="flex flex-wrap items-center justify-between gap-3">
+								<h2 class="text-[1.125rem] font-medium">
+									{jury.label}{jury.room ? ` · ${jury.room}` : ''}
+								</h2>
+								<a
+									href="/admin/tickets/pitch/scan?jury={jury.number}"
+									class="inline-flex h-9 items-center gap-2 rounded-md bg-night px-3 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised"
+								>
+									<Icon name="camera" size="1rem" />
+									{p.queue.scanner}
+								</a>
+							</div>
+
+							{#if !rows.length}
+								<p class="mt-4 text-[0.875rem] text-ink-muted">{p.queue.empty}</p>
+							{:else}
+								<ol class="mt-4 flex flex-col divide-y divide-border-subtle">
+									{#each rows as row (row.team)}
+										{@const isNext = row === next}
+										<li class="py-3 {isNext ? '-mx-3 rounded-md bg-surface px-3' : ''}">
+											<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+												<span class="w-6 font-mono text-[0.8125rem] text-ink-muted tabular-nums">
+													{row.position}
+												</span>
+												<span class="min-w-[8rem] flex-1 font-medium">
+													{row.teamName}
+													{#if isNext}
+														<span
+															class="ml-1.5 rounded-full bg-night px-2 py-0.5 align-middle text-[0.75rem] font-medium text-white"
+														>
+															{p.queue.next}
+														</span>
+													{/if}
+												</span>
+												<span class="text-[0.8125rem] {statusTone[row.status]}">
+													{p.queue.status[row.status]}
+												</span>
+												{#if row.manual !== 'auto'}
+													<span class="text-[0.8125rem] text-ink-muted"
+														>· {a.vr.manual[row.manual]}</span
+													>
+												{/if}
+											</div>
+											<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted tabular-nums">
+												{[
+													row.challenge,
+													`${p.queue.presenter}: ${row.presenter.name}`,
+													`${p.queue.planned} ${time(row.scheduledAt)}`,
+													// The estimate only earns a place once it differs from the plan.
+													...(row.status === 'pending' &&
+													row.estimatedAt &&
+													time(row.estimatedAt) !== time(row.scheduledAt)
+														? [`${p.queue.expected} ${time(row.estimatedAt)}`]
+														: [])
+												].join(' · ')}
+											</p>
+											<div class="mt-1 pl-9">
+												<button
+													type="button"
+													onclick={() => edit(row.team)}
+													class="text-[0.8125rem] underline underline-offset-2"
+												>
+													{a.change}
+												</button>
+											</div>
+
+											{#if editing === row.team}
+												<form
+													onsubmit={(event) => submitChange(event, row.team)}
+													class="mt-3 flex flex-col gap-3 rounded-md bg-surface p-4"
+												>
+													<div class="flex flex-wrap gap-3">
+														<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+															{a.change}
+															<select bind:value={action} class={field}>
+																{#each Object.entries(p.actions) as [value, label] (value)}
+																	<option {value}>{label}</option>
+																{/each}
+															</select>
+														</label>
+														{#if action === 'move'}
+															<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+																{p.to.jury}
+																<select name="jury" value={row.jury} class={field}>
+																	{#each schedule.juries as j (j.number)}
+																		<option value={j.number}>{j.label}</option>
+																	{/each}
+																</select>
+															</label>
+															<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+																{p.to.position}
+																<input
+																	name="position"
+																	type="number"
+																	min="1"
+																	required
+																	value={row.position}
+																	class="{field} w-24"
+																/>
+															</label>
+														{:else if action === 'change_presenter'}
+															<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+																{p.newPresenter}
+																<select name="uid" value={row.presenter.uid} class={field}>
+																	{#each row.members as member (member.uid)}
+																		<option value={member.uid}>{member.name}</option>
+																	{/each}
+																</select>
+															</label>
+														{/if}
+													</div>
+													{@render reasonField(`team-${row.team}`)}
+													<div class="flex flex-wrap items-center gap-3">
+														<button type="submit" disabled={saving} class={primary}
+															>{a.apply}</button
+														>
+														<button type="button" onclick={() => edit(null)} class={button}>
+															{a.cancel}
+														</button>
+														{#if formError}
+															<span role="alert" class="text-[0.8125rem] text-danger"
+																>{formError}</span
+															>
+														{/if}
+													</div>
+												</form>
+											{/if}
+										</li>
+									{/each}
+								</ol>
+							{/if}
+						</section>
+					{/each}
+				</div>
+			{/if}
+
+			<!-- Juries -->
+			<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
+				<h2 class="text-[1.125rem] font-medium">{p.juries.title}</h2>
+				<p class="mt-1 text-[0.9375rem] text-ink-muted">
+					{schedule.published ? p.juries.leadPublished : p.juries.leadDraft}
+				</p>
+
+				<form onsubmit={saveJuries} class="mt-5 flex flex-col gap-6">
+					<ul class="flex flex-col gap-3">
+						{#each juries as jury, i (jury.number)}
+							<li class="flex flex-wrap items-end gap-3">
+								<span class="w-16 pb-2.5 font-mono text-[0.8125rem] text-ink-muted"
+									>#{jury.number}</span
+								>
+								<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+									{p.juries.label}
+									<input
+										bind:value={juries[i].label}
+										oninput={() => (juriesDirty = true)}
+										required
+										class="{field} w-44"
+									/>
+								</label>
+								<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+									{p.juries.room}
+									<input
+										bind:value={juries[i].room}
+										oninput={() => (juriesDirty = true)}
+										class="{field} w-32"
+									/>
+								</label>
+								<button type="button" onclick={() => removeJury(jury.number)} class={button}>
+									{p.juries.remove}
+								</button>
+							</li>
+						{/each}
+					</ul>
+					<div>
+						<button type="button" onclick={addJury} class={button}>{p.juries.add}</button>
+					</div>
+
+					<table class="w-full max-w-[36rem] text-left text-[0.9375rem]">
+						<thead>
+							<tr class="border-b border-border-subtle text-[0.8125rem] text-ink-muted">
+								<th scope="col" class="py-2 pr-4 font-normal">{p.juries.challenge}</th>
+								<th scope="col" class="py-2 font-normal">{p.juries.jury}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-border-subtle">
+							{#each schedule.challenges as challenge (challenge.id)}
+								<tr>
+									<td class="py-2.5 pr-4">
+										{challenge.name}
+										<span class="block text-[0.8125rem] text-ink-muted"
+											>{p.juries.teams(challenge.teams)}</span
+										>
+									</td>
+									<td class="py-2.5">
+										<select
+											bind:value={owner[challenge.id]}
+											onchange={() => (juriesDirty = true)}
+											aria-label="{p.juries.jury}: {challenge.name}"
+											class="{field} w-full"
+										>
+											<option value={0}>{p.juries.none}</option>
+											{#each juries as jury (jury.number)}
+												<option value={jury.number}>{jury.label}</option>
+											{/each}
+										</select>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+
+					{#if juriesDirty}
+						{@render reasonField('juries')}
+					{/if}
+					<div class="flex flex-wrap items-center gap-3">
+						<button type="submit" disabled={!juriesDirty} class={primary}>
+							{schedule.published ? p.juries.rebalance : p.juries.save}
+						</button>
+						{#if juriesDirty}
+							<button type="button" onclick={resetJuries} class={button}>{a.cancel}</button>
+						{/if}
+						{#if juriesNote}
+							<span
+								role={juriesNote.ok ? 'status' : 'alert'}
+								class="text-[0.8125rem] {juriesNote.ok ? 'text-success' : 'text-danger'}"
+							>
+								{juriesNote.text}
+							</span>
+						{/if}
+					</div>
+				</form>
+			</section>
+
+			<!-- Drawing the order: only until it is published. -->
+			{#if !schedule.published}
+				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
+					<h2 class="text-[1.125rem] font-medium">{p.draw.title}</h2>
+					<p class="mt-1 text-[0.9375rem] text-ink-muted">{p.draw.lead}</p>
+					<form onsubmit={draw} class="mt-5 flex flex-wrap items-end gap-3">
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.start}
+							<input
+								name="start"
+								type="datetime-local"
+								required
+								value={toMadridDateTimeInput(Date.parse(PITCH_START))}
+								class={field}
+							/>
+						</label>
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.minutes}
+							<input
+								name="minutes"
+								type="number"
+								min="1"
+								max="60"
+								required
+								value={schedule.minutesPerTeam || PITCH_MINUTES_PER_TEAM}
+								class="{field} w-28"
+							/>
+						</label>
+						<button type="submit" disabled={juriesDirty} class={button}>{p.draw.submit}</button>
+						{#if drawNote}<span role="alert" class="text-[0.8125rem] text-danger">{drawNote}</span
+							>{/if}
+					</form>
+					{#if schedule.excluded.length}
+						<div class="mt-5">
+							<h3 class="text-[0.875rem] font-medium">{p.draw.excluded}</h3>
+							<ul class="mt-2 flex flex-col gap-1 text-[0.875rem] text-ink-muted">
+								{#each schedule.excluded as e (e.team)}
+									<li>{e.teamName} — {p.draw.reasons[e.reason]}</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</section>
+			{/if}
+		</div>
+	{/if}
+</AdminShell>

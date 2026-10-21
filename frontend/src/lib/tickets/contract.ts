@@ -141,6 +141,8 @@ export interface PitchScheduleRow {
 	scheduledAt: string;
 	estimatedAt: string | null;
 	presenter: PitchMemberView;
+	/** Everybody in the team now, for changing the presenter. */
+	members: PitchMemberView[];
 	status: PitchStatus;
 	manual: Manual;
 	startedAt: string | null;
@@ -149,6 +151,9 @@ export interface PitchScheduleRow {
 export interface PitchSchedule {
 	published: boolean;
 	juries: PitchJury[];
+	/** Every challenge, with how many teams picked it: what juries are made of. */
+	challenges: { id: string; name: string; teams: number }[];
+	minutesPerTeam: number;
 	rows: PitchScheduleRow[];
 	/** Teams the last draft left out, and why. */
 	excluded: (Exclusion & { teamName: string })[];
@@ -185,6 +190,12 @@ export interface TicketsAdminSource {
 	/** A new draft. Refused once the schedule is published. */
 	generatePitch(input: { startAt: string; minutesPerTeam: number }): Promise<PitchSchedule>;
 	publishPitch(): Promise<void>;
+	/**
+	 * New juries for a published schedule. Moves whole challenges that have not
+	 * started; refused (`challenge-started`, `unassigned-challenge`,
+	 * `jury-problems`) otherwise. Answers with the teams that moved.
+	 */
+	rebalancePitch(juries: PitchJury[], reason: string): Promise<{ moved: string[] }>;
 	/** `token` is what the presenter's personal QR encodes. */
 	scanPitch(token: string, jury: number): Promise<PitchScanResult>;
 	pitchOverride(change: PitchOverride): Promise<void>;
