@@ -100,6 +100,9 @@
 						onkeydown={(event) => choose(event, mission.id)}
 					>
 						<title>{mission.code} · {name}</title>
+						<!-- An invisible margin round the tile: a thumb on a phone needs
+						     more than the 20-odd pixels the drawing gives it. -->
+						<polygon class="hit" points={b.top.map((p) => p.join(',')).join(' ')} />
 						<polygon class="face" points={b.top.map((p) => p.join(',')).join(' ')} />
 						<!-- Locked tiles are dashed in real units, so no pathLength. -->
 						<path class="draw" d={b.d} pathLength={s === 'locked' ? null : 1} />
@@ -149,6 +152,26 @@
 						{/each}
 					</g>
 				{/if}
+			{:else}
+				<!-- Not reached yet: the outline of the route still ahead, faint and
+				     dashed, so the card reads as a map in progress rather than a
+				     drawing with a hole in it. No code or icon: what is ahead stays a
+				     surprise until it unlocks and draws itself in properly. -->
+				<g class="ghost" aria-hidden="true">
+					{#if e.type === 'sagrada-familia'}
+						{#each e.towers ?? [] as tower, j (j)}
+							{#each [...tower.legs, ...tower.lines] as [a, z], k (`${j}-${k}`)}
+								<line x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} />
+							{/each}
+						{/each}
+					{:else if e.d}
+						<path d={e.d} />
+					{:else}
+						{#each e.parts ?? [] as part, k (k)}
+							<path d={block(part, { flat: true }).d} />
+						{/each}
+					{/if}
+				</g>
 			{/if}
 		{/each}
 	</svg>
@@ -201,6 +224,27 @@
 		cursor: pointer;
 		outline: none;
 		color: var(--ink);
+	}
+	.hit {
+		fill: transparent;
+		stroke: transparent;
+		stroke-width: 0;
+		pointer-events: all;
+	}
+	/* Touch only: the margin grows the target, not the drawing. 4 units a
+	   side; the closest mission tiles (I6 and I7) are 5 apart, so at most a
+	   sliver is shared, and there the later tile takes the tap. */
+	@media (pointer: coarse) {
+		.hit {
+			stroke-width: 8;
+		}
+	}
+
+	.ghost path,
+	.ghost line {
+		stroke: var(--color-slate-soft);
+		stroke-width: 0.8;
+		stroke-dasharray: 2 2.5;
 	}
 	.face {
 		fill: var(--color-paper-sunk);
