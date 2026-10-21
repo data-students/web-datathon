@@ -443,6 +443,7 @@ export const ca = {
 			generate: 'Generar el QR',
 			regenerate: 'Generar-ne un de nou',
 			expiresIn: (minutes: number) => `Caduca d'aquí a ${minutes} min`,
+			renews: 'Es renova sol mentre tinguis aquesta pàgina oberta.',
 			expired: 'El codi ha caducat',
 			alt: "Codi QR personal per al control d'accés"
 		},

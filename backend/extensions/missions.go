@@ -92,6 +92,9 @@ type scanReply struct {
 	Outcome string `json:"outcome"`
 	// The name the person scanning reads back out loud.
 	Who string `json:"who"`
+	// After a visit: prizes earned and not collected yet, so whoever is at the
+	// door can send them on to the prize table.
+	Unclaimed []string `json:"unclaimed,omitempty"`
 }
 
 func scanMission(re *core.RequestEvent) error {
@@ -148,7 +151,12 @@ func scanMission(re *core.RequestEvent) error {
 		}
 	}
 
-	return re.JSON(http.StatusOK, scanReply{Outcome: outcome, Who: attendeeName(re.App, uid)})
+	reply := scanReply{Outcome: outcome, Who: attendeeName(re.App, uid)}
+	if outcome == "recorded" || outcome == "already" {
+		done[body.Mission] = true
+		reply.Unclaimed = unclaimedPrizes(done, claimed)
+	}
+	return re.JSON(http.StatusOK, reply)
 }
 
 func findMissionScan(app core.App, uid, mission string) (*core.Record, error) {

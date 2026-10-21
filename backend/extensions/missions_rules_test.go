@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -189,6 +190,33 @@ func TestMissionReminderEmailNamesTheMissionAndTime(t *testing.T) {
 	for _, want := range []string{"Karaoke &lt;3", "23:30", "/data-missions", "desactivar"} {
 		if !bytes.Contains([]byte(html), []byte(want)) {
 			t.Errorf("reminder email is missing %q", want)
+		}
+	}
+}
+
+func TestUnclaimedPrizes(t *testing.T) {
+	all := map[string]bool{}
+	for _, m := range missionCatalog {
+		all[m.ID] = true
+	}
+	withSpecial := map[string]bool{missionSpecial: true}
+	for id := range all {
+		withSpecial[id] = true
+	}
+	cases := []struct {
+		name          string
+		done, claimed map[string]bool
+		want          []string
+	}{
+		{"nothing", set(), set(), []string{}},
+		{"route order", set("github", "checkin"), set("checkin"), []string{"github"}},
+		{"whole route", all, all, []string{missionSpecial}},
+		{"all collected", all, withSpecial, []string{}},
+	}
+	for _, c := range cases {
+		got := unclaimedPrizes(c.done, c.claimed)
+		if fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 }
