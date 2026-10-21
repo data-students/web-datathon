@@ -573,6 +573,76 @@ export const en: Dictionary = {
 			retry: 'Try again',
 			error: 'Something went wrong',
 			required: 'Required'
+		},
+
+		missions: {
+			title: 'Data Missions',
+			items: {
+				checkin: {
+					name: 'Check-in',
+					desc: 'Check in when you arrive at the faculty and pick up your badge.',
+					prize: 'Welcome sticker'
+				},
+				challenges: {
+					name: 'Challenges',
+					desc: "Come to the presentation of the sponsors' challenges.",
+					prize: 'Datathon sticker pack'
+				},
+				github: {
+					name: 'GitHub 101',
+					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape.",
+					prize: 'Merch from past editions'
+				},
+				xerrada1: {
+					name: 'Talk 1',
+					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.',
+					prize: 'Exclusive talk sticker'
+				},
+				xerrada2: {
+					name: 'Talk 2',
+					desc: 'A talk on machine learning and generative models.',
+					prize: 'Bonus merch pack'
+				},
+				vr: {
+					name: 'VR Experience',
+					desc: 'Try the virtual reality headsets in the interactive area.',
+					prize: 'Fast-track pass for activities'
+				},
+				wikirace: {
+					name: 'Wikirace',
+					desc: 'Get from one Wikipedia article to another in as few clicks as you can.',
+					prize: 'Datathon merch'
+				},
+				snack: {
+					name: 'Midnight snack',
+					desc: 'Recharge with the midnight snack in the dining area.',
+					prize: 'Extra midnight snack'
+				},
+				karaoke: {
+					name: 'Karaoke',
+					desc: 'Sing solo or with your team and switch off for a while.',
+					prize: 'Honorary singer sticker'
+				},
+				ceremonia: {
+					name: 'Closing ceremony',
+					desc: 'Final project presentations and the Datathon prize-giving.',
+					prize: 'Closing prize'
+				}
+			},
+			specialPrize: 'Special prize for completing the whole route',
+			bonus: 'Bonus',
+			status: {
+				done: 'Done',
+				open: 'Open',
+				scheduled: 'Scheduled',
+				inactive: 'Paused',
+				locked: 'Locked'
+			},
+			tiers: {
+				explorer: 'Data Explorer',
+				runner: 'Data Runner',
+				master: 'Data Master'
+			}
 		}
 	},
 	footer: {
