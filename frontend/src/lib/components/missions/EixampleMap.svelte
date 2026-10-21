@@ -168,7 +168,8 @@
 		border-radius: 999px;
 	}
 	.swatch.done {
-		background: var(--color-success);
+		background: color-mix(in srgb, var(--color-success) 14%, white);
+		border: 1px solid var(--color-success);
 	}
 	.swatch.open {
 		background: var(--color-teal-700);
@@ -217,6 +218,11 @@
 	.mission.done {
 		color: var(--color-success);
 	}
+	/* A done tile is filled, not only recoloured: green and teal are close
+	   hues, and the fill is what tells "done" from "open" without colour. */
+	.mission.done .face {
+		fill: color-mix(in srgb, var(--color-success) 14%, white);
+	}
 	.mission.done path {
 		stroke: var(--color-success);
 	}
@@ -257,21 +263,33 @@
 		fill: var(--color-slate);
 	}
 
-	/* Hover, focus and selection change colour; nothing fades. */
+	/* Hover and selection change colour; nothing fades. */
 	.mission:hover .face,
-	.mission:focus-visible .face,
 	.mission.selected .face {
 		fill: var(--color-sky-300);
 	}
-	.mission:focus-visible path,
 	.mission.selected path {
 		stroke: var(--color-night);
 		stroke-width: 1.8;
 		stroke-dasharray: none;
 	}
-	.mission:focus-visible circle,
 	.mission.selected circle {
 		fill: var(--color-night);
+	}
+
+	/* Keyboard focus is the site's own ring colour, and thicker than any
+	   state, so it reads as "here" on every tile, the selected one included.
+	   Night on graphite was a change nobody could see. */
+	.mission:focus-visible .face {
+		fill: var(--color-sky-300);
+	}
+	.mission:focus-visible path {
+		stroke: var(--color-teal-700);
+		stroke-width: 2.6;
+		stroke-dasharray: none;
+	}
+	.mission:focus-visible circle {
+		fill: var(--color-teal-700);
 	}
 
 	/* ---------------- Appearance ---------------- */

@@ -26,7 +26,9 @@
 			<span class="text-slate">/{total}</span>
 			<span class="sr-only">{p.count(done, total)}</span>
 		</p>
-		<p class="kicker text-teal-700">{tier ? tiers[tier] : p.noTier}</p>
+		<!-- Graphite, not teal: teal-700 is 3.8:1 on white, under the floor for
+		     text this small. The bar below carries the teal. -->
+		<p class="kicker text-graphite">{tier ? tiers[tier] : p.noTier}</p>
 	</div>
 
 	<div class="h-2 overflow-hidden rounded-full bg-paper-sunk" aria-hidden="true">

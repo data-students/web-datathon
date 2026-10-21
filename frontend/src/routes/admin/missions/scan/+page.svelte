@@ -140,6 +140,10 @@
 			: '';
 	});
 
+	// The server answers with the person's name (or address); the mock only
+	// has an id, so it says that is what it is.
+	const whoLabel = (who: string) => (missionsAdminSource.mock ? a.who.replace('{id}', who) : who);
+
 	const skin = (o: Shown['outcome']) =>
 		good(o)
 			? 'bg-teal-700 text-white'
@@ -172,31 +176,41 @@
 		<p class="bg-caution px-4 py-2 text-[0.8125rem] text-white sm:px-6">{a.mock}</p>
 	{/if}
 
-	<QrScanner paused={busy || !!result} aim={admin.door.aim} ondecode={decode}>
-		{#if result}
-			<!-- The whole screen is the message. Tapping moves the queue on. -->
-			<button
-				type="button"
-				onclick={resume}
-				class="absolute inset-0 flex w-full flex-col items-center justify-center gap-3 px-8 text-center {skin(
-					result.outcome
-				)}"
-			>
-				<p class="text-[clamp(2.25rem,9vw,4rem)] leading-[1.05] font-medium tracking-[-0.03em]">
-					{a.outcome[result.outcome]}
-				</p>
-				{#if result.who}
-					<p class="max-w-[20ch] text-[clamp(1.125rem,5vw,1.75rem)] leading-[1.2] break-words">
-						{a.who.replace('{id}', result.who)}
+	<!-- Read out for a screen reader; the screen-filling result below is what a
+	     sighted operator gets at a glance. -->
+	<p class="sr-only" aria-live="assertive">
+		{#if result}{a.outcome[result.outcome]}{result.who ? `, ${whoLabel(result.who)}` : ''}{/if}
+	</p>
+
+	<!-- Only a valid scan target mounts the camera: an invalid address is on its
+	     way back to the chooser and must not ask for camera permission first. -->
+	{#if valid}
+		<QrScanner paused={busy || !!result} aim={admin.door.aim} ondecode={decode}>
+			{#if result}
+				<!-- The whole screen is the message. Tapping moves the queue on. -->
+				<button
+					type="button"
+					onclick={resume}
+					class="absolute inset-0 flex w-full flex-col items-center justify-center gap-3 px-8 text-center {skin(
+						result.outcome
+					)}"
+				>
+					<p class="text-[clamp(2.25rem,9vw,4rem)] leading-[1.05] font-medium tracking-[-0.03em]">
+						{a.outcome[result.outcome]}
 					</p>
-				{/if}
-				{#if a.outcomeBody[result.outcome]}
-					<p class="max-w-[32ch] text-[1rem] leading-[1.4] text-white/85">
-						{a.outcomeBody[result.outcome].replace('{time}', opensAt)}
-					</p>
-				{/if}
-				<span class="mt-6 text-[0.875rem] text-white/70">{admin.door.reset}</span>
-			</button>
-		{/if}
-	</QrScanner>
+					{#if result.who}
+						<p class="max-w-[20ch] text-[clamp(1.125rem,5vw,1.75rem)] leading-[1.2] break-words">
+							{whoLabel(result.who)}
+						</p>
+					{/if}
+					{#if a.outcomeBody[result.outcome]}
+						<p class="max-w-[32ch] text-[1rem] leading-[1.4] text-white/85">
+							{a.outcomeBody[result.outcome].replace('{time}', opensAt)}
+						</p>
+					{/if}
+					<span class="mt-6 text-[0.875rem] text-white/70">{admin.door.reset}</span>
+				</button>
+			{/if}
+		</QrScanner>
+	{/if}
 </AdminShell>
