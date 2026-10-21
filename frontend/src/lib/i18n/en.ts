@@ -688,6 +688,30 @@ export const en: Dictionary = {
 				runner: 'Data Runner',
 				master: 'Data Master'
 			}
+		},
+		tickets: {
+			vr: {
+				heading: 'Your turn',
+				open: "It's started: you go in during your slot.",
+				intro:
+					"There are 16 places per turn. Ask for a turn and we'll give you a slot, so you skip the queue.",
+				once: "You get one turn and can't change it. If you can't make it, talk to the organisers.",
+				request: 'Ask for a turn',
+				slot: (day: string, from: string, to: string) => `${day}, ${from} to ${to}`,
+				window: (from: string, until: string) =>
+					`Your QR works for the VR from ${from} to ${until}.`,
+				prizes: 'This only applies to the VR: collect your prizes whenever you like.',
+				inMinutes: (n: number) => (n <= 1 ? 'Starts in a minute.' : `Starts in ${n} minutes.`),
+				inHours: (h: number, min: number) => `Starts in ${h} h ${min} min.`,
+				now: "It's your turn. Show your QR at the VR entrance.",
+				missed: 'You missed your slot. Talk to the organisers.',
+				cancelled: 'Your turn was cancelled. If that looks wrong, talk to the organisers.',
+				used: 'Turn done.',
+				full: 'No free slots left. Talk to the organisers.',
+				closed: "Turns can't be requested right now.",
+				locked: "You can't ask for a turn yet.",
+				mock: 'Test data: this turn is made up and not saved anywhere.'
+			}
 		}
 	},
 	footer: {
