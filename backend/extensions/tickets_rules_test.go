@@ -492,3 +492,48 @@ func TestPitchQueueAlerts(t *testing.T) {
 		t.Errorf("straight to none: %v", got)
 	}
 }
+
+func TestRebalancePitch(t *testing.T) {
+	slots := []pitchSlot{
+		withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2),
+		testPitch("x", 2, 1), testPitch("y", 2, 2), testPitch("z", 2, 3),
+	}
+	teamChallenge := map[string]string{"a": "c1", "b": "c1", "x": "c2", "y": "c2", "z": "c3"}
+	start := mustTime("2026-11-15T09:00:00+01:00")
+	run := func(juries ...pitchJury) pitchRebalance {
+		return rebalancePitch(slots, juries, teamChallenge, start, 8)
+	}
+	layout := func(r pitchRebalance) []string {
+		var out []string
+		for _, s := range r.Slots {
+			out = append(out, fmt.Sprintf("%s/%d/%d", s.Team, s.Jury, s.Position))
+		}
+		return out
+	}
+
+	three := run(pitchJury{Number: 1, Challenges: []string{"c1"}}, pitchJury{Number: 2, Challenges: []string{"c2"}}, pitchJury{Number: 3, Challenges: []string{"c3"}})
+	if !three.OK || !slices.Equal(three.Moved, []string{"z"}) || !slices.Equal(layout(three), []string{"a/1/1", "b/1/2", "x/2/1", "y/2/2", "z/3/1"}) {
+		t.Errorf("a third jury: %+v %v", three, layout(three))
+	}
+	if !three.Slots[4].ScheduledAt.Equal(start) || slots[4].Jury != 2 {
+		t.Error("a new jury starts at the start, and the input stays as it was")
+	}
+
+	one := run(pitchJury{Number: 1, Challenges: []string{"c1", "c2", "c3"}})
+	if !one.OK || !slices.Equal(layout(one), []string{"a/1/1", "b/1/2", "x/1/3", "y/1/4", "z/1/5"}) {
+		t.Errorf("one jury: %v", layout(one))
+	}
+	if !one.Slots[4].ScheduledAt.Equal(mustTime("2026-11-15T09:32:00+01:00")) || !one.Slots[0].ScheduledAt.Equal(slots[0].ScheduledAt) {
+		t.Error("pending turns replanned from the jury's first; presented ones untouched")
+	}
+
+	if r := run(pitchJury{Number: 2, Challenges: []string{"c1", "c2", "c3"}}); r.OK || r.Reason != "challenge-started" || r.Challenge != "c1" {
+		t.Errorf("started: %+v", r)
+	}
+	if r := run(pitchJury{Number: 1, Challenges: []string{"c1", "c2"}}); r.OK || r.Reason != "unassigned-challenge" || r.Challenge != "c3" {
+		t.Errorf("orphan: %+v", r)
+	}
+	if r := run(pitchJury{Number: 1, Challenges: []string{"c1", "c2"}}, pitchJury{Number: 2, Challenges: []string{"c2", "c3"}}); r.OK || r.Reason != "jury-problems" {
+		t.Errorf("twice: %+v", r)
+	}
+}

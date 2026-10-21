@@ -33,6 +33,7 @@ import {
 	estimatedAt,
 	generateSchedule,
 	juryProblems,
+	rebalance,
 	onTime,
 	type Exclusion,
 	type IntN,
@@ -471,6 +472,12 @@ export function createTicketsMock(options: MockOptions = {}) {
 		return {
 			published,
 			juries: juries.map((j) => ({ ...j, challenges: [...j.challenges] })),
+			challenges: [...challenges].map(([id, name]) => ({
+				id,
+				name,
+				teams: teams.filter((t) => t.challenge === id).length
+			})),
+			minutesPerTeam,
 			rows: [...pitchSlots]
 				.sort((a, b) => a.jury - b.jury || a.position - b.position)
 				.map((s) => {
@@ -484,6 +491,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 						scheduledAt: s.scheduledAt,
 						estimatedAt: estimatedAt(pitchSlots, s.team, at, minutesPerTeam)?.toISOString() ?? null,
 						presenter: { uid: s.presenter, name: nameOf(s.presenter) },
+						members: membersOf(s.team).map((uid) => ({ uid, name: nameOf(uid) })),
 						status: s.status,
 						manual: s.manual,
 						startedAt: s.startedAt
@@ -653,6 +661,21 @@ export function createTicketsMock(options: MockOptions = {}) {
 				reason: 'horari publicat'
 			});
 			published = true;
+		},
+		async rebalancePitch(next, reason) {
+			if (!published) throw new TicketsError('not-published');
+			const result = rebalance({
+				slots: pitchSlots,
+				juries: next,
+				teamChallenge: new Map(teams.map((t) => [t.id, t.challenge])),
+				startAt: iso(pitchStart),
+				minutesPerTeam
+			});
+			if (!result.ok) throw new TicketsError(result.reason);
+			record({ action: 'rebalance', targetType: 'pitch_jury', targetId: '*', reason });
+			juries = next.map((j) => ({ ...j, challenges: [...j.challenges] }));
+			pitchSlots = result.slots;
+			return { moved: result.moved };
 		},
 		async scanPitch(token, jury) {
 			return scanPitch(token, jury);

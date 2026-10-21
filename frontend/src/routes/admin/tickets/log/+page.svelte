@@ -44,7 +44,9 @@
 		});
 
 	/** The staff wording for an action, where there is one; the raw name otherwise. */
-	const actionNames: Record<string, string> = {
+	// VR and presentations share some action names ("auto", "force_on") with
+	// different meanings, so the wording is picked by what was changed.
+	const vrNames: Record<string, string> = {
 		...a.vr.actions,
 		slot_on: `Slot: ${a.vr.manual.on}`,
 		slot_off: `Slot: ${a.vr.manual.off}`,
@@ -53,6 +55,15 @@
 		queue_open: a.vr.queue.reopen,
 		queue_close: a.vr.queue.close
 	};
+	const pitchNames: Record<string, string> = {
+		...a.pitch.actions,
+		publish: a.pitch.publish,
+		save_juries: a.pitch.juries.save,
+		rebalance: a.pitch.juries.rebalance,
+		choose_presenter: a.pitch.newPresenter
+	};
+	const actionName = (entry: AuditEntry) =>
+		(entry.targetType.startsWith('pitch') ? pitchNames : vrNames)[entry.action] ?? entry.action;
 </script>
 
 <AdminShell title={a.title}>
@@ -114,9 +125,7 @@
 								{when(entry.at)}
 							</td>
 							<td class="sm:py-3 sm:pr-4">{entry.actor}</td>
-							<td class="font-medium sm:py-3 sm:pr-4"
-								>{actionNames[entry.action] ?? entry.action}</td
-							>
+							<td class="font-medium sm:py-3 sm:pr-4">{actionName(entry)}</td>
 							<!-- The name staff know; the raw id only when there is nothing better. -->
 							{#if entry.targetLabel}
 								<td class="sm:py-3 sm:pr-4">{entry.targetLabel}</td>

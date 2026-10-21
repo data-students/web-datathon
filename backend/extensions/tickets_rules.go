@@ -501,3 +501,106 @@ func pitchQueueAlerts(before, after []pitchSlot) []pitchQueueAlert {
 	}
 	return alerts
 }
+
+type pitchRebalance struct {
+	OK     bool
+	Slots  []pitchSlot
+	Moved  []string
+	Reason string // "jury-problems", "challenge-started" or "unassigned-challenge"
+	// The challenge that stopped it, for the last two.
+	Challenge string
+}
+
+// rebalancePitch applies new juries to a published schedule: whole challenges
+// move, never single teams, and only challenges none of whose teams has
+// presented — a jury that has heard part of a challenge hears the rest of it.
+// Moved teams keep their order and go on after what their new jury has; every
+// jury touched is renumbered without gaps and its pending turns replanned from
+// its first one. Mirrors rebalance() in pitch.ts.
+func rebalancePitch(
+	slots []pitchSlot,
+	juries []pitchJury,
+	teamChallenge map[string]string,
+	startAt time.Time,
+	minutesPerTeam int,
+) pitchRebalance {
+	if len(pitchJuryProblems(juries)) > 0 {
+		return pitchRebalance{Reason: "jury-problems"}
+	}
+	owner := map[string]int{}
+	for _, j := range juries {
+		for _, c := range j.Challenges {
+			owner[c] = j.Number
+		}
+	}
+
+	out := slices.Clone(slots)
+	byChallenge := map[string][]int{}
+	for i, s := range out {
+		c := teamChallenge[s.Team]
+		byChallenge[c] = append(byChallenge[c], i)
+	}
+	challenges := make([]string, 0, len(byChallenge))
+	for c := range byChallenge {
+		challenges = append(challenges, c)
+	}
+	sort.Strings(challenges)
+
+	var moved []string
+	touched := map[int]bool{}
+	for _, c := range challenges {
+		group := byChallenge[c]
+		target, ok := owner[c]
+		if !ok {
+			return pitchRebalance{Reason: "unassigned-challenge", Challenge: c}
+		}
+		from := out[group[0]].Jury
+		if from == target {
+			continue
+		}
+		for _, i := range group {
+			if out[i].Status != pitchPending {
+				return pitchRebalance{Reason: "challenge-started", Challenge: c}
+			}
+		}
+		tail := 0
+		for _, s := range out {
+			if s.Jury == target && s.Position > tail {
+				tail = s.Position
+			}
+		}
+		sort.SliceStable(group, func(a, b int) bool { return out[group[a]].Position < out[group[b]].Position })
+		for n, i := range group {
+			out[i].Jury = target
+			out[i].Position = tail + 1 + n
+			moved = append(moved, out[i].Team)
+		}
+		touched[from], touched[target] = true, true
+	}
+
+	step := time.Duration(minutesPerTeam) * time.Minute
+	for jury := range touched {
+		var mine []int
+		base := time.Time{}
+		for i, s := range slots {
+			if s.Jury == jury && (base.IsZero() || s.ScheduledAt.Before(base)) {
+				base = s.ScheduledAt
+			}
+			if out[i].Jury == jury {
+				mine = append(mine, i)
+			}
+		}
+		if base.IsZero() {
+			base = startAt
+		}
+		sort.SliceStable(mine, func(a, b int) bool { return out[mine[a]].Position < out[mine[b]].Position })
+		for n, i := range mine {
+			out[i].Position = n + 1
+			// Teams that have presented keep the plan they had: it is history.
+			if out[i].Status == pitchPending {
+				out[i].ScheduledAt = base.Add(time.Duration(n) * step)
+			}
+		}
+	}
+	return pitchRebalance{OK: true, Slots: out, Moved: moved}
+}

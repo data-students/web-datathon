@@ -270,3 +270,79 @@ export function queueAlerts(
 	}
 	return alerts;
 }
+
+export type RebalanceResult =
+	| { ok: true; slots: PitchSlot[]; moved: string[] }
+	| {
+			ok: false;
+			reason: 'jury-problems' | 'challenge-started' | 'unassigned-challenge';
+			challenge?: string;
+	  };
+
+/**
+ * Staff change the juries after the schedule is out — one more jury turned up,
+ * or one fewer. Whole challenges move, never single teams, and only challenges
+ * none of whose teams has presented yet: a jury that has heard part of a
+ * challenge hears the rest of it. The teams that move keep their order among
+ * themselves and go on after whatever their new jury already has; every jury
+ * touched is renumbered without gaps and its plan redrawn from its first turn.
+ *
+ * `teamChallenge` is each scheduled team's challenge; `startAt` is where a jury
+ * that had no teams before starts.
+ */
+export function rebalance(input: {
+	slots: readonly PitchSlot[];
+	juries: readonly PitchJury[];
+	teamChallenge: ReadonlyMap<string, string>;
+	startAt: string;
+	minutesPerTeam: number;
+}): RebalanceResult {
+	if (juryProblems(input.juries).length) return { ok: false, reason: 'jury-problems' };
+	const owner = new Map<string, number>();
+	for (const jury of input.juries) for (const c of jury.challenges) owner.set(c, jury.number);
+
+	const slots = input.slots.map((s) => ({ ...s }));
+	const byChallenge = new Map<string, PitchSlot[]>();
+	for (const slot of slots) {
+		const c = input.teamChallenge.get(slot.team) ?? '';
+		byChallenge.set(c, [...(byChallenge.get(c) ?? []), slot]);
+	}
+
+	const moved: string[] = [];
+	const touched = new Set<number>();
+	// Challenges in a fixed order, so the same change always gives the same result.
+	for (const [challenge, group] of [...byChallenge].sort(([a], [b]) => (a < b ? -1 : 1))) {
+		const target = owner.get(challenge);
+		if (target === undefined) return { ok: false, reason: 'unassigned-challenge', challenge };
+		const from = group[0].jury;
+		if (from === target) continue;
+		if (group.some((s) => s.status !== 'pending')) {
+			return { ok: false, reason: 'challenge-started', challenge };
+		}
+		const tail = Math.max(0, ...slots.filter((s) => s.jury === target).map((s) => s.position));
+		group
+			.sort((a, b) => a.position - b.position)
+			.forEach((s, i) => {
+				s.jury = target;
+				s.position = tail + 1 + i;
+				moved.push(s.team);
+			});
+		touched.add(from).add(target);
+	}
+
+	for (const jury of touched) {
+		const mine = slots.filter((s) => s.jury === jury).sort((a, b) => a.position - b.position);
+		const first = Math.min(
+			...input.slots.filter((s) => s.jury === jury).map((s) => Date.parse(s.scheduledAt))
+		);
+		const base = Number.isFinite(first) ? first : Date.parse(input.startAt);
+		mine.forEach((s, i) => {
+			s.position = i + 1;
+			// Teams that have presented keep the plan they had: it is history.
+			if (s.status === 'pending') {
+				s.scheduledAt = new Date(base + i * input.minutesPerTeam * 60_000).toISOString();
+			}
+		});
+	}
+	return { ok: true, slots, moved };
+}
