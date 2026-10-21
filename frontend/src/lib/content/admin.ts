@@ -191,8 +191,9 @@ export const admin = {
 			already: 'Nothing changed.',
 			'already-claimed': 'Nothing changed.',
 			locked: 'They need one of the missions before it first.',
-			scheduled: 'It opens at {time} (Barcelona). Open it by hand below if it has started.',
-			inactive: 'Switch it back on below to record it.',
+			scheduled:
+				'It opens at {time} (Barcelona). If it has started, open it from Schedule in Data Missions.',
+			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
 			'not-earned': 'They have not done that mission yet.',
 			invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
 			offline: 'Nothing was recorded. Try again.'

@@ -56,9 +56,20 @@
 		load();
 		// A scan happens on a staff phone, so the participant's screen has to go
 		// and look. Once a minute is quick enough to see a mission tick over
-		// while still standing at it.
-		const id = setInterval(load, 60_000);
-		return () => clearInterval(id);
+		// while still standing at it. A hidden tab asks for nothing — hundreds of
+		// pocketed phones polling the venue wifi helps nobody — and catches up the
+		// moment it is looked at again.
+		const id = setInterval(() => {
+			if (document.visibilityState === 'visible') load();
+		}, 60_000);
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') load();
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			clearInterval(id);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 
 	let savingReminders = $state(false);
@@ -136,7 +147,7 @@
 
 {#if missionsSource.mock}
 	<p
-		class="rounded-tile border border-dashed border-black/15 bg-white/70 px-5 py-3 text-[0.875rem] text-slate"
+		class="rounded-tile border border-dashed border-black/15 bg-white px-5 py-3 text-[0.875rem] text-slate"
 	>
 		{m.mockNotice}
 	</p>

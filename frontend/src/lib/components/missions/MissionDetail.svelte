@@ -60,7 +60,7 @@
 		<p class="mt-2 flex flex-wrap items-center gap-2 text-graphite">
 			{copy.prize}
 			{#if mission.bonus}
-				<span class="kicker rounded-full border border-teal-700/35 px-2.5 py-1 text-teal-700">
+				<span class="kicker rounded-full border border-teal-700/45 px-2.5 py-1 text-graphite">
 					{m.bonus}
 				</span>
 			{/if}
