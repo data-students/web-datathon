@@ -1,7 +1,7 @@
 // Run with `bun test src/lib/missions` from frontend/.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MISSIONS, MISSION_IDS, rank, status, withSettings } from './missions';
+import { MISSIONS, MISSION_IDS, SPECIAL, decideScan, rank, status, withSettings } from './missions';
 import { parseMadridDateTime, toMadridDateTimeInput } from './time';
 
 const missionIds = new Set<string>(MISSIONS.map((mission) => mission.id));
@@ -119,4 +119,47 @@ test('Barcelona time round-trips, including across the October clock change', ()
 	assert.equal(parseMadridDateTime('2026-10-25T02:30'), Date.parse('2026-10-25T02:30:00+02:00'));
 	assert.equal(parseMadridDateTime('14/11/2026 09:30'), null);
 	assert.equal(parseMadridDateTime('2026-11-14T25:00'), null);
+});
+
+test('a visit is recorded only when the mission is open for that participant', () => {
+	const missions = withSettings([]);
+	const fresh = { done: new Set<string>(), claimed: new Set<string>() };
+	const early = at('2026-11-14T08:00:00+01:00');
+	const later = at('2026-11-14T09:45:00+01:00');
+
+	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', early), 'scheduled');
+	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', later), 'recorded');
+	assert.equal(decideScan(missions, fresh, 'challenges', 'visit', later), 'locked');
+	assert.equal(
+		decideScan(missions, { ...fresh, done: new Set(['checkin']) }, 'checkin', 'visit', later),
+		'already'
+	);
+	const paused = withSettings([
+		{ mission: 'challenges', scheduledAt: null, activeOverride: false }
+	]);
+	assert.equal(
+		decideScan(paused, { ...fresh, done: new Set(['checkin']) }, 'challenges', 'visit', later),
+		'inactive'
+	);
+});
+
+test('a prize is handed over once, and only once the mission is done', () => {
+	const missions = withSettings([]);
+	const did = (ids: string[], claimed: string[] = []) => ({
+		done: new Set(ids),
+		claimed: new Set(claimed)
+	});
+
+	assert.equal(decideScan(missions, did([]), 'checkin', 'claim'), 'not-earned');
+	// The activities app answered this first claim with "already handed over".
+	assert.equal(decideScan(missions, did(['checkin']), 'checkin', 'claim'), 'claimed');
+	assert.equal(
+		decideScan(missions, did(['checkin'], ['checkin']), 'checkin', 'claim'),
+		'already-claimed'
+	);
+
+	const all = MISSIONS.map((m) => m.id);
+	assert.equal(decideScan(missions, did(all.slice(0, -1)), SPECIAL, 'claim'), 'not-earned');
+	assert.equal(decideScan(missions, did(all), SPECIAL, 'claim'), 'claimed');
+	assert.equal(decideScan(missions, did(all, [SPECIAL]), SPECIAL, 'claim'), 'already-claimed');
 });

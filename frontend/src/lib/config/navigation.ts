@@ -94,5 +94,6 @@ export function isLocked(item: NavItem, who: NavAudience): boolean {
 export const adminNav = [
 	{ href: '/admin/dashboard', label: 'Overview' },
 	{ href: '/admin/review', label: 'Applications' },
-	{ href: '/admin/attendance', label: 'Scan attendance' }
+	{ href: '/admin/attendance', label: 'Scan attendance' },
+	{ href: '/admin/missions', label: 'Data Missions' }
 ] as const;
