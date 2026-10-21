@@ -13,7 +13,7 @@
  * With the game off neither is ever called: no screen that uses them mounts.
  */
 
-import { MISSIONS_MODE } from '$lib/config/site';
+import { MISSIONS_MODE, TICKETS_MODE } from '$lib/config/site';
 import { pb } from '$lib/utils/pocketbase';
 import { MissionSettingsActiveOverrideOptions as Override } from '$lib/utils/pocketbase-types';
 import {
@@ -106,7 +106,15 @@ function readUnverified(token: string): string | null {
 export const mockSource: MissionsSource = {
 	mock: true,
 	async myProgress() {
-		return { done: ['checkin', 'challenges', 'github'], claimed: ['checkin'] };
+		// Rehearsing tickets too, the first talk is done as well, which unlocks
+		// the VR mission and its turn (lib/tickets/mock.ts).
+		const done = [
+			'checkin',
+			'challenges',
+			'github',
+			...(TICKETS_MODE === 'mock' ? ['xerrada1'] : [])
+		];
+		return { done, claimed: ['checkin'] };
 	},
 	async settings() {
 		return mockSettings.map((s) => ({ ...s }));

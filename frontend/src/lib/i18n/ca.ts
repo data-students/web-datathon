@@ -766,6 +766,30 @@ export const ca = {
 				runner: 'Data Runner',
 				master: 'Data Master'
 			}
+		},
+		/** Turns: the VR's 16 headsets and, later, the final presentations. */
+		tickets: {
+			vr: {
+				heading: 'El teu torn',
+				open: 'Ja ha començat: hi entres a la teva franja.',
+				intro: 'Hi ha 16 places per torn. Demana torn i et donem una franja, així no fas cua.',
+				once: "Només tens un torn i no el pots canviar. Si després no pots venir, parla amb l'organització.",
+				request: 'Demana torn',
+				slot: (day: string, from: string, to: string) => `${day}, de ${from} a ${to}`,
+				window: (from: string, until: string) => `El teu QR val per a la VR de ${from} a ${until}.`,
+				prizes: 'Això només afecta la VR: els premis els reculls quan vulguis.',
+				inMinutes: (n: number) =>
+					n <= 1 ? "Comença d'aquí a un minut." : `Comença d'aquí a ${n} minuts.`,
+				inHours: (h: number, min: number) => `Comença d'aquí a ${h} h ${min} min.`,
+				now: "És el teu torn. Ensenya el QR a l'entrada de la VR.",
+				missed: "T'has perdut la franja. Parla amb l'organització.",
+				cancelled: "El teu torn s'ha anul·lat. Si és un error, parla amb l'organització.",
+				used: 'Torn fet.',
+				full: "Ja no queden franges lliures. Parla amb l'organització.",
+				closed: 'Ara mateix no es poden demanar torns.',
+				locked: 'Encara no pots demanar torn.',
+				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
+			}
 		}
 	},
 	footer: {

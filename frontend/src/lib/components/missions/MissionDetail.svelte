@@ -6,7 +6,9 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import type { MissionState, MissionStatus } from '$lib/missions/missions';
+	import { TICKETS_ENABLED } from '$lib/config/site';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import VrTicket from '$lib/components/tickets/VrTicket.svelte';
 
 	let {
 		mission,
@@ -32,13 +34,21 @@
 
 	const unlockedBy = $derived(mission.from.map((id) => m.items[id].name).join(d.or));
 
+	// The VR runs on turns: once unlocked, the way in is asking for one rather
+	// than walking up with the QR. Done, its prize is collected like any other.
+	const vrTurn = $derived(
+		TICKETS_ENABLED && mission.id === 'vr' && state !== 'locked' && state !== 'done'
+	);
+
 	const explanation = $derived(
 		state === 'done'
 			? claimed
 				? d.claimed
 				: d.done
 			: state === 'open'
-				? d.open
+				? vrTurn
+					? t.portal.tickets.vr.open
+					: d.open
 				: state === 'scheduled'
 					? d.scheduled(opens.day, opens.time)
 					: state === 'inactive'
@@ -67,7 +77,9 @@
 		</p>
 	</div>
 
-	{#if state === 'open' || (state === 'done' && !claimed)}
+	{#if vrTurn}
+		<VrTicket />
+	{:else if state === 'open' || (state === 'done' && !claimed)}
 		<div>
 			<Pill href="/qr" variant="dark">{d.qr}</Pill>
 		</div>
