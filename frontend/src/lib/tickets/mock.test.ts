@@ -1,0 +1,211 @@
+// Run with `bun test src/lib/tickets` from frontend/.
+// The mock is what rehearsals run on, so it must follow the same rules as the
+// server: these cases drive it with a fixed clock and a fixed draw.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { MOCK_ME, TicketsError, createTicketsMock } from './mock';
+
+const OPENED = Date.parse('2026-11-14T17:07:00+01:00');
+
+function scene(status = 'open') {
+	let now = OPENED;
+	const mock = createTicketsMock({
+		now: () => new Date(now),
+		intn: () => 0,
+		vrMissionStatus: () => status
+	});
+	return { ...mock, later: (minutes: number) => (now += minutes * 60_000) };
+}
+
+const refuses = async (promise: Promise<unknown>, code: string) =>
+	assert.rejects(promise, (e: unknown) => e instanceof TicketsError && e.code === code);
+
+test('the scene opens with a slot running and the next one a seat short', async () => {
+	const { admin } = scene();
+	const slots = await admin.vrSlots();
+	assert.equal(slots[1].slot.startsAt, '2026-11-14T16:00:00.000Z', 'running: 17:00');
+	assert.equal(slots[0].tickets.filter((t) => t.status === 'no_show').length, 2);
+	assert.equal(slots[1].tickets.length, 16);
+	assert.equal(slots[2].tickets.length, 15);
+});
+
+test('asking for a turn takes the last seat of the next slot, and asking again changes nothing', async () => {
+	const { source, admin } = scene();
+	assert.equal((await source.vr()).ticket, null);
+
+	const first = await source.requestVr();
+	assert.equal(first.outcome, 'assigned');
+	assert.ok(first.outcome === 'assigned' && first.view.ticket?.seat === 16);
+	assert.equal(
+		first.outcome === 'assigned' && first.view.ticket?.window.from,
+		'2026-11-14T16:13:00.000Z'
+	);
+
+	const again = await source.requestVr();
+	assert.equal(again.outcome, 'existing');
+	assert.equal((await admin.vrSlots())[2].tickets.length, 16);
+});
+
+test('a locked mission or a closed queue gives no ticket; an existing one still comes back', async () => {
+	assert.equal((await scene('locked').source.requestVr()).outcome, 'locked');
+	assert.equal((await scene('done').source.requestVr()).outcome, 'locked');
+
+	const { source, admin } = scene();
+	await admin.setVrQueueOpen(false, 'prou per avui');
+	assert.equal((await source.requestVr()).outcome, 'closed');
+	await admin.setVrQueueOpen(true, 'tornem');
+	await source.requestVr();
+	await admin.setVrQueueOpen(false, 'tancat');
+	assert.equal((await source.requestVr()).outcome, 'existing');
+});
+
+test('a ticket left unused past its grace reads as a no-show, and cannot be asked for again', async () => {
+	const { source, later } = scene();
+	await source.requestVr();
+	later(14);
+	assert.equal((await source.vr()).ticket?.status, 'no_show');
+	assert.equal((await source.requestVr()).outcome, 'existing');
+});
+
+test('staff changes need a reason, are logged, and a reassign keeps one ticket', async () => {
+	const { source, admin } = scene();
+	await source.requestVr();
+	const target = (await admin.vrSlots())[4].slot.id;
+
+	await refuses(
+		admin.vrOverride({ action: 'reassign', uid: MOCK_ME, slot: target, reason: '  ' }),
+		'reason-required'
+	);
+	await admin.vrOverride({ action: 'reassign', uid: MOCK_ME, slot: target, reason: 'arriba tard' });
+	const slots = await admin.vrSlots();
+	assert.equal(slots.flatMap((s) => s.tickets).filter((t) => t.uid === MOCK_ME).length, 1);
+	assert.equal((await source.vr()).ticket?.slot.id, target);
+
+	const full = slots[1].slot.id;
+	await refuses(
+		admin.vrOverride({ action: 'reassign', uid: MOCK_ME, slot: full, reason: 'x' }),
+		'slot-full'
+	);
+	await refuses(
+		admin.generateVrSlots({ start: '', end: '', minutes: 15, capacity: 16 }),
+		'tickets-exist'
+	);
+
+	const log = await admin.audit();
+	assert.equal(log[0].action, 'reassign');
+	assert.equal(log[0].reason, 'arriba tard');
+	assert.equal(log[0].actor, 'staff@datathon.test');
+	assert.equal(log.length, 1, 'refused changes leave no trace');
+});
+
+test('the participant sees one team ahead in their own jury, and no names', async () => {
+	const { source } = scene();
+	const view = await source.pitch();
+	assert.equal(view.published, true);
+	assert.equal(view.turn?.jury, 1);
+	assert.equal(view.turn?.ahead, 1);
+	assert.equal(view.turn?.active, false);
+	assert.ok(!JSON.stringify(view).includes('Mar'), 'the team ahead is never named');
+});
+
+test('a scan at the right jury moves the queue; the wrong jury, person or turn does not', async () => {
+	const { source, admin } = scene();
+	assert.equal((await admin.scanPitch('mock-me', 1)).outcome, 'not-yet');
+	assert.equal((await admin.scanPitch('t-mar-1', 2)).outcome, 'wrong-jury');
+	assert.equal((await admin.scanPitch('t-mar-2', 1)).outcome, 'not-presenter');
+	assert.equal((await admin.scanPitch('', 1)).outcome, 'invalid');
+
+	assert.equal((await admin.scanPitch('t-mar-1', 1)).outcome, 'recorded');
+	assert.equal((await admin.scanPitch('t-mar-1', 1)).outcome, 'already');
+	const view = await source.pitch();
+	assert.equal(view.turn?.ahead, 0);
+	assert.equal(view.turn?.active, true);
+	assert.equal(view.turn?.presenter.isMe, true);
+});
+
+test('the team picks who shows the QR, a member only and before the deadline', async () => {
+	const { source, admin, later } = scene();
+	await refuses(source.choosePresenter('t-ona-1'), 'not-a-member');
+	const view = await source.choosePresenter('mock-anna');
+	assert.equal(view.presenterChoice?.chosen, 'mock-anna');
+	assert.equal(view.turn?.presenter.name, 'Anna Serra');
+	assert.equal((await admin.audit())[0].actor, 'Tu (prova)');
+	later(61);
+	await refuses(source.choosePresenter(MOCK_ME), 'deadline-passed');
+	assert.equal((await source.pitch()).presenterChoice?.canChange, false);
+});
+
+test('skip, requeue and move keep positions without gaps', async () => {
+	const { admin } = scene();
+	await admin.pitchOverride({ action: 'skip', team: 't-mar', reason: 'no hi són' });
+	assert.equal((await admin.scanPitch('mock-me', 1)).outcome, 'recorded', 'next after a skip');
+
+	await admin.pitchOverride({ action: 'requeue', team: 't-mar', reason: 'ja han arribat' });
+	let jury1 = (await admin.pitchSchedule()).rows.filter((r) => r.jury === 1);
+	assert.deepEqual(
+		jury1.map((r) => [r.team, r.position]),
+		[
+			['t-ona', 1],
+			['t-pau', 2],
+			['mock-team', 3],
+			['t-mar', 4]
+		]
+	);
+
+	await admin.pitchOverride({
+		action: 'move',
+		team: 't-mar',
+		jury: 2,
+		position: 1,
+		reason: 'canvi de sala'
+	});
+	const rows = (await admin.pitchSchedule()).rows;
+	jury1 = rows.filter((r) => r.jury === 1);
+	assert.deepEqual(
+		jury1.map((r) => r.position),
+		[1, 2, 3]
+	);
+	assert.deepEqual(
+		rows.filter((r) => r.jury === 2).map((r) => [r.team, r.position]),
+		[
+			['t-mar', 1],
+			['t-riu', 2],
+			['t-sol', 3],
+			['t-nit', 4]
+		]
+	);
+});
+
+test('a draft can only be drawn unpublished, and leaves out who cannot present', async () => {
+	const { admin, unpublish } = scene();
+	await refuses(
+		admin.generatePitch({ startAt: '2026-11-15T09:00:00+01:00', minutesPerTeam: 8 }),
+		'published'
+	);
+	unpublish();
+	const draft = await admin.generatePitch({
+		startAt: '2026-11-15T09:00:00+01:00',
+		minutesPerTeam: 10
+	});
+	assert.deepEqual(
+		draft.excluded.map((e) => [e.team, e.reason]),
+		[
+			['t-buit', 'no-checked-in'],
+			['t-sense', 'no-challenge']
+		]
+	);
+	assert.equal(draft.rows.length, 7, 'nine teams, two left out');
+	assert.ok(draft.rows.every((r) => r.status === 'pending'));
+	await refuses(
+		admin.saveJuries(
+			[
+				{ number: 1, label: '', room: '', challenges: ['c1'] },
+				{ number: 2, label: '', room: '', challenges: ['c1'] }
+			],
+			'x'
+		),
+		'jury-problems'
+	);
+	await admin.publishPitch();
+	assert.equal((await admin.pitchSchedule()).published, true);
+});
