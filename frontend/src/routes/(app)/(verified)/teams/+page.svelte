@@ -42,6 +42,8 @@
 	import Badge from '$lib/components/portal/Badge.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import PitchTurn from '$lib/components/tickets/PitchTurn.svelte';
+	import { TICKETS_ENABLED, TICKETS_MODE } from '$lib/config/site';
 
 	const t = $derived(locale.t);
 	const tm = $derived(t.portal.team);
@@ -51,6 +53,12 @@
 	const isSolo = $derived(mode === ProfilesParticipationOptions.SOLO);
 	/** Any commitment at all closes the other routes. */
 	const settled = $derived(!!team || isSolo);
+
+	/**
+	 * Only a team presents. Rehearsing on invented data, the mock brings its own
+	 * team, so the card shows whatever the account's real team situation is.
+	 */
+	const pitchCard = $derived(TICKETS_MODE === 'mock' || (TICKETS_ENABLED && !!team));
 
 	/**
 	 * Why the routes a participant has not taken are closed to them. A leader
@@ -68,6 +76,7 @@
 	 */
 	const sections = $derived([
 		{ id: 'estat', label: tm.status.title },
+		...(pitchCard ? [{ id: 'presentacio', label: t.portal.tickets.pitch.title }] : []),
 		{ id: 'crear', label: tm.create.title },
 		{ id: 'unir', label: tm.join.title },
 		{ id: 'solitari', label: tm.solo.title }
@@ -297,6 +306,11 @@
 			</div>
 		{/if}
 	</Card>
+
+	<!-- 1b. The final presentation, for a team, once Turns is switched on. -->
+	{#if pitchCard}
+		<PitchTurn id="presentacio" />
+	{/if}
 
 	<!--
 		The routes not taken stay on the page, closed, with the reason.

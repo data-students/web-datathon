@@ -789,6 +789,43 @@ export const ca = {
 				closed: 'Ara mateix no es poden demanar torns.',
 				locked: 'Encara no pots demanar torn.',
 				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
+			},
+			pitch: {
+				title: 'Presentació final',
+				presenter: {
+					heading: 'Qui ensenya el QR',
+					lead: "Només una persona de l'equip escaneja el QR davant del jurat. Trieu-la vosaltres.",
+					until: (day: string, time: string) => `Ho podeu canviar fins ${day} a les ${time}.`,
+					closed: "Ja no es pot canviar. Si hi ha cap problema, parleu amb l'organització.",
+					none: "Encara no l'heu triat. Si no ho feu, en triarem una persona a l'atzar d'entre les que heu fet el check-in.",
+					save: 'Desa',
+					saved: 'Desat.',
+					errors: {
+						'deadline-passed': "Ja ha passat l'hora límit.",
+						'not-a-member': "Aquesta persona ja no és de l'equip.",
+						generic: "No s'ha pogut desar. Torna-ho a provar."
+					} as Record<string, string>
+				},
+				unpublished:
+					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
+				noTurn:
+					"El vostre equip no té torn de presentació. Si és un error, parleu amb l'organització.",
+				jury: (label: string, room: string) => (room ? `${label} · ${room}` : label),
+				planned: 'Hora prevista',
+				expected: 'Ara previst a',
+				onTime: "Aneu a l'hora.",
+				late: (min: number) => `Hi ha uns ${min} minuts de retard.`,
+				ahead: (n: number) => `Queden ${n} grups davant vostre.`,
+				one: 'Només queda 1 grup davant vostre: aneu cap a la sala.',
+				now: 'Us toca!',
+				showYou: 'Ensenya el teu QR al jurat.',
+				show: (name: string) => `${name} ha d\'ensenyar el seu QR al jurat.`,
+				who: (name: string) => `Ensenya el QR: ${name}`,
+				whoYou: 'Ensenyes el QR tu.',
+				done: 'Ja heu presentat. Bona feina!',
+				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
+				qr: 'Obre el meu QR',
+				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.'
 			}
 		}
 	},
