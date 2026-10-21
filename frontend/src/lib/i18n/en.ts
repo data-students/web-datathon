@@ -404,6 +404,7 @@ export const en: Dictionary = {
 			generate: 'Generate the QR',
 			regenerate: 'Generate a new one',
 			expiresIn: (minutes: number) => `Expires in ${minutes} min`,
+			renews: 'It renews itself while this page stays open.',
 			expired: 'This code has expired',
 			alt: 'Personal QR code for entry control'
 		},

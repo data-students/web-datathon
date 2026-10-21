@@ -22,6 +22,7 @@ import {
 	MISSION_IDS,
 	SPECIAL,
 	decideScan,
+	unclaimed,
 	withSettings,
 	type MissionId,
 	type MissionSetting,
@@ -53,6 +54,8 @@ export interface ScanResult {
 	outcome: ScanOutcome | 'invalid' | Exclude<VrGateOutcome, 'ok'>;
 	/** Who was scanned, for the person on the door to read back. */
 	who: string;
+	/** After a visit: prizes earned and not collected yet, in route order. */
+	unclaimed?: (MissionId | typeof SPECIAL)[];
 }
 
 export interface MissionsOverview {
@@ -157,7 +160,8 @@ export const mockAdminSource: MissionsAdminSource = {
 		if (outcome === 'claimed') player.claimed.add(target);
 		if (player.done.size) mockPlayers.set(uid, player);
 
-		return { outcome, who: uid };
+		const visited = outcome === 'recorded' || outcome === 'already';
+		return { outcome, who: uid, ...(visited ? { unclaimed: unclaimed(player) } : {}) };
 	},
 	async overview() {
 		const perMission = Object.fromEntries(

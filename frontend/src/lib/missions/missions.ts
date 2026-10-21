@@ -231,3 +231,21 @@ export function decideScan(
 	// 'done' was ruled out above; what is left is a reason not to record.
 	return current === 'done' ? 'already' : current;
 }
+
+/**
+ * Prizes somebody has earned and not yet collected, in route order, the
+ * whole-route prize last. The scanner shows them after a visit, so whoever is
+ * at the door can send them to the prize table — or hand them over, if the
+ * same phone does both.
+ */
+export function unclaimed(progress: {
+	done: ReadonlySet<string>;
+	claimed: ReadonlySet<string>;
+}): (MissionId | typeof SPECIAL)[] {
+	const { done, claimed } = progress;
+	const owed: (MissionId | typeof SPECIAL)[] = MISSION_IDS.filter(
+		(id) => done.has(id) && !claimed.has(id)
+	);
+	if (MISSION_IDS.every((id) => done.has(id)) && !claimed.has(SPECIAL)) owed.push(SPECIAL);
+	return owed;
+}

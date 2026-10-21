@@ -209,6 +209,7 @@ export const admin = {
 			'forced-off': 'Staff put this turn on hold. Change it in Turns.'
 		},
 		who: 'Participant {id}',
+		unclaimed: (names: string) => `Prizes to collect: ${names}`,
 		schedule: {
 			title: 'Schedule',
 			lead: 'Times are Barcelona time. "Auto" opens a mission at its time; the others override it.',

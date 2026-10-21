@@ -164,3 +164,25 @@ func decideScan(missions []missionState, done, claimed map[string]bool, target, 
 	}
 	return "locked"
 }
+
+// unclaimedPrizes is what somebody has earned and not yet collected, in route
+// order, the whole-route prize last. The scanner shows it after a visit, so
+// whoever is at the door can send them to the prize table. Mirrors unclaimed()
+// in missions.ts.
+func unclaimedPrizes(done, claimed map[string]bool) []string {
+	owed := []string{}
+	all := true
+	for _, m := range missionCatalog {
+		if !done[m.ID] {
+			all = false
+			continue
+		}
+		if !claimed[m.ID] {
+			owed = append(owed, m.ID)
+		}
+	}
+	if all && !claimed[missionSpecial] {
+		owed = append(owed, missionSpecial)
+	}
+	return owed
+}

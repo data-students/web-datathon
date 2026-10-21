@@ -59,7 +59,13 @@
 		settings = await missionsAdminSource.settings().catch(() => []);
 	});
 
-	type Shown = { outcome: ScanResult['outcome'] | 'offline'; who: string };
+	type Shown = Omit<ScanResult, 'outcome'> & { outcome: ScanResult['outcome'] | 'offline' };
+
+	/** The prizes still owed, by name, for the line under a visit. */
+	const owed = (r: Shown) =>
+		(r.unclaimed ?? [])
+			.map((id) => (id === SPECIAL ? a.scan.special : en.portal.missions.items[id].name))
+			.join(', ');
 
 	let result = $state<Shown | null>(null);
 	let tally = $state(0);
@@ -210,6 +216,14 @@
 					{#if a.outcomeBody[result.outcome]}
 						<p class="max-w-[32ch] text-[1rem] leading-[1.4] text-white/85">
 							{a.outcomeBody[result.outcome].replace('{time}', opensAt)}
+						</p>
+					{/if}
+					<!-- A visit at a door that also hands out prizes: what they can collect. -->
+					{#if result.unclaimed?.length}
+						<p
+							class="mt-2 max-w-[32ch] rounded-md bg-white/15 px-4 py-2 text-[1rem] leading-[1.4] text-white"
+						>
+							{a.unclaimed(owed(result))}
 						</p>
 					{/if}
 					<span class="mt-6 text-[0.875rem] text-white/70">{admin.door.reset}</span>

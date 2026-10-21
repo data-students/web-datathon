@@ -16,6 +16,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
 	import { pb } from '$lib/utils/pocketbase';
+	import { TICKETS_ENABLED } from '$lib/config/site';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
@@ -44,6 +45,30 @@
 		if (!image || expired) return;
 		const id = setInterval(() => (now = Date.now()), 30_000);
 		return () => clearInterval(id);
+	});
+
+	/**
+	 * With Turns on, a code on screen renews itself a couple of minutes before
+	 * it runs out, so nobody reaches a VR door or a jury holding an expired one.
+	 * Only while the page is looked at: a pocketed phone asks for nothing, and
+	 * catches up the moment it is shown again. The first code still waits for
+	 * the button, so opening the page never mints one by itself.
+	 */
+	const RENEW_BEFORE_MINUTES = 2;
+	const renews = TICKETS_ENABLED;
+
+	$effect(() => {
+		if (!renews || !issuedAt) return;
+		const due = issuedAt + (TOKEN_MINUTES - RENEW_BEFORE_MINUTES) * 60_000;
+		const renewIfDue = () => {
+			if (document.visibilityState === 'visible' && Date.now() >= due && !busy) generate();
+		};
+		const id = setTimeout(renewIfDue, Math.max(0, due - Date.now()));
+		document.addEventListener('visibilitychange', renewIfDue);
+		return () => {
+			clearTimeout(id);
+			document.removeEventListener('visibilitychange', renewIfDue);
+		};
 	});
 
 	async function generate() {
@@ -112,7 +137,7 @@
 					</figcaption>
 				</figure>
 
-				<p class="kicker mt-5 text-slate">{q.expiresIn(minutesLeft)}</p>
+				<p class="kicker mt-5 text-slate">{renews ? q.renews : q.expiresIn(minutesLeft)}</p>
 			{:else}
 				<!-- Nothing is minted yet, so nothing real is blurred: this is a
 				     placeholder mark, and it is marked as one. -->

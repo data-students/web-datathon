@@ -1,7 +1,16 @@
 // Run with `bun test src/lib/missions` from frontend/.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MISSIONS, MISSION_IDS, SPECIAL, decideScan, rank, status, withSettings } from './missions';
+import {
+	MISSIONS,
+	MISSION_IDS,
+	SPECIAL,
+	decideScan,
+	rank,
+	status,
+	unclaimed,
+	withSettings
+} from './missions';
 import { parseMadridDateTime, toMadridDateTimeInput } from './time';
 
 const missionIds = new Set<string>(MISSIONS.map((mission) => mission.id));
@@ -162,4 +171,15 @@ test('a prize is handed over once, and only once the mission is done', () => {
 	assert.equal(decideScan(missions, did(all.slice(0, -1)), SPECIAL, 'claim'), 'not-earned');
 	assert.equal(decideScan(missions, did(all), SPECIAL, 'claim'), 'claimed');
 	assert.equal(decideScan(missions, did(all, [SPECIAL]), SPECIAL, 'claim'), 'already-claimed');
+});
+
+test('unclaimed prizes come in route order, the whole-route prize last', () => {
+	const all = new Set<string>(MISSION_IDS);
+	assert.deepEqual(unclaimed({ done: new Set(), claimed: new Set() }), []);
+	assert.deepEqual(
+		unclaimed({ done: new Set(['github', 'checkin']), claimed: new Set(['checkin']) }),
+		['github']
+	);
+	assert.deepEqual(unclaimed({ done: all, claimed: all }), [SPECIAL]);
+	assert.deepEqual(unclaimed({ done: all, claimed: new Set([...all, SPECIAL]) }), []);
 });
