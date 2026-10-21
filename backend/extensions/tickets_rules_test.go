@@ -1,0 +1,494 @@
+package extensions
+
+import (
+	"fmt"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+)
+
+// The same cases as frontend/src/lib/tickets/{vr,pitch}.test.ts, so the server
+// and the screen cannot quietly disagree.
+
+func testVrSlots() []vrSlot {
+	return generateVrSlots(mustTime("2026-11-14T17:00:00+01:00"), mustTime("2026-11-14T17:50:00+01:00"), 15, 16)
+}
+
+func testTicket(slot string) vrTicket {
+	return vrTicket{UID: "u1", Slot: slot, Seat: 1, Status: vrBooked, Manual: manualAuto}
+}
+
+func TestVrSlotsRunBackToBack(t *testing.T) {
+	slots := testVrSlots()
+	if len(slots) != 3 {
+		t.Fatalf("want 17:00, 17:15, 17:30; got %d slots", len(slots))
+	}
+	if got := slots[0].ID; got != "2026-11-14T16:00:00Z" {
+		t.Errorf("first slot id %s", got)
+	}
+	if !slots[0].EndsAt.Equal(slots[1].StartsAt) {
+		t.Error("slots are not back to back")
+	}
+	if c := generateVrSlots(vrWindowStart, vrWindowEnd, 15, 99)[0].Capacity; c != vrSeats {
+		t.Errorf("capacity above the headsets: %d", c)
+	}
+}
+
+func TestVrWindowOpensWithTheMission(t *testing.T) {
+	vr := stateOf(withMissionSettings(nil), "vr")
+	if vrWindowStart.Before(vr.ScheduledAt) || !vrWindowEnd.After(vrWindowStart) {
+		t.Errorf("VR window %v-%v against the mission at %v", vrWindowStart, vrWindowEnd, vr.ScheduledAt)
+	}
+	if !pitchPresenterDeadline.Before(pitchStart) && !pitchPresenterDeadline.Equal(pitchStart) {
+		t.Error("the presenter deadline is after the presentations start")
+	}
+}
+
+func TestVrCanRequestOnceUnlocked(t *testing.T) {
+	for status, want := range map[string]bool{"scheduled": true, "open": true, "inactive": true, "locked": false, "done": false} {
+		if got := vrCanRequest(status); got != want {
+			t.Errorf("%s: got %v", status, got)
+		}
+	}
+}
+
+func TestVrRequestsFillSeatBySeat(t *testing.T) {
+	slots := testVrSlots()
+	before := mustTime("2026-11-14T16:00:00+01:00")
+	var tickets []vrTicket
+	for n := 0; n < 60; n++ {
+		uid := fmt.Sprintf("u%d", n)
+		a := assignVrSeat(slots, tickets, uid, before)
+		if a.Kind != "assigned" {
+			if a.Kind != "full" || n < 48 {
+				t.Fatalf("request %d: %s", n, a.Kind)
+			}
+			continue
+		}
+		tickets = append(tickets, vrTicket{UID: uid, Slot: a.Slot.ID, Seat: a.Seat, Status: vrBooked, Manual: manualAuto})
+	}
+	if len(tickets) != 48 {
+		t.Fatalf("want 48 tickets, got %d", len(tickets))
+	}
+	assertNoOverbooking(t, slots, tickets)
+	if tickets[1].Slot != slots[0].ID || tickets[1].Seat != 2 {
+		t.Error("not first come, first served")
+	}
+}
+
+func assertNoOverbooking(t *testing.T, slots []vrSlot, tickets []vrTicket) {
+	t.Helper()
+	for _, s := range slots {
+		seats := map[int]bool{}
+		for _, tk := range tickets {
+			if tk.Slot != s.ID || !vrHoldsSeat(tk.Status) {
+				continue
+			}
+			if seats[tk.Seat] || tk.Seat < 1 || tk.Seat > vrSeats {
+				t.Errorf("slot %s: seat %d twice or out of range", s.ID, tk.Seat)
+			}
+			seats[tk.Seat] = true
+		}
+		if len(seats) > vrSeats {
+			t.Errorf("slot %s has %d seats", s.ID, len(seats))
+		}
+	}
+	people := map[string]bool{}
+	for _, tk := range tickets {
+		if people[tk.UID] {
+			t.Errorf("%s has two tickets", tk.UID)
+		}
+		people[tk.UID] = true
+	}
+}
+
+// TestVrConcurrentRequests plays the endpoint against an in-memory store that
+// behaves like the database: one writer at a time, and the two unique indexes
+// refusing a second (slot, seat) or a second ticket for the same person. Every
+// request reads a snapshot first, as a request outside the write lock would,
+// so they really do race for the same seats and must retry.
+func TestVrConcurrentRequests(t *testing.T) {
+	slots := testVrSlots()
+	now := mustTime("2026-11-14T16:00:00+01:00")
+
+	var mu sync.Mutex
+	var tickets []vrTicket
+	insert := func(tk vrTicket) error {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, existing := range tickets {
+			if existing.UID == tk.UID {
+				return fmt.Errorf("idx_vr_one_per_user")
+			}
+			if existing.Slot == tk.Slot && existing.Seat == tk.Seat && vrHoldsSeat(existing.Status) {
+				return fmt.Errorf("idx_vr_seat")
+			}
+		}
+		tickets = append(tickets, tk)
+		return nil
+	}
+	snapshot := func() []vrTicket {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(tickets)
+	}
+
+	var wg sync.WaitGroup
+	for n := 0; n < 200; n++ {
+		// Every fourth person taps twice.
+		for tap := 0; tap <= n%4/3; tap++ {
+			wg.Add(1)
+			go func(uid string) {
+				defer wg.Done()
+				for attempt := 0; attempt < 50; attempt++ {
+					a := assignVrSeat(slots, snapshot(), uid, now)
+					if a.Kind != "assigned" {
+						return
+					}
+					if insert(vrTicket{UID: uid, Slot: a.Slot.ID, Seat: a.Seat, Status: vrBooked, Manual: manualAuto}) == nil {
+						return
+					}
+				}
+			}(fmt.Sprintf("u%d", n))
+		}
+	}
+	wg.Wait()
+
+	assertNoOverbooking(t, slots, tickets)
+	if len(tickets) != 48 {
+		t.Errorf("200 people for 48 seats should fill all of them, got %d", len(tickets))
+	}
+}
+
+func TestVrOneTicketEver(t *testing.T) {
+	slots := testVrSlots()
+	for _, status := range []string{vrBooked, vrCheckedIn, vrCancelled, vrNoShow} {
+		mine := testTicket(slots[0].ID)
+		mine.Status = status
+		a := assignVrSeat(slots, []vrTicket{mine}, "u1", mustTime("2026-11-14T16:00:00+01:00"))
+		if a.Kind != "existing" || a.Ticket != mine {
+			t.Errorf("%s: got %s", status, a.Kind)
+		}
+	}
+}
+
+func TestVrFreedStartedAndSwitchedOff(t *testing.T) {
+	slots := testVrSlots()
+	early := mustTime("2026-11-14T16:00:00+01:00")
+	cancelled := vrTicket{UID: "other", Slot: slots[0].ID, Seat: 1, Status: vrCancelled, Manual: manualAuto}
+	if a := assignVrSeat(slots, []vrTicket{cancelled}, "u2", early); a.Seat != 1 {
+		t.Errorf("a cancelled seat should be free, got %d", a.Seat)
+	}
+	if a := assignVrSeat(slots, nil, "u2", mustTime("2026-11-14T17:00:00+01:00")); a.Slot.ID != slots[1].ID {
+		t.Error("a slot at its start is past")
+	}
+	off := slices.Clone(slots)
+	off[0].Manual = manualOff
+	if a := assignVrSeat(off, nil, "u2", early); a.Slot.ID != slots[1].ID {
+		t.Error("a switched-off slot takes nobody")
+	}
+	if a := assignVrSeat(slots, nil, "u2", mustTime("2026-11-14T18:00:00+01:00")); a.Kind != "full" {
+		t.Error("no future slot should read as full")
+	}
+}
+
+func TestVrGateWindow(t *testing.T) {
+	slots := testVrSlots()
+	tk := testTicket(slots[0].ID)
+	for at, want := range map[string]string{
+		"2026-11-14T16:57:59+01:00": "too-early",
+		"2026-11-14T16:58:00+01:00": "ok",
+		"2026-11-14T17:05:00+01:00": "ok",
+		"2026-11-14T17:05:01+01:00": "too-late",
+	} {
+		if got := vrGate(&tk, &slots[0], mustTime(at)); got != want {
+			t.Errorf("%s: got %s, want %s", at, got, want)
+		}
+	}
+}
+
+func TestVrGateStatesAndSwitches(t *testing.T) {
+	slots := testVrSlots()
+	late := mustTime("2026-11-14T17:30:00+01:00")
+	inside := mustTime("2026-11-14T17:01:00+01:00")
+	with := func(status, manual string) *vrTicket {
+		tk := testTicket(slots[0].ID)
+		tk.Status, tk.Manual = status, manual
+		return &tk
+	}
+	slotWith := func(manual string) *vrSlot {
+		s := slots[0]
+		s.Manual = manual
+		return &s
+	}
+	cases := []struct {
+		name string
+		tk   *vrTicket
+		slot *vrSlot
+		now  time.Time
+		want string
+	}{
+		{"no ticket", nil, nil, late, "no-ticket"},
+		{"cancelled", with(vrCancelled, manualAuto), &slots[0], late, "no-ticket"},
+		{"used", with(vrCheckedIn, manualAuto), &slots[0], late, "ok"},
+		{"no-show", with(vrNoShow, manualAuto), &slots[0], late, "too-late"},
+		{"ticket on", with(vrBooked, manualOn), &slots[0], late, "ok"},
+		{"no-show on", with(vrNoShow, manualOn), &slots[0], late, "ok"},
+		{"slot on", with(vrBooked, manualAuto), slotWith(manualOn), late, "ok"},
+		{"ticket off", with(vrBooked, manualOff), &slots[0], inside, "forced-off"},
+		{"slot off", with(vrBooked, manualAuto), slotWith(manualOff), inside, "forced-off"},
+		{"ticket wins", with(vrBooked, manualOn), slotWith(manualOff), inside, "ok"},
+	}
+	for _, c := range cases {
+		if got := vrGate(c.tk, c.slot, c.now); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestVrEffectiveStatus(t *testing.T) {
+	slots := testVrSlots()
+	tk := testTicket(slots[0].ID)
+	if s := vrEffectiveStatus(tk, slots[0], mustTime("2026-11-14T17:05:00+01:00")); s != vrBooked {
+		t.Errorf("inside the grace: %s", s)
+	}
+	if s := vrEffectiveStatus(tk, slots[0], mustTime("2026-11-14T17:06:00+01:00")); s != vrNoShow {
+		t.Errorf("past the grace: %s", s)
+	}
+	tk.Manual = manualOn
+	if s := vrEffectiveStatus(tk, slots[0], mustTime("2026-11-14T18:00:00+01:00")); s != vrBooked {
+		t.Errorf("staff on: %s", s)
+	}
+}
+
+func TestVrShift(t *testing.T) {
+	slots := testVrSlots()
+	moved := shiftVrSlots(slots, slots[1].StartsAt, 10)
+	if !moved[0].StartsAt.Equal(slots[0].StartsAt) {
+		t.Error("an earlier slot moved")
+	}
+	if !moved[1].StartsAt.Equal(mustTime("2026-11-14T17:25:00+01:00")) || !moved[2].EndsAt.Equal(mustTime("2026-11-14T17:55:00+01:00")) {
+		t.Errorf("shifted to %v / %v", moved[1].StartsAt, moved[2].EndsAt)
+	}
+}
+
+/* ------------------------------------------------------------------ */
+
+func draw(values ...int) intN {
+	i := 0
+	return func(n int) int {
+		v := values[i%len(values)] % n
+		i++
+		return v
+	}
+}
+
+func testTeam(id, challenge string, checkedIn bool) pitchTeam {
+	return pitchTeam{ID: id, Challenge: challenge, Members: []pitchMember{{id + "-a", checkedIn}, {id + "-b", false}}}
+}
+
+var testJuries = []pitchJury{
+	{Number: 1, Label: "Jurat 1", Room: "A1", Challenges: []string{"c1"}},
+	{Number: 2, Label: "Jurat 2", Room: "A2", Challenges: []string{"c2", "c3"}},
+}
+
+func testPitch(team string, jury, position int) pitchSlot {
+	return pitchSlot{
+		Team:        team,
+		Jury:        jury,
+		Position:    position,
+		ScheduledAt: mustTime("2026-11-15T09:00:00+01:00").Add(time.Duration(position-1) * 8 * time.Minute),
+		Presenter:   team + "-a",
+		Status:      pitchPending,
+		Manual:      manualAuto,
+	}
+}
+
+func withStatus(s pitchSlot, status string) pitchSlot {
+	s.Status = status
+	return s
+}
+
+func TestShuffleIsReplayable(t *testing.T) {
+	if got := shuffle([]string{"a", "b", "c", "d"}, draw(0)); !slices.Equal(got, []string{"b", "c", "d", "a"}) {
+		t.Errorf("draw(0): %v", got)
+	}
+	if got := shuffle([]string{"a", "b", "c", "d"}, draw(3, 2, 1)); !slices.Equal(got, []string{"a", "b", "c", "d"}) {
+		t.Errorf("draw(3,2,1): %v", got)
+	}
+}
+
+func TestPitchJuryProblems(t *testing.T) {
+	if p := pitchJuryProblems(testJuries); len(p) != 0 {
+		t.Errorf("valid juries: %v", p)
+	}
+	if p := pitchJuryProblems(append(slices.Clone(testJuries), pitchJury{Number: 3, Challenges: []string{"c1"}})); len(p) != 1 {
+		t.Errorf("a challenge in two juries: %v", p)
+	}
+	dup := testJuries[1]
+	dup.Number = 1
+	if p := pitchJuryProblems([]pitchJury{testJuries[0], dup}); len(p) != 1 {
+		t.Errorf("a repeated number: %v", p)
+	}
+}
+
+func TestPickPresenter(t *testing.T) {
+	team := testTeam("t1", "c1", true)
+	for chosen, want := range map[string]string{"t1-b": "t1-b", "gone": "t1-a", "": "t1-a"} {
+		if got := pickPresenter(team, chosen, draw(0)); got != want {
+			t.Errorf("chosen %q: got %q", chosen, got)
+		}
+	}
+	if got := pickPresenter(testTeam("t2", "c1", false), "", draw(0)); got != "" {
+		t.Errorf("nobody checked in: %q", got)
+	}
+}
+
+func TestPitchSchedule(t *testing.T) {
+	teams := []pitchTeam{
+		testTeam("t4", "c2", true), testTeam("t1", "c1", true), testTeam("t3", "c3", true),
+		testTeam("t2", "c1", true), testTeam("t5", "", true), testTeam("t6", "c9", true),
+		testTeam("t7", "c1", false),
+	}
+	slots, excluded := generatePitchSchedule(teams, testJuries, map[string]string{"t2": "t2-b"},
+		mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0))
+
+	wantExcluded := []pitchExclusion{{"t5", "no-challenge"}, {"t6", "no-jury"}, {"t7", "no-checked-in"}}
+	if !slices.Equal(excluded, wantExcluded) {
+		t.Errorf("excluded %v", excluded)
+	}
+	var got []string
+	for _, s := range slots {
+		got = append(got, fmt.Sprintf("%s/%d/%d", s.Team, s.Jury, s.Position))
+	}
+	if !slices.Equal(got, []string{"t2/1/1", "t1/1/2", "t4/2/1", "t3/2/2"}) {
+		t.Errorf("schedule %v", got)
+	}
+	if slots[0].Presenter != "t2-b" || slots[1].Presenter != "t1-a" {
+		t.Errorf("presenters %s, %s", slots[0].Presenter, slots[1].Presenter)
+	}
+	if !slots[1].ScheduledAt.Equal(mustTime("2026-11-15T09:08:00+01:00")) || !slots[2].ScheduledAt.Equal(mustTime("2026-11-15T09:00:00+01:00")) {
+		t.Error("turns are not 8 minutes apart, or juries do not run in parallel")
+	}
+}
+
+func TestPitchAhead(t *testing.T) {
+	slots := []pitchSlot{
+		withStatus(testPitch("a", 1, 1), pitchDone), withStatus(testPitch("b", 1, 2), pitchSkipped),
+		testPitch("c", 1, 3), testPitch("d", 1, 4), testPitch("x", 2, 1), testPitch("y", 2, 2),
+	}
+	for team, want := range map[string]int{"c": 0, "d": 1, "y": 1, "nobody": 0} {
+		if got := pitchAhead(slots, team); got != want {
+			t.Errorf("%s: %d ahead, want %d", team, got, want)
+		}
+	}
+}
+
+func TestPitchEstimate(t *testing.T) {
+	fresh := []pitchSlot{testPitch("a", 1, 1), testPitch("b", 1, 2), testPitch("c", 1, 3)}
+	if got := pitchEstimate(fresh, "c", mustTime("2026-11-15T07:00:00+01:00"), 8); !got.Equal(mustTime("2026-11-15T09:16:00+01:00")) {
+		t.Errorf("before the start: %v", got)
+	}
+
+	late := slices.Clone(fresh)
+	late[0] = withStatus(late[0], pitchDone)
+	late[0].StartedAt = mustTime("2026-11-15T09:10:00+01:00")
+	now := mustTime("2026-11-15T09:12:00+01:00")
+	b, c := pitchEstimate(late, "b", now, 8), pitchEstimate(late, "c", now, 8)
+	if !b.Equal(mustTime("2026-11-15T09:18:00+01:00")) || !c.Equal(mustTime("2026-11-15T09:26:00+01:00")) {
+		t.Errorf("running late: b %v, c %v", b, c)
+	}
+	if pitchOnTime(late[2], c, 5*time.Minute) || pitchOnTime(late[1], b, 5*time.Minute) || !pitchOnTime(late[1], b, 10*time.Minute) {
+		t.Error("on-time against the tolerance")
+	}
+
+	stage := []pitchSlot{withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2)}
+	stage[0].StartedAt = mustTime("2026-11-15T09:00:00+01:00")
+	if got := pitchEstimate(stage, "a", mustTime("2026-11-15T09:30:00+01:00"), 8); !got.Equal(stage[0].StartedAt) {
+		t.Errorf("a team on stage: %v", got)
+	}
+	if got := pitchEstimate(stage, "b", mustTime("2026-11-15T09:20:00+01:00"), 8); !got.Equal(mustTime("2026-11-15T09:20:00+01:00")) {
+		t.Errorf("running over: %v", got)
+	}
+	if got := pitchEstimate(stage, "nobody", now, 8); !got.IsZero() {
+		t.Errorf("unknown team: %v", got)
+	}
+}
+
+func TestDecidePitchScan(t *testing.T) {
+	slots := []pitchSlot{
+		withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2),
+		testPitch("c", 1, 3), withStatus(testPitch("s", 1, 4), pitchSkipped),
+	}
+	base := pitchScanInput{Published: true, Slots: slots, Team: "b", Members: []string{"b-a", "b-b"}, UID: "b-a", Jury: 1}
+	cases := []struct {
+		name string
+		edit func(*pitchScanInput)
+		want string
+	}{
+		{"next in line", func(*pitchScanInput) {}, "recorded"},
+		{"not published", func(in *pitchScanInput) { in.Published = false }, "not-published"},
+		{"no team", func(in *pitchScanInput) { in.Team = "" }, "no-team"},
+		{"team without a turn", func(in *pitchScanInput) { in.Team = "z" }, "no-team"},
+		{"wrong jury", func(in *pitchScanInput) { in.Jury = 2 }, "wrong-jury"},
+		{"not the presenter", func(in *pitchScanInput) { in.UID = "b-b" }, "not-presenter"},
+		{"presenter left", func(in *pitchScanInput) { in.Members = []string{"b-b"} }, "not-presenter"},
+		{"already", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "a", []string{"a-a"}, "a-a" }, "already"},
+		{"skipped", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "s", []string{"s-a"}, "s-a" }, "skipped"},
+		{"not yet", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "c", []string{"c-a"}, "c-a" }, "not-yet"},
+	}
+	for _, c := range cases {
+		in := base
+		c.edit(&in)
+		if got := decidePitchScan(in); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDecidePitchScanSwitches(t *testing.T) {
+	b, c := testPitch("b", 1, 2), testPitch("c", 1, 3)
+	b.Manual, c.Manual = manualOn, manualOff
+	slots := []pitchSlot{testPitch("a", 1, 1), b, c}
+	scan := func(team, uid string, jury int, slots []pitchSlot) string {
+		return decidePitchScan(pitchScanInput{Published: true, Slots: slots, Team: team, Members: []string{team + "-a"}, UID: uid, Jury: jury})
+	}
+	if got := scan("b", "b-a", 1, slots); got != "recorded" {
+		t.Errorf("on skips the wait: %s", got)
+	}
+	if got := scan("b", "b-a", 2, slots); got != "wrong-jury" {
+		t.Errorf("on keeps the jury: %s", got)
+	}
+	if got := scan("b", "stranger", 1, slots); got != "not-presenter" {
+		t.Errorf("on keeps the presenter: %s", got)
+	}
+	if got := scan("a", "a-a", 1, slots); got != "recorded" {
+		t.Errorf("first in line: %s", got)
+	}
+	alone := c
+	alone.Position = 1
+	if got := scan("c", "c-a", 1, []pitchSlot{alone}); got != "forced-off" {
+		t.Errorf("off: %s", got)
+	}
+}
+
+func TestPitchQueueAlerts(t *testing.T) {
+	before := []pitchSlot{
+		testPitch("a", 1, 1), testPitch("b", 1, 2), testPitch("c", 1, 3), testPitch("d", 1, 4),
+		testPitch("x", 2, 1), testPitch("y", 2, 2),
+	}
+	after := slices.Clone(before)
+	after[0] = withStatus(after[0], pitchDone)
+	if got := pitchQueueAlerts(before, after); !slices.Equal(got, []pitchQueueAlert{{"b", 0}, {"c", 1}}) {
+		t.Errorf("after a: %v", got)
+	}
+	if got := pitchQueueAlerts(after, after); len(got) != 0 {
+		t.Errorf("nothing changed: %v", got)
+	}
+	skipTwo := slices.Clone(after)
+	skipTwo[1], skipTwo[2] = withStatus(skipTwo[1], pitchSkipped), withStatus(skipTwo[2], pitchSkipped)
+	if got := pitchQueueAlerts(after, skipTwo); !slices.Equal(got, []pitchQueueAlert{{"d", 0}}) {
+		t.Errorf("straight to none: %v", got)
+	}
+}

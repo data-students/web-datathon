@@ -1,0 +1,503 @@
+package extensions
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"sort"
+	"time"
+)
+
+// Tickets: VR turns and the final presentations, the rules the server enforces,
+// free of the app so the tests can reach them without a database.
+//
+// Everything here mirrors frontend/src/lib/tickets/{vr,pitch}.ts, which the
+// screens and the mock run on. tickets_rules_test.go repeats the frontend's
+// cases so the two cannot quietly drift apart.
+//
+// The participant's personal QR identifies a person and nothing else; which
+// turn a scan is about is the station staff set up. A VR slot only limits
+// recording the VR visit — claiming any prize never comes through here.
+
+// vrSeats is how many headsets run at once. The schema caps a seat at it too.
+const vrSeats = 16
+
+// TODO(dia-D): placeholder values, see docs/DATOS_DIA_D.md. They must match
+// frontend/src/lib/tickets/vr.ts and pitch.ts.
+const (
+	vrSlotMinutes  = 15
+	vrGraceMinutes = 5
+	vrEarlyMinutes = 2
+
+	pitchMinutesPerTeam  = 8
+	pitchOnTimeTolerance = 5 * time.Minute
+)
+
+var (
+	vrWindowStart          = mustTime("2026-11-14T17:00:00+01:00")
+	vrWindowEnd            = mustTime("2026-11-14T20:00:00+01:00")
+	pitchStart             = mustTime("2026-11-15T09:00:00+01:00")
+	pitchPresenterDeadline = mustTime("2026-11-15T08:00:00+01:00")
+)
+
+// Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.
+const (
+	manualAuto = "auto"
+	manualOn   = "on"
+	manualOff  = "off"
+)
+
+/* ------------------------------------------------------------------ */
+/*  VR                                                                 */
+/* ------------------------------------------------------------------ */
+
+type vrSlot struct {
+	ID       string
+	StartsAt time.Time
+	EndsAt   time.Time
+	Capacity int
+	Manual   string
+}
+
+const (
+	vrBooked    = "booked"
+	vrCheckedIn = "checked_in"
+	vrCancelled = "cancelled"
+	vrNoShow    = "no_show"
+)
+
+type vrTicket struct {
+	UID    string
+	Slot   string
+	Seat   int
+	Status string
+	Manual string
+}
+
+// vrHoldsSeat mirrors the partial unique index on (slot, seat).
+func vrHoldsSeat(status string) bool {
+	return status == vrBooked || status == vrCheckedIn
+}
+
+// generateVrSlots covers [start, end) back to back. A last stretch shorter than
+// a slot is dropped: a turn that cannot run its full length is a turn cut short.
+func generateVrSlots(start, end time.Time, minutes, capacity int) []vrSlot {
+	step := time.Duration(minutes) * time.Minute
+	var slots []vrSlot
+	for at := start; !at.Add(step).After(end); at = at.Add(step) {
+		slots = append(slots, vrSlot{
+			ID:       at.UTC().Format(time.RFC3339),
+			StartsAt: at,
+			EndsAt:   at.Add(step),
+			Capacity: min(capacity, vrSeats),
+			Manual:   manualAuto,
+		})
+	}
+	return slots
+}
+
+// shiftVrSlots moves every slot starting at or after `from`, for a running delay.
+func shiftVrSlots(slots []vrSlot, from time.Time, minutes int) []vrSlot {
+	by := time.Duration(minutes) * time.Minute
+	out := make([]vrSlot, len(slots))
+	for i, s := range slots {
+		if !s.StartsAt.Before(from) {
+			s.StartsAt, s.EndsAt = s.StartsAt.Add(by), s.EndsAt.Add(by)
+		}
+		out[i] = s
+	}
+	return out
+}
+
+// vrCanRequest: unlocked and not done is enough, even before the VR opens —
+// the point is that the queue forms early.
+func vrCanRequest(missionStatus string) bool {
+	return missionStatus != "locked" && missionStatus != "done"
+}
+
+type vrAssignment struct {
+	// "existing", "assigned" or "full".
+	Kind   string
+	Ticket vrTicket
+	Slot   vrSlot
+	Seat   int
+}
+
+// assignVrSeat is where the next request goes: the first future slot with
+// room, on its first free seat. Somebody who already has a ticket gets that
+// one back, whatever state it is in — one turn per person, ever.
+//
+// The endpoint runs this inside a transaction and the unique indexes back it
+// up, so a request racing another one gets a collision to retry, never a 17th
+// seat.
+func assignVrSeat(slots []vrSlot, tickets []vrTicket, uid string, now time.Time) vrAssignment {
+	for _, t := range tickets {
+		if t.UID == uid {
+			return vrAssignment{Kind: "existing", Ticket: t}
+		}
+	}
+	ordered := slices.Clone(slots)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].StartsAt.Before(ordered[j].StartsAt) })
+	for _, slot := range ordered {
+		if slot.Manual == manualOff || !slot.StartsAt.After(now) {
+			continue
+		}
+		taken := map[int]bool{}
+		for _, t := range tickets {
+			if t.Slot == slot.ID && vrHoldsSeat(t.Status) {
+				taken[t.Seat] = true
+			}
+		}
+		for seat := 1; seat <= min(slot.Capacity, vrSeats); seat++ {
+			if !taken[seat] {
+				return vrAssignment{Kind: "assigned", Slot: slot, Seat: seat}
+			}
+		}
+	}
+	return vrAssignment{Kind: "full"}
+}
+
+// vrScanWindow: a little early, so a queue can form, until the grace runs out.
+func vrScanWindow(slot vrSlot) (from, until time.Time) {
+	return slot.StartsAt.Add(-vrEarlyMinutes * time.Minute), slot.StartsAt.Add(vrGraceMinutes * time.Minute)
+}
+
+// vrEffectiveStatus: a booked ticket past its grace is a no-show, whether or
+// not anybody has written that down yet.
+func vrEffectiveStatus(t vrTicket, slot vrSlot, now time.Time) string {
+	if t.Status != vrBooked || t.Manual == manualOn || slot.Manual == manualOn {
+		return t.Status
+	}
+	if _, until := vrScanWindow(slot); now.After(until) {
+		return vrNoShow
+	}
+	return vrBooked
+}
+
+// vrGate decides whether a VR *visit* scan may go on to decideScan. Only ever
+// called for mode visit on mission vr. A ticket already used passes, so the
+// mission rules answer "already" as for any repeated scan. Staff's switches
+// win over the clock: the ticket's first, then the slot's.
+func vrGate(t *vrTicket, slot *vrSlot, now time.Time) string {
+	if t == nil || slot == nil || t.Status == vrCancelled {
+		return "no-ticket"
+	}
+	if t.Status == vrCheckedIn {
+		return "ok"
+	}
+	switch {
+	case t.Manual == manualOff:
+		return "forced-off"
+	case t.Manual == manualOn:
+		return "ok"
+	case slot.Manual == manualOff:
+		return "forced-off"
+	case slot.Manual == manualOn:
+		return "ok"
+	case t.Status == vrNoShow:
+		return "too-late"
+	}
+	from, until := vrScanWindow(*slot)
+	if now.Before(from) {
+		return "too-early"
+	}
+	if now.After(until) {
+		return "too-late"
+	}
+	return "ok"
+}
+
+/* ------------------------------------------------------------------ */
+/*  Presentations                                                      */
+/* ------------------------------------------------------------------ */
+
+type pitchJury struct {
+	Number     int
+	Label      string
+	Room       string
+	Challenges []string
+}
+
+type pitchMember struct {
+	UID       string
+	CheckedIn bool
+}
+
+type pitchTeam struct {
+	ID        string
+	Challenge string
+	// Everybody in the team, the leader included.
+	Members []pitchMember
+}
+
+const (
+	pitchPending = "pending"
+	pitchDone    = "done"
+	pitchSkipped = "skipped"
+)
+
+type pitchSlot struct {
+	Team        string
+	Jury        int
+	Position    int
+	ScheduledAt time.Time
+	Presenter   string
+	Status      string
+	Manual      string
+	// Zero until the presenter is scanned.
+	StartedAt time.Time
+}
+
+// intN is a random integer in [0, n). Injected so tests, and the audit seed,
+// can replay a draw; the endpoint passes crypto/rand.
+type intN func(n int) int
+
+// shuffle is Fisher–Yates in the exact order pitch.ts uses, so one draw gives
+// one order on both sides.
+func shuffle[T any](items []T, rnd intN) []T {
+	out := slices.Clone(items)
+	for i := len(out) - 1; i > 0; i-- {
+		j := rnd(i + 1)
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// pitchJuryProblems stops a draw: a challenge in two juries, or a repeated number.
+func pitchJuryProblems(juries []pitchJury) []string {
+	var problems []string
+	owner := map[string]int{}
+	numbers := map[int]bool{}
+	for _, j := range juries {
+		if numbers[j.Number] {
+			problems = append(problems, fmt.Sprintf("jury %d is listed twice", j.Number))
+		}
+		numbers[j.Number] = true
+		for _, c := range j.Challenges {
+			if first, ok := owner[c]; ok && first != j.Number {
+				problems = append(problems, fmt.Sprintf("challenge %s is in juries %d and %d", c, first, j.Number))
+			}
+			owner[c] = j.Number
+		}
+	}
+	return problems
+}
+
+// pickPresenter: the team's own pick while that person is still in the team,
+// otherwise somebody who came through the door, drawn at random.
+func pickPresenter(team pitchTeam, chosen string, rnd intN) string {
+	var present []string
+	for _, m := range team.Members {
+		if chosen != "" && m.UID == chosen {
+			return chosen
+		}
+		if m.CheckedIn {
+			present = append(present, m.UID)
+		}
+	}
+	if len(present) == 0 {
+		return ""
+	}
+	return present[rnd(len(present))]
+}
+
+type pitchExclusion struct {
+	Team string
+	// "no-challenge", "no-jury" or "no-checked-in".
+	Reason string
+}
+
+// generatePitchSchedule draws a draft. Teams are taken in id order before any
+// draw, so the result depends on the draw alone and not on how the database
+// happened to list them. A team with nobody checked in is left out and
+// reported, not given a turn nobody can show up to.
+func generatePitchSchedule(
+	teams []pitchTeam,
+	juries []pitchJury,
+	presenters map[string]string,
+	startAt time.Time,
+	minutesPerTeam int,
+	rnd intN,
+) ([]pitchSlot, []pitchExclusion) {
+	juryOf := map[string]int{}
+	for _, j := range juries {
+		for _, c := range j.Challenges {
+			juryOf[c] = j.Number
+		}
+	}
+
+	ordered := slices.Clone(teams)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
+
+	var excluded []pitchExclusion
+	byJury := map[int][]pitchTeam{}
+	for _, t := range ordered {
+		jury, known := juryOf[t.Challenge]
+		switch {
+		case t.Challenge == "":
+			excluded = append(excluded, pitchExclusion{t.ID, "no-challenge"})
+		case !known:
+			excluded = append(excluded, pitchExclusion{t.ID, "no-jury"})
+		case !slices.ContainsFunc(t.Members, func(m pitchMember) bool { return m.CheckedIn }):
+			excluded = append(excluded, pitchExclusion{t.ID, "no-checked-in"})
+		default:
+			byJury[jury] = append(byJury[jury], t)
+		}
+	}
+
+	numbers := make([]int, 0, len(byJury))
+	for n := range byJury {
+		numbers = append(numbers, n)
+	}
+	sort.Ints(numbers)
+
+	step := time.Duration(minutesPerTeam) * time.Minute
+	var slots []pitchSlot
+	for _, jury := range numbers {
+		for i, t := range shuffle(byJury[jury], rnd) {
+			slots = append(slots, pitchSlot{
+				Team:        t.ID,
+				Jury:        jury,
+				Position:    i + 1,
+				ScheduledAt: startAt.Add(time.Duration(i) * step),
+				// Never empty: teams with nobody checked in were excluded above.
+				Presenter: pickPresenter(t, presenters[t.ID], rnd),
+				Status:    pitchPending,
+				Manual:    manualAuto,
+			})
+		}
+	}
+	return slots, excluded
+}
+
+func findPitchSlot(slots []pitchSlot, team string) (pitchSlot, bool) {
+	for _, s := range slots {
+		if s.Team == team {
+			return s, true
+		}
+	}
+	return pitchSlot{}, false
+}
+
+// pitchAhead is the teams still to go before this one, in its own jury only.
+func pitchAhead(slots []pitchSlot, team string) int {
+	mine, ok := findPitchSlot(slots, team)
+	if !ok {
+		return 0
+	}
+	n := 0
+	for _, s := range slots {
+		if s.Jury == mine.Jury && s.Position < mine.Position && s.Status == pitchPending {
+			n++
+		}
+	}
+	return n
+}
+
+// pitchEstimate is when this team should expect to start, from how the jury
+// is actually running: the jury's first planned turn, or the end of the team
+// on stage when that is later, plus one turn per team still ahead. Delays move
+// the estimate, never ScheduledAt. Zero when there is nothing to estimate.
+func pitchEstimate(slots []pitchSlot, team string, now time.Time, minutesPerTeam int) time.Time {
+	mine, ok := findPitchSlot(slots, team)
+	if !ok {
+		return time.Time{}
+	}
+	if mine.Status == pitchDone {
+		return mine.StartedAt
+	}
+	step := time.Duration(minutesPerTeam) * time.Minute
+	base := now
+	juryStart := time.Unix(math.MaxInt32, 0)
+	for _, s := range slots {
+		if s.Jury != mine.Jury {
+			continue
+		}
+		if s.ScheduledAt.Before(juryStart) {
+			juryStart = s.ScheduledAt
+		}
+		if !s.StartedAt.IsZero() && s.StartedAt.Add(step).After(base) {
+			base = s.StartedAt.Add(step)
+		}
+	}
+	if juryStart.After(base) {
+		base = juryStart
+	}
+	return base.Add(time.Duration(pitchAhead(slots, team)) * step)
+}
+
+func pitchOnTime(slot pitchSlot, estimate time.Time, tolerance time.Duration) bool {
+	return estimate.IsZero() || !estimate.After(slot.ScheduledAt.Add(tolerance))
+}
+
+type pitchScanInput struct {
+	Published bool
+	Slots     []pitchSlot
+	// The scanned participant's team, or "" for none.
+	Team string
+	// Who is in that team now, so a presenter who left is caught.
+	Members []string
+	UID     string
+	Jury    int
+}
+
+// decidePitchScan runs from "this is not your queue at all" to "not yet", so
+// the screen names the most useful fix: the right room before the right
+// person, the right person before the wait. Staff's "on" skips the wait only.
+func decidePitchScan(in pitchScanInput) string {
+	if !in.Published {
+		return "not-published"
+	}
+	mine, ok := findPitchSlot(in.Slots, in.Team)
+	if in.Team == "" || !ok {
+		return "no-team"
+	}
+	switch {
+	case mine.Jury != in.Jury:
+		return "wrong-jury"
+	case mine.Presenter != in.UID || !slices.Contains(in.Members, in.UID):
+		return "not-presenter"
+	case mine.Status == pitchDone:
+		return "already"
+	case mine.Status == pitchSkipped:
+		return "skipped"
+	case mine.Manual == manualOff:
+		return "forced-off"
+	case mine.Manual == manualOn:
+		return "recorded"
+	case pitchAhead(in.Slots, mine.Team) == 0:
+		return "recorded"
+	default:
+		return "not-yet"
+	}
+}
+
+type pitchQueueAlert struct {
+	Team string
+	Left int
+}
+
+// pitchQueueAlerts is the teams to tell, after a change to the queue, that one
+// team or none is left ahead of them: only those whose count just reached 1 or
+// 0. A team already there has been told, and the unique index on
+// ticket_notifications is what stops a second message if two changes race.
+func pitchQueueAlerts(before, after []pitchSlot) []pitchQueueAlert {
+	var alerts []pitchQueueAlert
+	for _, s := range after {
+		if s.Status != pitchPending {
+			continue
+		}
+		now := pitchAhead(after, s.Team)
+		if now > 1 {
+			continue
+		}
+		was := math.MaxInt
+		if _, ok := findPitchSlot(before, s.Team); ok {
+			was = pitchAhead(before, s.Team)
+		}
+		if now < was {
+			alerts = append(alerts, pitchQueueAlert{s.Team, now})
+		}
+	}
+	return alerts
+}
