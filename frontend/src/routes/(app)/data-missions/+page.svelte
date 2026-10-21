@@ -13,12 +13,10 @@
 	import { participant } from '$lib/stores/participant.svelte';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
-	import Card from '$lib/components/portal/Card.svelte';
-	import Pill from '$lib/components/landing/Pill.svelte';
+	import MissionsGame from '$lib/components/missions/MissionsGame.svelte';
 	import MissionsLocked from '$lib/components/missions/MissionsLocked.svelte';
 
-	const t = $derived(locale.t);
-	const m = $derived(t.portal.missions);
+	const m = $derived(locale.t.portal.missions);
 
 	const verified = $derived(participant.status === UsersStatusOptions.VERIFIED);
 </script>
@@ -27,12 +25,7 @@
 
 <PortalShell title={m.title} name={participant.fullName}>
 	{#if verified}
-		<Card title={m.soon.title}>
-			<p class="measure text-slate">{m.soon.body}</p>
-			<div class="mt-6">
-				<Pill href="/qr" variant="dark">{t.portal.actions.goToQr}</Pill>
-			</div>
-		</Card>
+		<MissionsGame />
 	{:else}
 		<MissionsLocked status={participant.status} />
 	{/if}

@@ -665,10 +665,33 @@ export const ca = {
 				review: "Estem revisant la teva sol·licitud. Quan estiguis verificat/da, s'obrirà.",
 				rejected: 'És només per a les persones amb plaça en aquesta edició.'
 			},
-			/** Placeholder for verified participants until the map lands. */
-			soon: {
-				title: 'Ben aviat',
-				body: 'El mapa de missions arriba aviat. Cada activitat es registra amb el teu QR, així que tingues-lo a mà.'
+			mockNotice: 'Dades de prova: aquest progrés és inventat i no es guarda enlloc.',
+			progress: {
+				title: 'El teu progrés',
+				count: (done: number, total: number) => `${done} de ${total} fetes`,
+				noTier: 'Encara sense rang',
+				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
+				specialPending:
+					'Has fet tota la ruta! Passa per recepció amb el teu QR i recull el premi especial.',
+				specialClaimed: 'Has fet tota la ruta i ja tens el premi especial.'
+			},
+			mapTitle: "L'Eixample",
+			map: "Mapa de missions de l'Eixample",
+			tileLabel: (code: string, name: string, state: string) => `Missió ${code}: ${name}, ${state}`,
+			listTitle: 'Totes les missions',
+			detail: {
+				kicker: (code: string) => `Missió ${code}`,
+				what: 'Què has de fer',
+				prize: 'Premi',
+				done: 'Feta! Passa per recepció amb el teu QR per recollir el premi.',
+				claimed: 'Feta, i el premi ja és teu.',
+				open: "Ja hi pots anar. Ensenya el teu QR a l'organització.",
+				scheduled: (day: string, time: string) =>
+					`S'obre ${day} a les ${time} (hora de Barcelona).`,
+				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
+				locked: (names: string) => `Encara està bloquejada. La desbloqueges fent ${names}.`,
+				or: ' o ',
+				qr: 'Obre el meu QR'
 			},
 			items: {
 				checkin: {
