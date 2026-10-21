@@ -588,9 +588,33 @@ export const en: Dictionary = {
 				review: "We're reviewing your application. It opens once you're verified.",
 				rejected: "It's only for people with a place at this edition."
 			},
-			soon: {
-				title: 'Coming soon',
-				body: 'The missions map is on its way. Each activity is checked in with your QR, so keep it handy.'
+			mockNotice: "Test data: this progress is made up and isn't saved anywhere.",
+			progress: {
+				title: 'Your progress',
+				count: (done: number, total: number) => `${done} of ${total} done`,
+				noTier: 'No rank yet',
+				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
+				specialPending:
+					"You've done the whole route! Bring your QR to reception and collect the special prize.",
+				specialClaimed: "You've done the whole route and collected the special prize."
+			},
+			mapTitle: 'The Eixample',
+			map: 'Eixample missions map',
+			tileLabel: (code: string, name: string, state: string) =>
+				`Mission ${code}: ${name}, ${state}`,
+			listTitle: 'All missions',
+			detail: {
+				kicker: (code: string) => `Mission ${code}`,
+				what: 'What to do',
+				prize: 'Prize',
+				done: 'Done! Bring your QR to reception to collect your prize.',
+				claimed: 'Done, and the prize is yours.',
+				open: "It's open. Show your QR to the organisers.",
+				scheduled: (day: string, time: string) => `Opens ${day} at ${time} (Barcelona time).`,
+				inactive: "It's paused right now. Check back later.",
+				locked: (names: string) => `Still locked. Unlock it by doing ${names}.`,
+				or: ' or ',
+				qr: 'Open my QR'
 			},
 			items: {
 				checkin: {
