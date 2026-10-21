@@ -14,7 +14,7 @@
 	 */
 	import { page } from '$app/state';
 	import { locale, LOCALES, LOCALE_NAMES } from '$lib/i18n/index.svelte';
-	import { canSee, participantNav, type NavItem } from '$lib/config/navigation';
+	import { canSee, isLocked, participantNav, type NavItem } from '$lib/config/navigation';
 	import { isVerified, user } from '$lib/stores/auth';
 	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -65,6 +65,11 @@
 		participantNav.filter((item) => canSee(item, { isVerified: $isVerified }))
 	);
 	const current = (item: NavItem) => page.url.pathname === item.href;
+	const locked = (item: NavItem) => isLocked(item, { isVerified: $isVerified });
+	// The lock is drawn, and drawings are hidden from screen readers, so the
+	// accessible name has to say it in words.
+	const accessibleName = (item: NavItem) =>
+		locked(item) ? t.portal.nav.locked(t.portal.nav[item.label]) : undefined;
 
 	const groups = $derived([
 		{ key: 'profile' as const, title: t.portal.nav.groups.profile },
@@ -120,9 +125,11 @@
 					<a
 						href={item.href}
 						aria-current={current(item) ? 'page' : undefined}
-						class="rounded-full px-3 py-2 text-[0.8125rem] text-white/70 transition-colors duration-200 hover:text-white aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-white/60 aria-[current=page]:underline-offset-[0.35em] xl:text-[0.875rem]"
+						aria-label={accessibleName(item)}
+						class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[0.8125rem] text-white/70 transition-colors duration-200 hover:text-white aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-white/60 aria-[current=page]:underline-offset-[0.35em] xl:text-[0.875rem]"
 					>
 						{t.portal.nav[item.label]}
+						{#if locked(item)}<Icon name="lock" size="0.9em" />{/if}
 					</a>
 				</li>
 			{/each}
@@ -253,9 +260,10 @@
 									<a
 										href={item.href}
 										aria-current={current(item) ? 'page' : undefined}
+										aria-label={accessibleName(item)}
 										class="flex items-center gap-3 text-[0.95rem] text-white/85 aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:underline-offset-[0.3em]"
 									>
-										<Icon name={item.icon} size="1.1rem" />
+										<Icon name={locked(item) ? 'lock' : item.icon} size="1.1rem" />
 										{t.portal.nav[item.label]}
 									</a>
 								</li>

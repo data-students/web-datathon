@@ -223,6 +223,8 @@ export const en: Dictionary = {
 			profile: 'Profile',
 			team: 'Team',
 			qr: 'QR',
+			missions: 'Data Missions',
+			locked: (label: string) => `${label} (locked)`,
 			/** Names the menu behind the name chip, for a screen reader. */
 			accountMenu: 'Your account',
 			openMenu: 'Open menu',
@@ -577,6 +579,19 @@ export const en: Dictionary = {
 
 		missions: {
 			title: 'Data Missions',
+			locked: {
+				title: "You can't play yet",
+				intro:
+					"Data Missions is the Datathon's game: join activities over the weekend, unlock the Eixample and win prizes.",
+				draft:
+					"It's only for people with a place. Send us your application and it opens once we verify it.",
+				review: "We're reviewing your application. It opens once you're verified.",
+				rejected: "It's only for people with a place at this edition."
+			},
+			soon: {
+				title: 'Coming soon',
+				body: 'The missions map is on its way. Each activity is checked in with your QR, so keep it handy.'
+			},
 			items: {
 				checkin: {
 					name: 'Check-in',
