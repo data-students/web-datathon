@@ -159,9 +159,13 @@
 	<div
 		class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-night-raised px-4 py-3 text-white sm:px-6"
 	>
-		<p class="min-w-0 flex-1 text-[0.9375rem]">
+		<!-- Two lines rather than one joined by a dot: on a phone the dot was left
+		     dangling at the end of a wrapped line. -->
+		<p class="flex min-w-0 flex-1 flex-col text-[0.9375rem] leading-snug">
 			<span class="font-medium">{targetName}</span>
-			<span class="text-white/70"> · {mode === 'visit' ? a.scan.visit : a.scan.claim}</span>
+			<span class="text-[0.8125rem] text-white/70">
+				{mode === 'visit' ? a.scan.visit : a.scan.claim}
+			</span>
 		</p>
 		<p class="text-[0.875rem] text-white/80">
 			<span class="font-medium tabular-nums">{tally}</span>

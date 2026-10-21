@@ -581,6 +581,7 @@ export const en: Dictionary = {
 			title: 'Data Missions',
 			locked: {
 				title: "You can't play yet",
+				titleRejected: "You don't have access",
 				intro:
 					"Data Missions is the Datathon's game: join activities over the weekend, unlock the Eixample and win prizes.",
 				draft:

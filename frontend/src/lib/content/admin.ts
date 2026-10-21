@@ -213,10 +213,10 @@ export const admin = {
 		},
 		overview: {
 			title: 'Overview',
-			players: 'players',
+			players: (n: number) => (n === 1 ? 'player' : 'players'),
 			done: 'done',
-			claimed: 'prizes given',
-			special: 'whole-route prizes given'
+			claimed: (n: number) => (n === 1 ? 'prize given' : 'prizes given'),
+			special: (n: number) => (n === 1 ? 'whole-route prize given' : 'whole-route prizes given')
 		},
 		loadFailed: 'Could not load Data Missions.',
 		retry: 'Try again'

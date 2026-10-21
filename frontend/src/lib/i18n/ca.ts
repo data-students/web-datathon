@@ -658,6 +658,8 @@ export const ca = {
 			/** Shown instead of the game to anybody without a confirmed place. */
 			locked: {
 				title: 'Encara no hi pots jugar',
+				// "Encara" promises a later that a turned-down application will not get.
+				titleRejected: 'No hi tens accés',
 				intro:
 					"Data Missions és el joc de la Datathon: fes activitats durant el cap de setmana, desbloqueja l'Eixample i guanya premis.",
 				draft:

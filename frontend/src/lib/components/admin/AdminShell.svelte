@@ -57,7 +57,8 @@
 				class="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1"
 			>
 				{#each adminNav as item (item.href)}
-					{@const current = page.url.pathname === item.href}
+					{@const current =
+						page.url.pathname === item.href || page.url.pathname.startsWith(`${item.href}/`)}
 					<a
 						href={item.href}
 						aria-current={current ? 'page' : undefined}
