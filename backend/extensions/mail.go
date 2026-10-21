@@ -52,6 +52,7 @@ var emailTemplates = map[string]*template.Template{
 	"review_verified":      parseEmail("review_verified.html"),
 	"review_rejected":      parseEmail("review_rejected.html"),
 	"team_invite":          parseEmail("team_invite.html"),
+	"mission_reminder":     parseEmail("mission_reminder.html"),
 }
 
 func parseEmail(file string) *template.Template {

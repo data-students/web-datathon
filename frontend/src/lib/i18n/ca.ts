@@ -666,6 +666,11 @@ export const ca = {
 				rejected: 'És només per a les persones amb plaça en aquesta edició.'
 			},
 			mockNotice: 'Dades de prova: aquest progrés és inventat i no es guarda enlloc.',
+			reminders: {
+				label: "Avisa'm per correu 5 minuts abans de cada activitat",
+				hint: 'Només de les que tinguis desbloquejades. Ho pots desactivar quan vulguis.',
+				failed: "No s'ha pogut desar. Torna-ho a provar."
+			},
 			progress: {
 				title: 'El teu progrés',
 				count: (done: number, total: number) => `${done} de ${total} fetes`,

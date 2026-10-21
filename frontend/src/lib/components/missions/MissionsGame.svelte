@@ -33,17 +33,20 @@
 
 	let progress = $state<Progress | null>(null);
 	let settings = $state<MissionSetting[]>([]);
+	let reminders = $state(false);
 	let failed = $state(false);
 
 	async function load() {
 		failed = false;
 		try {
-			const [mine, current] = await Promise.all([
+			const [mine, current, subscribed] = await Promise.all([
 				missionsSource.myProgress(),
-				missionsSource.settings()
+				missionsSource.settings(),
+				missionsSource.reminders()
 			]);
 			progress = mine;
 			settings = current;
+			reminders = subscribed;
 		} catch {
 			failed = true;
 		}
@@ -51,7 +54,30 @@
 
 	$effect(() => {
 		load();
+		// A scan happens on a staff phone, so the participant's screen has to go
+		// and look. Once a minute is quick enough to see a mission tick over
+		// while still standing at it.
+		const id = setInterval(load, 60_000);
+		return () => clearInterval(id);
 	});
+
+	let savingReminders = $state(false);
+	let remindersFailed = $state(false);
+
+	/** Opt-in, off until ticked; unticking deletes the subscription outright. */
+	async function toggleReminders(event: Event) {
+		const on = (event.currentTarget as HTMLInputElement).checked;
+		savingReminders = true;
+		remindersFailed = false;
+		try {
+			await missionsSource.setReminders(on);
+			reminders = on;
+		} catch {
+			remindersFailed = true;
+		} finally {
+			savingReminders = false;
+		}
+	}
 
 	// Missions open on the clock, so the states have to move without a reload.
 	// Half a minute is finer than any schedule and costs nothing.
@@ -132,6 +158,25 @@
 			total={missions.length}
 			specialClaimed={claimed.has(SPECIAL)}
 		/>
+
+		<div class="mt-8 border-t border-black/8 pt-6">
+			<label class="flex items-start gap-3 text-graphite">
+				<input
+					type="checkbox"
+					checked={reminders}
+					disabled={savingReminders}
+					onchange={toggleReminders}
+					class="mt-1 size-4 shrink-0 accent-teal-700"
+				/>
+				<span>
+					{m.reminders.label}
+					<span class="mt-1 block text-[0.875rem] text-slate">{m.reminders.hint}</span>
+				</span>
+			</label>
+			{#if remindersFailed}
+				<p role="alert" class="mt-3 text-[0.875rem] text-danger">{m.reminders.failed}</p>
+			{/if}
+		</div>
 	</Card>
 
 	<Card title={m.mapTitle}>
