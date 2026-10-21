@@ -174,13 +174,15 @@
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="rounded-lg border border-border-subtle bg-surface-raised p-5">
 					<p class="text-[2rem] leading-none font-medium tabular-nums">{overview.players}</p>
-					<p class="mt-2 text-[0.875rem] text-ink-muted">{a.overview.players}</p>
+					<p class="mt-2 text-[0.875rem] text-ink-muted">{a.overview.players(overview.players)}</p>
 				</div>
 				<div class="rounded-lg border border-border-subtle bg-surface-raised p-5">
 					<p class="text-[2rem] leading-none font-medium tabular-nums">
 						{overview.specialClaimed}
 					</p>
-					<p class="mt-2 text-[0.875rem] text-ink-muted">{a.overview.special}</p>
+					<p class="mt-2 text-[0.875rem] text-ink-muted">
+						{a.overview.special(overview.specialClaimed)}
+					</p>
 				</div>
 			</div>
 		{/if}
@@ -197,9 +199,9 @@
 					<li class="py-4">
 						<form
 							onsubmit={(event) => save(event, mission.id)}
-							class="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-5"
+							class="flex flex-col gap-3 lg:grid lg:grid-cols-[14rem_15rem_11rem_1fr] lg:items-end lg:gap-5"
 						>
-							<div class="min-w-0 lg:w-56">
+							<div class="min-w-0">
 								<p class="font-medium">
 									<span class="font-mono text-[0.875rem] text-ink-muted">{mission.code}</span>
 									{names[mission.id].name}
@@ -208,7 +210,7 @@
 									<p class="mt-1 text-[0.8125rem] text-ink-muted tabular-nums">
 										{counts.done}
 										{a.overview.done} · {counts.claimed}
-										{a.overview.claimed}
+										{a.overview.claimed(counts.claimed)}
 									</p>
 								{/if}
 							</div>
@@ -219,7 +221,7 @@
 									type="datetime-local"
 									name="scheduledAt"
 									value={toMadridDateTimeInput(Date.parse(mission.scheduledAt))}
-									class={field}
+									class="{field} w-full"
 								/>
 							</label>
 
@@ -232,7 +234,7 @@
 										: mission.activeOverride
 											? 'active'
 											: 'inactive'}
-									class={field}
+									class="{field} w-full"
 								>
 									<option value="auto">{a.schedule.auto}</option>
 									<option value="active">{a.schedule.active}</option>
