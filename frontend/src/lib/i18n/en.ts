@@ -589,6 +589,11 @@ export const en: Dictionary = {
 				rejected: "It's only for people with a place at this edition."
 			},
 			mockNotice: "Test data: this progress is made up and isn't saved anywhere.",
+			reminders: {
+				label: 'Email me 5 minutes before each activity',
+				hint: 'Only the ones you have unlocked. You can turn it off any time.',
+				failed: "Couldn't save that. Try again."
+			},
 			progress: {
 				title: 'Your progress',
 				count: (done: number, total: number) => `${done} of ${total} done`,

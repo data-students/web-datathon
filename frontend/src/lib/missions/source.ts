@@ -2,13 +2,20 @@
  * Where the missions screens get their numbers from.
  *
  * The screens only ever talk to `missionsSource` (participants) and
- * `missionsAdminSource` (staff). Today both are mocks: invented progress held
- * in this tab's memory, so the screens can be built and reviewed without the
- * database changes they will need (docs/DB_CHANGES_PROPUESTOS.md). Nothing
- * here reads or writes PocketBase. Once those changes are approved, sources
- * with the same shape replace these and the screens do not change.
+ * `missionsAdminSource` (staff), which `MISSIONS_MODE` points at one of two
+ * implementations of the same shape:
+ *
+ * - `live`: PocketBase, through the collections and endpoints added by
+ *   pb_migrations/1790000700_data_missions.js and extensions/missions.go.
+ * - `mock`: invented progress held in this tab's memory, for rehearsing the
+ *   screens without a backend. Nothing in it reaches PocketBase.
+ *
+ * With the game off neither is ever called: no screen that uses them mounts.
  */
 
+import { MISSIONS_MODE } from '$lib/config/site';
+import { pb } from '$lib/utils/pocketbase';
+import { MissionSettingsActiveOverrideOptions as Override } from '$lib/utils/pocketbase-types';
 import {
 	MISSION_IDS,
 	SPECIAL,
@@ -34,6 +41,9 @@ export interface MissionsSource {
 	myProgress(): Promise<MissionProgress>;
 	/** What staff have moved or switched on and off. */
 	settings(): Promise<MissionSetting[]>;
+	/** Whether this participant asked for a reminder before each mission. */
+	reminders(): Promise<boolean>;
+	setReminders(on: boolean): Promise<void>;
 }
 
 export interface ScanResult {
@@ -100,8 +110,16 @@ export const mockSource: MissionsSource = {
 	},
 	async settings() {
 		return mockSettings.map((s) => ({ ...s }));
+	},
+	async reminders() {
+		return mockReminders;
+	},
+	async setReminders(on) {
+		mockReminders = on;
 	}
 };
+
+let mockReminders = false;
 
 export const mockAdminSource: MissionsAdminSource = {
 	mock: true,
@@ -138,5 +156,103 @@ export const mockAdminSource: MissionsAdminSource = {
 	}
 };
 
-export const missionsSource: MissionsSource = mockSource;
-export const missionsAdminSource: MissionsAdminSource = mockAdminSource;
+/* ------------------------------------------------------------------ */
+/*  PocketBase                                                         */
+/* ------------------------------------------------------------------ */
+
+/** PocketBase writes dates as `2026-11-14 08:00:00.000Z`; the screens want ISO. */
+const isoOrNull = (value: string | undefined) =>
+	value ? new Date(value.replace(' ', 'T')).toISOString() : null;
+
+const signedInId = () => {
+	const id = pb.authStore.record?.id;
+	if (!id) throw new Error('Not signed in');
+	return id;
+};
+
+async function liveSettings(): Promise<MissionSetting[]> {
+	const rows = await pb.collection('mission_settings').getFullList();
+	return rows
+		.filter((row) => (MISSION_IDS as readonly string[]).includes(row.mission))
+		.map((row) => ({
+			mission: row.mission as MissionId,
+			scheduledAt: isoOrNull(row.scheduled_at),
+			activeOverride:
+				row.active_override === Override.active
+					? true
+					: row.active_override === Override.inactive
+						? false
+						: null
+		}));
+}
+
+export const pocketbaseSource: MissionsSource = {
+	mock: false,
+	async myProgress() {
+		// The collection's rule already limits a participant to their own rows;
+		// the filter says so too, so a staff session cannot read everyone's here.
+		const rows = await pb
+			.collection('mission_scans')
+			.getFullList({ filter: pb.filter('uid = {:uid}', { uid: signedInId() }) });
+		return {
+			done: rows.map((row) => row.mission),
+			claimed: rows.filter((row) => row.claimed_at).map((row) => row.mission)
+		};
+	},
+	settings: liveSettings,
+	async reminders() {
+		const rows = await pb
+			.collection('mission_subscriptions')
+			.getFullList({ filter: pb.filter('uid = {:uid}', { uid: signedInId() }) });
+		return rows.length > 0;
+	},
+	async setReminders(on) {
+		const uid = signedInId();
+		const rows = await pb
+			.collection('mission_subscriptions')
+			.getFullList({ filter: pb.filter('uid = {:uid}', { uid }) });
+		if (on && !rows.length) await pb.collection('mission_subscriptions').create({ uid });
+		if (!on)
+			await Promise.all(rows.map((row) => pb.collection('mission_subscriptions').delete(row.id)));
+	}
+};
+
+export const pocketbaseAdminSource: MissionsAdminSource = {
+	mock: false,
+	settings: liveSettings,
+	async saveSetting(setting) {
+		const data = {
+			mission: setting.mission,
+			scheduled_at: setting.scheduledAt ?? '',
+			active_override:
+				setting.activeOverride === null
+					? Override.auto
+					: setting.activeOverride
+						? Override.active
+						: Override.inactive
+		};
+		const existing = await pb
+			.collection('mission_settings')
+			.getFirstListItem(pb.filter('mission = {:mission}', { mission: setting.mission }))
+			.catch(() => null);
+		if (existing) await pb.collection('mission_settings').update(existing.id, data);
+		else await pb.collection('mission_settings').create(data);
+	},
+	async scan(token, target, mode) {
+		// The server checks the QR's signature, the participant's place and the
+		// rules (extensions/missions.go); a bad code comes back as `invalid`.
+		return pb.send<ScanResult>(`/api/missions/scan/${encodeURIComponent(token)}`, {
+			method: 'POST',
+			body: { mission: target, mode }
+		});
+	},
+	async overview() {
+		return pb.send<MissionsOverview>('/api/missions/overview', { method: 'GET' });
+	}
+};
+
+const live = MISSIONS_MODE === 'live';
+export const missionsSource: MissionsSource = live ? pocketbaseSource : mockSource;
+export const missionsAdminSource: MissionsAdminSource = live
+	? pocketbaseAdminSource
+	: mockAdminSource;

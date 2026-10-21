@@ -9,6 +9,8 @@
  * by a participant and so exists in both languages.
  */
 
+import { MISSIONS_ENABLED } from '$lib/config/site';
+
 /** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
 export type AccessTier = 'user' | 'verified' | 'admin';
 
@@ -59,15 +61,20 @@ export const participantNav: readonly NavItem[] = [
 		topBar: true
 	},
 	{ href: '/qr', label: 'qr', requires: 'verified', group: 'account', icon: 'qr', topBar: true },
-	{
-		href: '/data-missions',
-		label: 'missions',
-		requires: 'verified',
-		group: 'account',
-		icon: 'map',
-		topBar: true,
-		showLocked: true
-	}
+	// Only on a deployment that has switched the game on (see MISSIONS_MODE).
+	...(MISSIONS_ENABLED
+		? [
+				{
+					href: '/data-missions',
+					label: 'missions',
+					requires: 'verified',
+					group: 'account',
+					icon: 'map',
+					topBar: true,
+					showLocked: true
+				} satisfies NavItem
+			]
+		: [])
 ];
 
 /** What the visitor's own record says about which tiers they have reached. */
@@ -95,5 +102,5 @@ export const adminNav = [
 	{ href: '/admin/dashboard', label: 'Overview' },
 	{ href: '/admin/review', label: 'Applications' },
 	{ href: '/admin/attendance', label: 'Scan attendance' },
-	{ href: '/admin/missions', label: 'Data Missions' }
+	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : [])
 ] as const;

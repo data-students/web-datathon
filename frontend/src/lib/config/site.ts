@@ -58,6 +58,25 @@ export const EVENT = {
 export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
 
 /**
+ * Whether Data Missions exists on this deployment, from `PUBLIC_MISSIONS_ENABLED`,
+ * fixed when the site is built.
+ *
+ * Off unless the variable says so, so a build that states nothing looks exactly
+ * as it did before the game was added: no tab, no page, no staff screen, and no
+ * request for anything mission-related. `true` runs it against PocketBase and
+ * needs pb_migrations/1790000700_data_missions.js applied; `mock` runs it on
+ * invented data held in the browser, for rehearsing the screens without a
+ * backend, and says so on every screen.
+ */
+export const MISSIONS_MODE: 'off' | 'live' | 'mock' =
+	env.PUBLIC_MISSIONS_ENABLED === 'true'
+		? 'live'
+		: env.PUBLIC_MISSIONS_ENABLED === 'mock'
+			? 'mock'
+			: 'off';
+export const MISSIONS_ENABLED = MISSIONS_MODE !== 'off';
+
+/**
  * The public address of this deployment, from `PUBLIC_APP_URL`, without a
  * trailing slash. Empty in a development setup that does not state one; the
  * things that cannot work without it — robots.txt, the sitemap — say so.

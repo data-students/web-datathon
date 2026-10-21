@@ -30,6 +30,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerParticipationHooks(app)
 	registerRealtimeKeepalive(app)
 	RegisterAPIRoutes(app)
+	registerMissions(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {

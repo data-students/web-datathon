@@ -14,6 +14,10 @@ export enum Collections {
 	Admins = "admins",
 	Attendance = "attendance",
 	Challenges = "challenges",
+	MissionNotifications = "mission_notifications",
+	MissionScans = "mission_scans",
+	MissionSettings = "mission_settings",
+	MissionSubscriptions = "mission_subscriptions",
 	Profiles = "profiles",
 	TeamInvites = "team_invites",
 	Teams = "teams",
@@ -123,6 +127,51 @@ export type ChallengesRecord = {
 	link?: string
 	name?: string
 	updated: IsoAutoDateString
+}
+
+// Written by hand to match pb_migrations/1790000700_data_missions.js, in the
+// generator's own format, because `typegen` reads pb_data. A later run of the
+// generator against a migrated database replaces these with the same thing.
+export enum MissionNotificationsChannelOptions {
+	"email" = "email",
+	"discord" = "discord",
+}
+export type MissionNotificationsRecord = {
+	channel: MissionNotificationsChannelOptions
+	created: IsoAutoDateString
+	id: string
+	mission: string
+	uid?: RecordIdString
+}
+
+export type MissionScansRecord = {
+	claimed_at?: IsoDateString
+	created: IsoAutoDateString
+	id: string
+	mission: string
+	recorder: RecordIdString
+	uid: RecordIdString
+	updated: IsoAutoDateString
+}
+
+export enum MissionSettingsActiveOverrideOptions {
+	"auto" = "auto",
+	"active" = "active",
+	"inactive" = "inactive",
+}
+export type MissionSettingsRecord = {
+	active_override?: MissionSettingsActiveOverrideOptions
+	created: IsoAutoDateString
+	id: string
+	mission: string
+	scheduled_at?: IsoDateString
+	updated: IsoAutoDateString
+}
+
+export type MissionSubscriptionsRecord = {
+	created: IsoAutoDateString
+	id: string
+	uid: RecordIdString
 }
 
 export enum ProfilesUniversityOptions {
@@ -303,6 +352,10 @@ export type SuperusersResponse<Texpand = unknown> = Required<SuperusersRecord> &
 export type AdminsResponse<Texpand = unknown> = Required<AdminsRecord> & AuthSystemFields<Texpand>
 export type AttendanceResponse<Texpand = unknown> = Required<AttendanceRecord> & BaseSystemFields<Texpand>
 export type ChallengesResponse<Texpand = unknown> = Required<ChallengesRecord> & BaseSystemFields<Texpand>
+export type MissionNotificationsResponse<Texpand = unknown> = Required<MissionNotificationsRecord> & BaseSystemFields<Texpand>
+export type MissionScansResponse<Texpand = unknown> = Required<MissionScansRecord> & BaseSystemFields<Texpand>
+export type MissionSettingsResponse<Texpand = unknown> = Required<MissionSettingsRecord> & BaseSystemFields<Texpand>
+export type MissionSubscriptionsResponse<Texpand = unknown> = Required<MissionSubscriptionsRecord> & BaseSystemFields<Texpand>
 export type ProfilesResponse<Texpand = unknown> = Required<ProfilesRecord> & BaseSystemFields<Texpand>
 export type TeamInvitesResponse<Texpand = unknown> = Required<TeamInvitesRecord> & BaseSystemFields<Texpand>
 export type TeamsResponse<Texpand = unknown> = Required<TeamsRecord> & BaseSystemFields<Texpand>
@@ -319,6 +372,10 @@ export type CollectionRecords = {
 	admins: AdminsRecord
 	attendance: AttendanceRecord
 	challenges: ChallengesRecord
+	mission_notifications: MissionNotificationsRecord
+	mission_scans: MissionScansRecord
+	mission_settings: MissionSettingsRecord
+	mission_subscriptions: MissionSubscriptionsRecord
 	profiles: ProfilesRecord
 	team_invites: TeamInvitesRecord
 	teams: TeamsRecord
@@ -334,6 +391,10 @@ export type CollectionResponses = {
 	admins: AdminsResponse
 	attendance: AttendanceResponse
 	challenges: ChallengesResponse
+	mission_notifications: MissionNotificationsResponse
+	mission_scans: MissionScansResponse
+	mission_settings: MissionSettingsResponse
+	mission_subscriptions: MissionSubscriptionsResponse
 	profiles: ProfilesResponse
 	team_invites: TeamInvitesResponse
 	teams: TeamsResponse
