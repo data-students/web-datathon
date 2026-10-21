@@ -711,6 +711,42 @@ export const en: Dictionary = {
 				closed: "Turns can't be requested right now.",
 				locked: "You can't ask for a turn yet.",
 				mock: 'Test data: this turn is made up and not saved anywhere.'
+			},
+			pitch: {
+				title: 'Final presentation',
+				presenter: {
+					heading: 'Who shows the QR',
+					lead: 'Only one person in the team scans their QR in front of the jury. You choose who.',
+					until: (day: string, time: string) => `You can change it until ${day} at ${time}.`,
+					closed: "It can't be changed any more. If something's wrong, talk to the organisers.",
+					none: "You haven't chosen yet. If you don't, we'll pick someone at random from those who checked in.",
+					save: 'Save',
+					saved: 'Saved.',
+					errors: {
+						'deadline-passed': 'The deadline has passed.',
+						'not-a-member': "That person isn't in the team any more.",
+						generic: "Couldn't save. Try again."
+					} as Record<string, string>
+				},
+				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
+				noTurn:
+					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",
+				jury: (label: string, room: string) => (room ? `${label} · ${room}` : label),
+				planned: 'Planned time',
+				expected: 'Now expected at',
+				onTime: "You're on time.",
+				late: (min: number) => `Running about ${min} minutes late.`,
+				ahead: (n: number) => `${n} teams to go before you.`,
+				one: 'Only 1 team to go before you: head to the room.',
+				now: "You're up!",
+				showYou: 'Show your QR to the jury.',
+				show: (name: string) => `${name} shows their QR to the jury.`,
+				who: (name: string) => `Showing the QR: ${name}`,
+				whoYou: "You're showing the QR.",
+				done: 'You have presented. Well done!',
+				skipped: 'The jury skipped your turn. Talk to the organisers.',
+				qr: 'Open my QR',
+				mock: 'Test data: this schedule is made up and not saved anywhere.'
 			}
 		}
 	},
