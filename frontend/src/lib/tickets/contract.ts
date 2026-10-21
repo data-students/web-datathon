@@ -96,6 +96,8 @@ export interface AuditEntry {
 	action: string;
 	targetType: 'vr_ticket' | 'vr_slot' | 'pitch_slot' | 'pitch_presenter' | 'pitch_jury';
 	targetId: string;
+	/** What staff call the target — a person's name, a slot's time — when it has one. */
+	targetLabel?: string;
 	reason: string;
 }
 
@@ -167,6 +169,7 @@ export interface PitchScanResult {
 export interface TicketsAdminSource {
 	readonly mock: boolean;
 	vrSlots(): Promise<VrSlotSummary[]>;
+	vrQueueOpen(): Promise<boolean>;
 	/** Replaces the slots. Refused once anybody holds a ticket. */
 	generateVrSlots(input: {
 		start: string;

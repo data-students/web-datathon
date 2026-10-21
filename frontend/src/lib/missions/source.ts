@@ -15,6 +15,8 @@
 
 import { MISSIONS_MODE, TICKETS_MODE } from '$lib/config/site';
 import { pb } from '$lib/utils/pocketbase';
+import { ticketsRehearsal } from '$lib/tickets/source';
+import type { VrGateOutcome } from '$lib/tickets/vr';
 import { MissionSettingsActiveOverrideOptions as Override } from '$lib/utils/pocketbase-types';
 import {
 	MISSION_IDS,
@@ -47,7 +49,8 @@ export interface MissionsSource {
 }
 
 export interface ScanResult {
-	outcome: ScanOutcome | 'invalid';
+	/** The VR gate's refusals come only with Turns on, and only for a VR visit. */
+	outcome: ScanOutcome | 'invalid' | Exclude<VrGateOutcome, 'ok'>;
 	/** Who was scanned, for the person on the door to read back. */
 	who: string;
 }
@@ -140,8 +143,16 @@ export const mockAdminSource: MissionsAdminSource = {
 		if (!uid) return { outcome: 'invalid', who: '' };
 
 		const player = mockPlayers.get(uid) ?? { done: new Set<string>(), claimed: new Set<string>() };
+		// With Turns rehearsing too, the VR door checks the turn before the
+		// mission rules, as the server will. Prizes never go through it.
+		const vrDoor = target === 'vr' && mode === 'visit' ? ticketsRehearsal : null;
+		if (vrDoor && !player.done.has('vr')) {
+			const gate = vrDoor.vrGate(uid);
+			if (gate !== 'ok') return { outcome: gate, who: uid };
+		}
 		const outcome = decideScan(withSettings(mockSettings), player, target, mode);
 
+		if (outcome === 'recorded') vrDoor?.checkInVr(uid);
 		if (outcome === 'recorded') player.done.add(target);
 		if (outcome === 'claimed') player.claimed.add(target);
 		if (player.done.size) mockPlayers.set(uid, player);

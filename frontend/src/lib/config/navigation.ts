@@ -9,7 +9,7 @@
  * by a participant and so exists in both languages.
  */
 
-import { MISSIONS_ENABLED } from '$lib/config/site';
+import { MISSIONS_ENABLED, TICKETS_ENABLED } from '$lib/config/site';
 
 /** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
 export type AccessTier = 'user' | 'verified' | 'admin';
@@ -102,5 +102,6 @@ export const adminNav = [
 	{ href: '/admin/dashboard', label: 'Overview' },
 	{ href: '/admin/review', label: 'Applications' },
 	{ href: '/admin/attendance', label: 'Scan attendance' },
-	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : [])
+	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
+	...(TICKETS_ENABLED ? [{ href: '/admin/tickets', label: 'Turns' } as const] : [])
 ] as const;

@@ -183,7 +183,12 @@ export const admin = {
 			inactive: 'Mission paused',
 			'not-earned': 'Not earned yet',
 			invalid: 'Not a valid code',
-			offline: 'No connection'
+			offline: 'No connection',
+			// VR turns (Turns): only ever for a VR visit.
+			'no-ticket': 'No VR turn',
+			'too-early': 'Too early',
+			'too-late': 'Slot missed',
+			'forced-off': 'Turn on hold'
 		},
 		outcomeBody: {
 			recorded: '',
@@ -196,7 +201,12 @@ export const admin = {
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
 			'not-earned': 'They have not done that mission yet.',
 			invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
-			offline: 'Nothing was recorded. Try again.'
+			offline: 'Nothing was recorded. Try again.',
+			'no-ticket':
+				'They need to ask for a turn in Data Missions first. Staff can sort it out in Turns.',
+			'too-early': 'Their slot has not started. The time is on their phone.',
+			'too-late': 'Their grace time is over. Staff can let them in from Turns.',
+			'forced-off': 'Staff put this turn on hold. Change it in Turns.'
 		},
 		who: 'Participant {id}',
 		schedule: {
@@ -220,5 +230,99 @@ export const admin = {
 		},
 		loadFailed: 'Could not load Data Missions.',
 		retry: 'Try again'
+	},
+
+	/** VR turns and the presentations' queue. Off unless PUBLIC_TICKETS_ENABLED. */
+	tickets: {
+		title: 'Turns',
+		mock: 'Mock data: turns and changes live in this tab only and nothing is saved.',
+		tabs: { vr: 'VR', log: 'Log' },
+		loadFailed: 'Could not load the turns.',
+		retry: 'Try again',
+		refresh: 'Refresh',
+		reason: 'Reason',
+		reasonHint: 'Required. It goes in the log with your name.',
+		apply: 'Apply',
+		cancel: 'Cancel',
+		change: 'Change',
+		errors: {
+			'reason-required': 'Write a reason first.',
+			'slot-full': 'That slot is full. Pick another one.',
+			'tickets-exist': 'Somebody already has a turn, so the slots cannot be redrawn. Use Shift.',
+			'not-found': 'It no longer exists. Refresh.',
+			generic: 'That did not work. Try again.'
+		} as Record<string, string>,
+		vr: {
+			queue: {
+				title: 'Queue',
+				open: 'Open: participants can ask for a turn.',
+				closed: 'Closed: nobody can ask for a turn.',
+				close: 'Close the queue',
+				reopen: 'Reopen the queue'
+			},
+			find: {
+				label: 'Find a participant',
+				placeholder: 'Name',
+				none: 'Nobody with that name has a turn.'
+			},
+			slots: {
+				title: 'Slots',
+				lead: 'Barcelona time. Taken counts booked and done; no-shows free nothing up, their slot is over.',
+				now: 'Now',
+				taken: (n: number, of: number) => `${n}/${of} taken`,
+				done: (n: number) => `${n} done`,
+				noShow: (n: number) => `${n} no-show${n === 1 ? '' : 's'}`,
+				empty: 'Nobody yet.',
+				state: 'Slot state',
+				show: 'Show people',
+				hide: 'Hide people'
+			},
+			manual: { auto: 'Auto', on: 'Let in', off: 'On hold' },
+			status: {
+				booked: 'Booked',
+				checked_in: 'Done',
+				cancelled: 'Cancelled',
+				no_show: 'No-show'
+			},
+			actions: {
+				force_on: 'Let in at any time',
+				force_off: 'Put on hold',
+				auto: 'Back to its slot times',
+				mark_checked_in: 'Mark as done',
+				mark_no_show: 'Mark as no-show',
+				cancel: 'Cancel the turn',
+				reassign: 'Move to another slot'
+			},
+			to: 'Move to',
+			seat: 'Seat',
+			generate: {
+				title: 'Draw the slots',
+				lead: 'Replaces every slot. Only possible while nobody has a turn.',
+				start: 'From',
+				end: 'Until',
+				minutes: 'Minutes per slot',
+				capacity: 'Places per slot',
+				submit: 'Draw slots',
+				done: 'Slots drawn.'
+			},
+			shift: {
+				title: 'Running late',
+				lead: 'Moves the chosen slot and every one after it. Negative minutes move them earlier.',
+				from: 'From the slot at',
+				minutes: 'Minutes',
+				submit: 'Shift slots',
+				done: 'Slots shifted.'
+			}
+		},
+		log: {
+			title: 'Log',
+			lead: 'Every manual change, newest first. It cannot be edited.',
+			when: 'When',
+			who: 'Who',
+			what: 'What',
+			target: 'On',
+			why: 'Why',
+			empty: 'No manual changes yet.'
+		}
 	}
 } as const;
