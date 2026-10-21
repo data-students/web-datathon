@@ -155,5 +155,69 @@ export const admin = {
 		tallyOne: 'checked in',
 		reset: 'Scan the next one',
 		scanning: 'Ready'
+	},
+
+	/* Data Missions: the activity game. Every staff account can run it. */
+	missions: {
+		title: 'Data Missions',
+		mock: 'Mock data: scans and changes live in this tab only and nothing is saved.',
+		scan: {
+			title: 'Scan',
+			lead: 'Pick the mission and what you are doing, then open the camera.',
+			mission: 'Mission',
+			special: 'Whole route (special prize)',
+			mode: 'What for',
+			visit: 'Record attendance',
+			claim: 'Hand over a prize',
+			open: 'Open scanner',
+			back: 'Change mission',
+			tally: 'this session'
+		},
+		outcome: {
+			recorded: 'Done',
+			claimed: 'Hand it over',
+			already: 'Already done',
+			'already-claimed': 'Prize already given',
+			locked: 'Not unlocked yet',
+			scheduled: 'Not open yet',
+			inactive: 'Mission paused',
+			'not-earned': 'Not earned yet',
+			invalid: 'Not a valid code',
+			offline: 'No connection'
+		},
+		outcomeBody: {
+			recorded: '',
+			claimed: '',
+			already: 'Nothing changed.',
+			'already-claimed': 'Nothing changed.',
+			locked: 'They need one of the missions before it first.',
+			scheduled: 'It opens at {time} (Barcelona). Open it by hand below if it has started.',
+			inactive: 'Switch it back on below to record it.',
+			'not-earned': 'They have not done that mission yet.',
+			invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
+			offline: 'Nothing was recorded. Try again.'
+		},
+		who: 'Participant {id}',
+		schedule: {
+			title: 'Schedule',
+			lead: 'Times are Barcelona time. "Auto" opens a mission at its time; the others override it.',
+			time: 'Opens',
+			state: 'State',
+			auto: 'Auto',
+			active: 'Open now',
+			inactive: 'Paused',
+			save: 'Save',
+			saved: 'Saved',
+			invalidTime: 'Enter a valid date and time.'
+		},
+		overview: {
+			title: 'Overview',
+			players: 'players',
+			done: 'done',
+			claimed: 'prizes given',
+			special: 'whole-route prizes given'
+		},
+		loadFailed: 'Could not load Data Missions.',
+		retry: 'Try again'
 	}
 } as const;

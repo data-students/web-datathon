@@ -186,3 +186,48 @@ export function status(
 	if (override === true) return 'open';
 	return now >= new Date(mission.scheduledAt) ? 'open' : 'scheduled';
 }
+
+/** `visit` records that somebody did a mission; `claim` hands over its prize. */
+export type ScanMode = 'visit' | 'claim';
+
+export type ScanOutcome =
+	| 'recorded'
+	| 'already'
+	| 'locked'
+	| 'scheduled'
+	| 'inactive'
+	| 'claimed'
+	| 'already-claimed'
+	| 'not-earned';
+
+/**
+ * What a staff scan should do, decided from the participant's progress alone.
+ *
+ * The same rules the backend endpoint will enforce (docs/DB_CHANGES_PROPUESTOS.md),
+ * kept here so the mock and the tests agree with it. Claiming a mission's prize
+ * marks a scan that already exists; the activities app tried to insert it again,
+ * hit its own primary key and reported every first claim as "already handed over".
+ */
+export function decideScan(
+	missions: readonly MissionState[],
+	progress: { done: ReadonlySet<string>; claimed: ReadonlySet<string> },
+	target: MissionId | typeof SPECIAL,
+	mode: ScanMode,
+	now: Date = new Date()
+): ScanOutcome {
+	const { done, claimed } = progress;
+
+	if (mode === 'claim') {
+		const earned = target === SPECIAL ? missions.every((m) => done.has(m.id)) : done.has(target);
+		if (!earned) return 'not-earned';
+		return claimed.has(target) ? 'already-claimed' : 'claimed';
+	}
+
+	const mission = missions.find((m) => m.id === target);
+	if (!mission) return 'locked';
+	if (done.has(mission.id)) return 'already';
+	const current = status(mission, done, now);
+	if (current === 'open') return 'recorded';
+	// 'done' was ruled out above; what is left is a reason not to record.
+	return current === 'done' ? 'already' : current;
+}
