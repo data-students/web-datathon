@@ -1,0 +1,218 @@
+// Tickets API checks against a throwaway PocketBase seeded by seed.py.
+// Run through test-local.sh, which builds and tears the server down.
+const PB = process.env.PB_URL ?? 'http://127.0.0.1:8090';
+let pass = 0;
+let fail = 0;
+const check = (label, ok, detail = '') => {
+	console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : `  -> ${detail}`}`);
+	ok ? pass++ : fail++;
+};
+const call = async (method, path, body, token) => {
+	const r = await fetch(`${PB}${path}`, {
+		method,
+		headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	return { status: r.status, json: await r.json().catch(() => null) };
+};
+const j = (x) => JSON.stringify(x);
+
+const su = (await call('POST', '/api/collections/_superusers/auth-with-password', { identity: 'su@datathon.test', password: 'superprueba123' })).json.token;
+const impersonate = async (collection, id) =>
+	(await call('POST', `/api/collections/${collection}/impersonate/${id}`, { duration: 3600 }, su)).json.token;
+const staff = await impersonate('admins', 'staffadmin00001');
+const uid = (i) => `user${String(i).padStart(11, '0')}`;
+const tokens = await Promise.all(Array.from({ length: 220 }, (_, i) => impersonate('users', uid(i))));
+const locked = await impersonate('users', 'userlocked00000');
+const qr = async (token) => (await call('GET', '/api/attendance/qr-token', undefined, token)).json.token;
+const iso = (ms) => new Date(ms).toISOString();
+
+/* ---------------- VR ---------------- */
+let r = await call('GET', '/api/tickets/vr/me', undefined, tokens[0]);
+check('vr/me: no ticket, queue open', r.status === 200 && r.json.ticket === null && r.json.queueOpen === true, j(r));
+check('vr/me: staff cannot use participant route', (await call('GET', '/api/tickets/vr/me', undefined, staff)).status >= 400);
+check('vr/slots: participant cannot use staff route', (await call('GET', '/api/tickets/vr/slots', undefined, tokens[0])).status >= 400);
+
+r = await call('POST', '/api/tickets/vr/request', {}, tokens[0]);
+check('request with no slots -> full', r.json?.outcome === 'full', j(r));
+
+const q = 15 * 60_000;
+const start = Math.ceil((Date.now() + 20 * 60_000) / q) * q;
+r = await call('POST', '/api/tickets/vr/slots/generate', { start: iso(start), end: iso(start + 4 * q), minutes: 15, capacity: 16 }, staff);
+check('generate 4 slots', r.json?.slots === 4, j(r));
+
+r = await call('POST', '/api/tickets/vr/request', {}, locked);
+check('VR not unlocked -> locked', r.json?.outcome === 'locked', j(r));
+
+// 200 people at once, every fifth tapping twice.
+const asks = [];
+for (let i = 1; i <= 200; i++) {
+	asks.push(call('POST', '/api/tickets/vr/request', {}, tokens[i]));
+	if (i % 5 === 0) asks.push(call('POST', '/api/tickets/vr/request', {}, tokens[i]));
+}
+const answers = await Promise.all(asks);
+const outcomes = {};
+for (const a of answers) {
+	const k = a.status === 200 ? a.json.outcome : `http ${a.status}`;
+	outcomes[k] = (outcomes[k] ?? 0) + 1;
+}
+console.log('     concurrent outcomes:', j(outcomes));
+const slots = (await call('GET', '/api/tickets/vr/slots', undefined, staff)).json;
+const all = slots.flatMap((s) => s.tickets.map((t) => ({ ...t, slot: s.slot.id })));
+check('64 seats filled, no more', all.length === 64, all.length);
+check('never more than 16 per slot', slots.every((s) => s.tickets.length <= 16), slots.map((s) => s.tickets.length));
+check('no seat twice in a slot', slots.every((s) => new Set(s.tickets.map((t) => t.seat)).size === s.tickets.length));
+check('nobody holds two tickets', new Set(all.map((t) => t.uid)).size === all.length);
+check('assigned outcomes match tickets', (outcomes.assigned ?? 0) === 64, j(outcomes));
+check('the rest got full / existing / too-fast, no errors', !Object.keys(outcomes).some((k) => k.startsWith('http 5')), j(outcomes));
+
+const holder = all[0].uid;
+const holderToken = tokens[Number(holder.slice(4))];
+r = await call('POST', '/api/tickets/vr/request', {}, holderToken);
+check('asking again returns the same ticket', r.json?.outcome === 'existing' && r.json.view.ticket.seat === all[0].seat, j(r));
+r = await call('GET', '/api/tickets/vr/me', undefined, holderToken);
+check('vr/me shows the ticket with its window', r.json.ticket && r.json.ticket.window.from && r.json.ticket.status === 'booked', j(r));
+
+// Direct collection access: a participant sees only their own ticket and cannot write.
+r = await call('GET', '/api/collections/vr_tickets/records?perPage=500', undefined, holderToken);
+check('participant lists only own ticket', r.json?.items?.length === 1 && r.json.items[0].uid === holder, j(r.json?.items?.length));
+r = await call('POST', '/api/collections/vr_tickets/records', { uid: holder, slot: all[0].slot, seat: 1, status: 'booked' }, holderToken);
+check('participant cannot create tickets directly', r.status >= 400, r.status);
+r = await call('GET', '/api/collections/pitch_slots/records', undefined, holderToken);
+check('participant cannot list pitch_slots', r.status >= 400 || r.json?.items?.length === 0, j(r));
+
+// Queue closed, reasons, the door.
+r = await call('POST', '/api/tickets/vr/queue', { open: false, reason: ' ' }, staff);
+check('closing without a reason -> reason-required', r.status === 409 && r.json.code === 'reason-required', j(r));
+r = await call('POST', '/api/tickets/vr/queue', { open: false, reason: 'Totes plenes' }, staff);
+check('close queue', r.json?.open === false, j(r));
+const late = tokens[219];
+check('closed queue -> closed', (await call('POST', '/api/tickets/vr/request', {}, late)).json?.outcome === 'closed');
+
+await call('POST', '/api/collections/mission_settings/records', { mission: 'vr', active_override: 'active' }, staff);
+const scanVr = async (token, mode = 'visit') =>
+	(await call('POST', `/api/missions/scan/${encodeURIComponent(await qr(token))}`, { mission: 'vr', mode }, staff)).json;
+r = await scanVr(holderToken);
+check('VR door before the slot -> too-early', r.outcome === 'too-early', j(r));
+r = await scanVr(late);
+check('VR door with no ticket -> no-ticket', r.outcome === 'no-ticket', j(r));
+r = await call('POST', '/api/tickets/vr/override', { action: 'force_on', uid: holder, reason: 'Ha vingut abans' }, staff);
+check('force_on with reason', r.json?.ok === true, j(r));
+r = await scanVr(holderToken);
+check('VR door after force_on -> recorded', r.outcome === 'recorded', j(r));
+r = await call('GET', '/api/tickets/vr/me', undefined, holderToken);
+check('ticket now checked in', r.json.ticket.status === 'checked_in', j(r.json.ticket));
+r = await scanVr(holderToken, 'claim');
+check('VR prize claim never goes through the gate', r.outcome === 'claimed', j(r));
+
+r = await call('POST', '/api/tickets/vr/slots/generate', { start: iso(start), end: iso(start + q), minutes: 15, capacity: 16 }, staff);
+check('redraw with tickets -> tickets-exist', r.status === 409 && r.json.code === 'tickets-exist', j(r));
+r = await call('POST', '/api/tickets/vr/override', { action: 'reassign', uid: all[20].uid, slot: slots[3].slot.id, reason: 'x' }, staff);
+check('reassign into a full slot -> slot-full', r.status === 409 && r.json.code === 'slot-full', j(r));
+await call('POST', '/api/tickets/vr/override', { action: 'cancel', uid: all[60].uid, reason: 'No pot venir' }, staff);
+r = await call('POST', '/api/tickets/vr/override', { action: 'reassign', uid: all[20].uid, slot: slots[3].slot.id, reason: 'Canvi de franja' }, staff);
+check('reassign into the freed seat', r.json?.ok === true, j(r));
+r = await call('POST', '/api/tickets/vr/override', { action: 'shift_slots', from: slots[1].slot.startsAt, minutes: 10, reason: 'Retard' }, staff);
+const shifted = (await call('GET', '/api/tickets/vr/slots', undefined, staff)).json;
+check('shift moves the chosen slot and later ones only',
+	shifted[0].slot.startsAt === slots[0].slot.startsAt && Date.parse(shifted[1].slot.startsAt) - Date.parse(slots[1].slot.startsAt) === 600_000 &&
+	Date.parse(shifted[3].slot.startsAt) - Date.parse(slots[3].slot.startsAt) === 600_000, j(shifted.map((s) => s.slot.startsAt)));
+
+/* ---------------- Presentations ---------------- */
+const member = (t, k) => uid(3 * t + k);
+const teamToken = (t, k = 0) => tokens[3 * t + k];
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
+check('pitch/me before anything: unpublished, can pick presenter',
+	r.json.published === false && r.json.turn === null && r.json.presenterChoice?.members.length === 3, j(r));
+r = await call('POST', '/api/tickets/pitch/presenter', { uid: member(1, 0) }, teamToken(0));
+check('pick a presenter from another team -> not-a-member', r.status === 409 && r.json.code === 'not-a-member', j(r));
+// Team 0's leader asked for a VR turn moments ago: wait out the per-person cooldown.
+await new Promise((ok) => setTimeout(ok, 2100));
+r = await call('POST', '/api/tickets/pitch/presenter', { uid: member(0, 2) }, teamToken(0));
+check('pick own team member', r.json?.presenterChoice?.chosen === member(0, 2), j(r));
+
+const juries = [
+	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
+	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002', 'chal00000000003'] }
+];
+check('juries without reason -> reason-required', (await call('POST', '/api/tickets/pitch/juries', { juries, reason: '' }, staff)).json?.code === 'reason-required');
+r = await call('POST', '/api/tickets/pitch/juries', { juries: [juries[0], { ...juries[1], challenges: ['chal00000000001'] }], reason: 'x' }, staff);
+check('challenge in two juries -> jury-problems', r.json?.code === 'jury-problems', j(r));
+r = await call('POST', '/api/tickets/pitch/juries', { juries, reason: 'Dos jurats' }, staff);
+check('save juries', r.json?.ok === true, j(r));
+
+r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() - 5 * 60_000), minutesPerTeam: 8 }, staff);
+check('draw: 11 teams placed, the one with nobody checked in left out',
+	r.json?.rows?.length === 11 && r.json.excluded?.[0]?.reason === 'no-checked-in', j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
+const rows0 = r.json.rows;
+check('team 0 presenter is their pick', rows0.find((x) => x.team === 'team00000000000')?.presenter.uid === member(0, 2));
+check('challenge A all in jury 1', rows0.filter((x) => x.challenge === 'Challenge A').every((x) => x.jury === 1));
+
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
+check('not published: no turn shown yet', r.json.published === false && r.json.turn === null);
+r = await call('POST', '/api/tickets/pitch/publish', {}, staff);
+check('publish', r.json?.ok === true, j(r));
+r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now()), minutesPerTeam: 8 }, staff);
+check('draw after publishing -> published', r.json?.code === 'published', j(r));
+
+const jury1 = rows0.filter((x) => x.jury === 1).sort((a, b) => a.position - b.position);
+const firstTeam = Number(jury1[0].team.slice(4));
+const secondTeam = Number(jury1[1].team.slice(4));
+const presenterIndex = (row) => Number(row.presenter.uid.slice(4));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(secondTeam));
+check('pitch/me: one team ahead, no names of others', r.json.turn?.ahead === 1 && !JSON.stringify(r.json).includes(jury1[0].teamName), j(r.json.turn));
+
+const pitchScan = async (token, jury) =>
+	(await call('POST', `/api/tickets/pitch/scan/${encodeURIComponent(await qr(token))}`, { jury }, staff)).json;
+r = await pitchScan(tokens[presenterIndex(jury1[1])], 1);
+check('second team scans too early -> not-yet with 1 ahead', r.outcome === 'not-yet' && r.ahead === 1, j(r));
+r = await pitchScan(tokens[presenterIndex(jury1[0])], 2);
+check('wrong jury -> wrong-jury with the right one', r.outcome === 'wrong-jury' && r.jury === 1, j(r));
+const notPresenter = [0, 1, 2].map((k) => 3 * firstTeam + k).find((i) => uid(i) !== jury1[0].presenter.uid);
+r = await pitchScan(tokens[notPresenter], 1);
+check('a teammate who is not the presenter -> not-presenter', r.outcome === 'not-presenter' && !!r.presenter, j(r));
+r = await pitchScan(tokens[presenterIndex(jury1[0])], 1);
+check('first presenter -> recorded', r.outcome === 'recorded', j(r));
+r = await pitchScan(tokens[presenterIndex(jury1[0])], 1);
+check('scanning again -> already', r.outcome === 'already', j(r));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(secondTeam));
+check('second team: none ahead, active', r.json.turn?.ahead === 0 && r.json.turn?.active === true, j(r.json.turn));
+
+check('override without reason -> reason-required',
+	(await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: '' }, staff)).json?.code === 'reason-required');
+r = await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: 'No hi són' }, staff);
+check('skip', r.json?.ok === true, j(r));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'requeue', team: jury1[1].team, reason: 'Ja han arribat' }, staff);
+let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+let q1 = sched.rows.filter((x) => x.jury === 1).sort((a, b) => a.position - b.position);
+check('requeue puts it last in its jury, positions without gaps',
+	q1.at(-1).team === jury1[1].team && q1.every((x, i) => x.position === i + 1), j(q1.map((x) => [x.team, x.position, x.status])));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'move', team: jury1[1].team, jury: 2, position: 1, reason: 'Canvi de sala' }, staff);
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+const q2 = sched.rows.filter((x) => x.jury === 2).sort((a, b) => a.position - b.position);
+check('move to the head of jury 2', q2[0].team === jury1[1].team && q2.every((x, i) => x.position === i + 1), j(q2.map((x) => [x.team, x.position])));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'change_presenter', team: jury1[2].team, uid: uid(0), reason: 'x' }, staff);
+check('presenter from another team -> not-a-member', r.json?.code === 'not-a-member', j(r));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'mark_done', team: jury1[2].team, reason: 'Escàner sense connexió' }, staff);
+check('mark_done', r.json?.ok === true, j(r));
+
+const three = [
+	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
+	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002'] },
+	{ number: 3, label: 'Jurat 3', room: 'A3', challenges: ['chal00000000003'] }
+];
+r = await call('POST', '/api/tickets/pitch/rebalance', { juries: three, reason: 'Tercer jurat' }, staff);
+check('rebalance: challenge C moves whole to jury 3 (its 2 scheduled teams; the third had nobody checked in)', r.json?.moved?.length === 2, j(r));
+r = await call('POST', '/api/tickets/pitch/rebalance', { juries: [{ number: 2, label: 'J', room: '', challenges: ['chal00000000001', 'chal00000000002', 'chal00000000003'] }], reason: 'x' }, staff);
+check('rebalance a started challenge -> challenge-started', r.json?.code === 'challenge-started', j(r));
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+check('three juries, every queue numbered without gaps',
+	sched.juries.length === 3 && [1, 2, 3].every((n) => sched.rows.filter((x) => x.jury === n).sort((a, b) => a.position - b.position).every((x, i) => x.position === i + 1)));
+
+const log = (await call('GET', '/api/tickets/audit', undefined, staff)).json;
+check('the log has every staff change with a reason and an actor',
+	log.length >= 12 && log.every((e) => e.reason && e.actor), j(log.slice(0, 3)));
+check('the log names people and teams', log.some((e) => e.targetLabel?.includes('@datathon.test')) && log.some((e) => e.targetLabel?.startsWith('Equip')));
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,265 @@
+package extensions
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/core"
+)
+
+// Emails about the final presentations: one when the order is published, and
+// one when only one team is left ahead (none left is said on the team page
+// only — an email for it would arrive after the moment).
+//
+// Off unless TICKETS_NOTIFY_ENABLED says otherwise, and tickets themselves must
+// be on (TICKETS_ENABLED) for anything here to run. With TICKETS_NOTIFY_DRY_RUN
+// the messages are written to the log instead of sent, and nothing is recorded,
+// so a rehearsal does not use up the real ones. Only participants with a
+// confirmed place in a team that has a turn are ever written to.
+//
+// Each message is reserved in `ticket_notifications` before it is sent; the
+// unique (kind, ref, channel, who) index is what keeps two changes racing from
+// sending it twice. A send that fails is retried up to three times, a minute
+// apart. The page is the source of truth: the email is a courtesy.
+
+const ticketNotifyMaxAttempts = 3
+
+func ticketNotifyMode() (on, dryRun bool) {
+	return EnvBool("TICKETS_NOTIFY_ENABLED"), EnvBool("TICKETS_NOTIFY_DRY_RUN")
+}
+
+// registerTicketNotifyRetry retries failed messages once a minute. Only with
+// notifications on for real; otherwise nothing is scheduled at all.
+func registerTicketNotifyRetry(app *pocketbase.PocketBase) {
+	on, dryRun := ticketNotifyMode()
+	if !on {
+		log.Print("tickets: notifications off (TICKETS_NOTIFY_ENABLED is not set)")
+		return
+	}
+	log.Printf("tickets: notifications on (dry run: %v)", dryRun)
+	if dryRun {
+		return
+	}
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		app.Cron().MustAdd("ticketNotifyRetry", "* * * * *", func() { retryTicketNotifications(app) })
+		return e.Next()
+	})
+}
+
+/* ------------------------------------------------------------------ */
+/*  What to say                                                        */
+/* ------------------------------------------------------------------ */
+
+const (
+	notifyPublished = "published"
+	notifyAhead1    = "ahead1"
+)
+
+type pitchTurnEmail struct {
+	mailShell
+	// "published" or "ahead1".
+	Kind        string
+	Jury        string
+	Room        string
+	Day         string
+	Time        string
+	Presenter   string
+	IsPresenter bool
+}
+
+var catalanWeekdays = map[time.Weekday]string{
+	time.Monday: "dilluns", time.Tuesday: "dimarts", time.Wednesday: "dimecres", time.Thursday: "dijous",
+	time.Friday: "divendres", time.Saturday: "dissabte", time.Sunday: "diumenge",
+}
+
+// pitchTurnFor is the message one person gets about their team's turn, from
+// the schedule as it is now, or false when there is nothing to say any more —
+// no turn, already presented, or not a confirmed participant.
+func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool) {
+	user, err := app.FindRecordById("users", uid)
+	if err != nil || user.GetString("status") != StatusVerified {
+		return pitchTurnEmail{}, "", false
+	}
+	team := teamOf(app, uid)
+	if team == nil {
+		return pitchTurnEmail{}, "", false
+	}
+	slot, err := app.FindFirstRecordByData("pitch_slots", "team", team.Id)
+	if err != nil || slot == nil || slot.GetString("status") != pitchPending {
+		return pitchTurnEmail{}, "", false
+	}
+	turn := pitchSlotFromRecord(slot)
+	jury := pitchJury{Number: turn.Jury, Label: fmt.Sprintf("Jurat %d", turn.Jury)}
+	if juries, err := loadJuries(app); err == nil {
+		for _, j := range juries {
+			if j.Number == turn.Jury && j.Label != "" {
+				jury = j
+			}
+		}
+	}
+	at := turn.ScheduledAt.In(madrid)
+	data := pitchTurnEmail{
+		mailShell:   shellFor(app),
+		Kind:        kind,
+		Jury:        jury.Label,
+		Room:        jury.Room,
+		Day:         catalanWeekdays[at.Weekday()],
+		Time:        at.Format("15:04"),
+		Presenter:   attendeeName(app, turn.Presenter),
+		IsPresenter: turn.Presenter == uid,
+	}
+	if kind == notifyAhead1 {
+		data.Subject = "Només queda un grup davant vostre"
+		data.Preview = fmt.Sprintf("Aneu cap a %s.", jury.Label)
+	} else {
+		data.Subject = "El vostre torn de presentació"
+		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", jury.Label, data.Day, data.Time)
+	}
+	data.Heading = "Presentació final"
+	data.ActionLabel = "Veure el torn"
+	data.ActionHref = data.AppURL + "/teams"
+	return data, user.GetString("email"), true
+}
+
+/* ------------------------------------------------------------------ */
+/*  When                                                               */
+/* ------------------------------------------------------------------ */
+
+// notifyPitchPublished writes to every confirmed member of every team with a
+// turn. Called after the publish has been saved.
+func notifyPitchPublished(app core.App) {
+	on, dryRun := ticketNotifyMode()
+	if !on {
+		return
+	}
+	_, slots, err := loadPitchSlots(app)
+	if err != nil {
+		log.Printf("tickets: could not load the schedule to notify: %v", err)
+		return
+	}
+	for _, s := range slots {
+		notifyTeam(app, notifyPublished, "schedule", s.Team, dryRun)
+	}
+}
+
+// notifyPitchQueueChange compares the queues before and after a change that
+// has been saved — a scan, a manual fix, a rebalance — and writes to the teams
+// that have just come to one team ahead.
+func notifyPitchQueueChange(app core.App, before []pitchSlot) {
+	on, dryRun := ticketNotifyMode()
+	if !on {
+		return
+	}
+	_, after, err := loadPitchSlots(app)
+	if err != nil {
+		log.Printf("tickets: could not load the schedule to notify: %v", err)
+		return
+	}
+	for _, team := range pitchAheadOneTeams(before, after) {
+		notifyTeam(app, notifyAhead1, team, team, dryRun)
+	}
+}
+
+// pitchAheadOneTeams is who just reached one team ahead. Pure, so the tests
+// can reach it without a server.
+func pitchAheadOneTeams(before, after []pitchSlot) []string {
+	var teams []string
+	for _, alert := range pitchQueueAlerts(before, after) {
+		if alert.Left == 1 {
+			teams = append(teams, alert.Team)
+		}
+	}
+	return teams
+}
+
+func notifyTeam(app core.App, kind, ref, teamID string, dryRun bool) {
+	team, err := app.FindRecordById("teams", teamID)
+	if err != nil {
+		return
+	}
+	for _, uid := range teamMembers(team) {
+		deliverPitchTurn(app, kind, ref, uid, dryRun)
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/*  Sending, once                                                      */
+/* ------------------------------------------------------------------ */
+
+func deliverPitchTurn(app core.App, kind, ref, uid string, dryRun bool) {
+	data, to, ok := pitchTurnFor(app, kind, uid)
+	if !ok || to == "" {
+		return
+	}
+	if dryRun {
+		log.Printf("tickets (dry run): would email %s (%s, %s)", uid, kind, data.Jury)
+		return
+	}
+
+	// Reserve first: if this row cannot be created, somebody already has it.
+	collection, err := app.FindCollectionByNameOrId("ticket_notifications")
+	if err != nil {
+		log.Printf("tickets: %v", err)
+		return
+	}
+	row := core.NewRecord(collection)
+	row.Set("who", uid)
+	row.Set("kind", kind)
+	row.Set("ref", ref)
+	row.Set("channel", "email")
+	row.Set("status", "pending")
+	row.Set("attempts", 0)
+	if err := app.Save(row); err != nil {
+		return
+	}
+	sendPitchTurn(app, row.Id, to, data)
+}
+
+// sendPitchTurn posts the message without making the request that caused it
+// wait (see sendInBackground), and records how it went on the reserved row.
+func sendPitchTurn(app core.App, rowID, to string, data pitchTurnEmail) {
+	go func() {
+		err := sendEmail(app, to, data.Subject, "pitch_turn", data)
+		row, findErr := app.FindRecordById("ticket_notifications", rowID)
+		if findErr != nil {
+			return
+		}
+		row.Set("attempts", row.GetInt("attempts")+1)
+		if err != nil {
+			log.Printf("tickets: %s email failed: %v", data.Kind, err)
+			row.Set("status", "failed")
+		} else {
+			row.Set("status", "sent")
+		}
+		if err := app.Save(row); err != nil {
+			log.Printf("tickets: could not record the %s email: %v", data.Kind, err)
+		}
+	}()
+}
+
+func retryTicketNotifications(app core.App) {
+	rows, err := app.FindAllRecords("ticket_notifications",
+		dbx.HashExp{"status": "failed"},
+		dbx.NewExp("attempts < {:max}", dbx.Params{"max": ticketNotifyMaxAttempts}),
+	)
+	if err != nil {
+		return
+	}
+	for _, row := range rows {
+		data, to, ok := pitchTurnFor(app, row.GetString("kind"), row.GetString("who"))
+		if !ok || to == "" {
+			// Nothing to say any more — they presented, or left the team.
+			row.Set("attempts", ticketNotifyMaxAttempts)
+			_ = app.Save(row)
+			continue
+		}
+		row.Set("status", "pending")
+		if err := app.Save(row); err != nil {
+			continue
+		}
+		sendPitchTurn(app, row.Id, to, data)
+	}
+}

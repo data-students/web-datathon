@@ -23,10 +23,10 @@ import (
 // Off unless TICKETS_ENABLED says otherwise. Off, not one route is registered
 // and the `vr` mission scans exactly as it did before tickets existed.
 //
-// Nothing here sends anything to anybody: no email, no push, no message. It
-// only reads users, profiles, teams, challenges and attendance, and only ever
-// writes to the eight collections the migration created. Telling teams about
-// their turn is phase T8, with a switch of its own.
+// Nothing here sends anything to anybody, except tickets_notify.go — and that
+// only with TICKETS_NOTIFY_ENABLED, off by default. It only reads users,
+// profiles, teams, challenges and attendance, and only ever writes to the
+// eight collections the migration created.
 
 func ticketsEnabled() bool { return EnvBool("TICKETS_ENABLED") }
 
@@ -61,6 +61,7 @@ func registerTickets(app *pocketbase.PocketBase) {
 		return e.Next()
 	})
 	log.Print("tickets: on")
+	registerTicketNotifyRetry(app)
 }
 
 /* ------------------------------------------------------------------ */
