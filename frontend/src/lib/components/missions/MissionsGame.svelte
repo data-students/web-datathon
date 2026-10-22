@@ -23,6 +23,7 @@
 	import { missionsSource, type MissionProgress as Progress } from '$lib/missions/source';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 	import EixampleMap from './EixampleMap.svelte';
 	import MissionDetail from './MissionDetail.svelte';
 	import MissionIcon from './MissionIcon.svelte';
@@ -146,11 +147,7 @@
 </script>
 
 {#if missionsSource.mock}
-	<p
-		class="rounded-tile border border-dashed border-black/15 bg-white px-5 py-3 text-[0.875rem] text-slate"
-	>
-		{m.mockNotice}
-	</p>
+	<MockNotice text={m.mockNotice} />
 {/if}
 
 {#if failed}

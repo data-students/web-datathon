@@ -17,6 +17,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ticketsSource, type VrView } from '$lib/tickets/source';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 
 	const t = $derived(locale.t);
 	const v = $derived(t.portal.tickets.vr);
@@ -116,11 +117,7 @@
 	<h3 id="vr-turn" class="kicker text-slate">{v.heading}</h3>
 
 	{#if ticketsSource.mock}
-		<p
-			class="rounded-tile border border-dashed border-black/15 bg-white px-4 py-2.5 text-[0.8125rem] text-slate"
-		>
-			{v.mock}
-		</p>
+		<MockNotice text={v.mock} inset />
 	{/if}
 
 	{#if failed}
@@ -131,19 +128,24 @@
 	{:else if !view}
 		<p class="text-slate">{t.portal.common.loading}</p>
 	{:else if ticket}
-		<div class="rounded-tile border border-black/15 bg-white px-5 py-4">
-			<p class="text-[1.15rem] leading-snug font-medium text-graphite first-letter:uppercase">
+		<!-- The slot leads; no box around it — the card it sits in is the box. -->
+		<div class="flex flex-col gap-1.5">
+			<p
+				class="text-[1.35rem] leading-tight font-medium tracking-[-0.01em] text-graphite first-letter:uppercase"
+			>
 				{v.slot(day(ticket.slot.startsAt), time(ticket.slot.startsAt), time(ticket.slot.endsAt))}
 			</p>
-			<!-- Announced when it changes: a countdown reaching "it's your turn". -->
-			<p
-				class="mt-1.5 text-[0.9375rem] {inWindow ? 'font-medium text-teal-700' : 'text-graphite'}"
-				aria-live="polite"
-			>
-				{line}
-			</p>
+			<!-- Announced when it changes: a countdown reaching "it's your turn".
+			     The turn itself is the one moment that gets a filled band. -->
+			<div aria-live="polite">
+				{#if inWindow}
+					<p class="rounded-tile mt-1.5 bg-teal-300 px-4 py-3 font-medium text-night">{line}</p>
+				{:else}
+					<p class="text-[0.9375rem] text-graphite">{line}</p>
+				{/if}
+			</div>
 			{#if status === 'booked'}
-				<p class="mt-3 text-[0.875rem] text-slate">
+				<p class="measure mt-1 text-pretty text-[0.875rem] text-slate">
 					{v.window(time(ticket.window.from), time(ticket.window.until))}
 				</p>
 			{/if}

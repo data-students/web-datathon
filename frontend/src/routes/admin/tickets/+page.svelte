@@ -312,7 +312,7 @@
 						bind:value={query}
 						placeholder={v.find.placeholder}
 						autocomplete="off"
-						class="{field} w-full"
+						class="{field} w-full placeholder:text-ink-muted"
 					/>
 				</label>
 				{#if needle && !found.length}
@@ -324,7 +324,7 @@
 		<!-- Slots -->
 		<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
 			<h2 class="text-[1.125rem] font-medium">{v.slots.title}</h2>
-			<p class="mt-1 text-[0.9375rem] text-ink-muted">{v.slots.lead}</p>
+			<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{v.slots.lead}</p>
 
 			<ul class="mt-5 flex flex-col divide-y divide-border-subtle">
 				{#each slots as { slot, tickets } (slot.id)}
@@ -378,7 +378,8 @@
 								<button
 									type="button"
 									onclick={() => edit({ kind: 'slot', slot: slot.id })}
-									class="{button} h-9"
+									aria-label="{v.slots.state}: {time(slot.startsAt)}"
+									class={button}
 								>
 									{v.slots.state}
 								</button>
@@ -386,7 +387,10 @@
 									type="button"
 									aria-expanded={isOpen(slot.id)}
 									onclick={() => (expanded[slot.id] = !isOpen(slot.id))}
-									class="{button} h-9"
+									aria-label="{isOpen(slot.id) ? v.slots.hide : v.slots.show}: {time(
+										slot.startsAt
+									)}"
+									class={button}
 								>
 									{isOpen(slot.id) ? v.slots.hide : v.slots.show}
 								</button>
@@ -437,7 +441,8 @@
 												<button
 													type="button"
 													onclick={() => edit({ kind: 'ticket', uid: ticket.uid, slot: slot.id })}
-													class="text-[0.875rem] underline underline-offset-2"
+													aria-label="{a.change}: {ticket.name}"
+													class={button}
 												>
 													{a.change}
 												</button>
@@ -491,7 +496,7 @@
 		<div class="grid gap-4 lg:grid-cols-2">
 			<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
 				<h2 class="text-[1.125rem] font-medium">{v.shift.title}</h2>
-				<p class="mt-1 text-[0.9375rem] text-ink-muted">{v.shift.lead}</p>
+				<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{v.shift.lead}</p>
 				<form onsubmit={submitShift} class="mt-4 flex flex-col gap-3">
 					<div class="flex flex-wrap gap-3">
 						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
@@ -525,7 +530,7 @@
 
 			<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
 				<h2 class="text-[1.125rem] font-medium">{v.generate.title}</h2>
-				<p class="mt-1 text-[0.9375rem] text-ink-muted">{v.generate.lead}</p>
+				<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{v.generate.lead}</p>
 				<form onsubmit={submitGenerate} class="mt-4 flex flex-col gap-3">
 					<div class="grid gap-3 sm:grid-cols-2">
 						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">

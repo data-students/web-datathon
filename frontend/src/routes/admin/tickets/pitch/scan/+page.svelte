@@ -132,7 +132,7 @@
 
 	const skin = (o: Shown['outcome']) =>
 		good(o)
-			? 'bg-teal-700 text-white'
+			? 'bg-success text-white'
 			: same(o)
 				? 'bg-caution text-white'
 				: o === 'offline'
@@ -159,7 +159,7 @@
 		</p>
 		<a
 			href="/admin/tickets/pitch"
-			class="text-[0.875rem] text-white/85 underline underline-offset-2"
+			class="-my-3 inline-flex min-h-11 items-center px-2 text-[0.875rem] text-white/85 underline underline-offset-2"
 		>
 			{s.back}
 		</a>

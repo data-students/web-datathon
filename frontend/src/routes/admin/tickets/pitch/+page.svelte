@@ -317,7 +317,7 @@
 								</h2>
 								<a
 									href="/admin/tickets/pitch/scan?jury={jury.number}"
-									class="inline-flex h-9 items-center gap-2 rounded-md bg-night px-3 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised"
+									class="inline-flex h-10 items-center gap-2 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised"
 								>
 									<Icon name="camera" size="1rem" />
 									{p.queue.scanner}
@@ -367,11 +367,12 @@
 														: [])
 												].join(' · ')}
 											</p>
-											<div class="mt-1 pl-9">
+											<div class="mt-2 pl-9">
 												<button
 													type="button"
 													onclick={() => edit(row.team)}
-													class="text-[0.8125rem] underline underline-offset-2"
+													aria-label="{a.change}: {row.teamName}"
+													class={button}
 												>
 													{a.change}
 												</button>
@@ -450,7 +451,7 @@
 			<!-- Juries -->
 			<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
 				<h2 class="text-[1.125rem] font-medium">{p.juries.title}</h2>
-				<p class="mt-1 text-[0.9375rem] text-ink-muted">
+				<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
 					{schedule.published ? p.juries.leadPublished : p.juries.leadDraft}
 				</p>
 
@@ -478,7 +479,12 @@
 										class="{field} w-32"
 									/>
 								</label>
-								<button type="button" onclick={() => removeJury(jury.number)} class={button}>
+								<button
+									type="button"
+									onclick={() => removeJury(jury.number)}
+									aria-label="{p.juries.remove}: {jury.label || `#${jury.number}`}"
+									class={button}
+								>
 									{p.juries.remove}
 								</button>
 							</li>
@@ -548,7 +554,7 @@
 			{#if !schedule.published}
 				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
 					<h2 class="text-[1.125rem] font-medium">{p.draw.title}</h2>
-					<p class="mt-1 text-[0.9375rem] text-ink-muted">{p.draw.lead}</p>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{p.draw.lead}</p>
 					<form onsubmit={draw} class="mt-5 flex flex-wrap items-end gap-3">
 						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
 							{p.draw.start}
