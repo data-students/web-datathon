@@ -17,6 +17,8 @@
 	import { TicketsError, ticketsSource, type PitchView } from '$lib/tickets/source';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import Icon from '$lib/components/landing/Icon.svelte';
+	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 
 	let { id }: { id?: string } = $props();
 
@@ -113,11 +115,7 @@
 <Card {id} title={p.title}>
 	<div class="flex flex-col gap-7">
 		{#if ticketsSource.mock}
-			<p
-				class="rounded-tile border border-dashed border-black/15 bg-white px-4 py-2.5 text-[0.8125rem] text-slate"
-			>
-				{p.mock}
-			</p>
+			<MockNotice text={p.mock} inset />
 		{/if}
 
 		{#if failed}
@@ -148,17 +146,19 @@
 						     screen reader finishes what it is reading first. -->
 						<div aria-live="polite">
 							{#if turn.ahead === 0}
-								<div class="rounded-tile bg-teal-700 px-5 py-4 text-white">
+								<!-- The one moment that gets a filled band, the same as the VR turn. -->
+								<div class="rounded-tile bg-teal-300 px-5 py-4 text-night">
 									<p class="text-[1.35rem] leading-tight font-semibold">{p.now}</p>
-									<p class="mt-1.5 text-[0.9375rem]">
+									<p class="mt-1.5 text-pretty text-[0.9375rem]">
 										{turn.presenter.isMe ? p.showYou : p.show(turn.presenter.name)}
 									</p>
 								</div>
 							{:else if turn.ahead === 1}
 								<p
-									class="rounded-tile border-2 border-teal-700 px-5 py-4 font-medium text-teal-700"
+									class="flex items-start gap-2.5 text-[1.1rem] leading-snug font-medium text-graphite"
 								>
-									{p.one}
+									<Icon name="arrow-right" size="1.25rem" class="mt-0.5 shrink-0 text-teal-700" />
+									<span class="text-pretty">{p.one}</span>
 								</p>
 							{:else}
 								<p class="text-graphite">{p.ahead(turn.ahead)}</p>
@@ -249,8 +249,9 @@
 							{#if saveNote}
 								<span
 									role={saveNote.ok ? 'status' : 'alert'}
-									class="text-[0.875rem] {saveNote.ok ? 'text-teal-700' : 'text-graphite'}"
+									class="flex items-center gap-1.5 text-[0.875rem] text-graphite"
 								>
+									{#if saveNote.ok}<Icon name="check" size="1rem" class="text-teal-700" />{/if}
 									{saveNote.text}
 								</span>
 							{/if}

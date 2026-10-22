@@ -152,7 +152,7 @@
 
 	const skin = (o: Shown['outcome']) =>
 		good(o)
-			? 'bg-teal-700 text-white'
+			? 'bg-success text-white'
 			: same(o)
 				? 'bg-caution text-white'
 				: o === 'offline'
@@ -177,7 +177,10 @@
 			<span class="font-medium tabular-nums">{tally}</span>
 			{a.scan.tally}
 		</p>
-		<a href="/admin/missions" class="text-[0.875rem] text-white/85 underline underline-offset-2">
+		<a
+			href="/admin/missions"
+			class="-my-3 inline-flex min-h-11 items-center px-2 text-[0.875rem] text-white/85 underline underline-offset-2"
+		>
 			{a.scan.back}
 		</a>
 	</div>
