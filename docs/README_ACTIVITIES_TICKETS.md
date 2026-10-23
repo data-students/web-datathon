@@ -65,14 +65,15 @@ Es autosuficiente: el resto de notas de `docs/` se quedan en local (`.gitignore`
 ### 1.5 Landing
 - Programa del domingo en el panel "Horari" (con su interruptor): 09:00 esmorzar · 12:00 entregas · 13:00 dinar · 14:00–17:00 demos · 17:30 cerimònia.
 
-### 1.6 Base de datos: 3 migraciones, solo añaden
+### 1.6 Base de datos: 4 migraciones, solo añaden
 | Migración | Crea (colecciones vacías) |
 |---|---|
 | `1790000700_data_missions.js` | `mission_scans`, `mission_settings`, `mission_subscriptions`, `mission_notifications` |
 | `1790000800_tickets.js` | `ticket_settings`, `vr_slots`, `vr_tickets`, `pitch_juries`, `pitch_presenters`, `pitch_slots`, `ticket_audit`, `ticket_notifications` |
 | `1790001400_pitch_registrations.js` | `pitch_registrations` |
+| `1790001500_pitch_rounds.js` | `pitch_extra_slots` (segundos turnos). Además, 3 campos opcionales en `pitch_registrations`: `side_challenge`, `sponsor_jury` y `updated_by` |
 
-- No borran, renombran ni cambian el tipo de nada que ya exista.
+- No borran, renombran ni cambian el tipo de nada que ya exista. La única que toca una colección ya creada es la 1500, que añade campos opcionales a `pitch_registrations` (de esta misma rama).
 - Todas las escrituras van por endpoints Go: ninguna regla deja crear filas desde el navegador.
 - Los **índices únicos** son los que hacen seguro tener 450 personas a la vez:
   - asiento por franja y un turno por persona;
@@ -102,7 +103,7 @@ Dónde se encienden:
 
 Orden: **primero el backend y después la web**. Para apagar, al revés.
 
-> `PITCH_ROUNDS_ENABLED` guarda provisionalmente las respuestas en `ticket_settings`, que puede leer cualquier persona con sesión iniciada. No lo enciendas en producción sin aprobar antes su migración propia (`1790001500_pitch_rounds`, todavía sin crear).
+> `PITCH_ROUNDS_ENABLED` guarda provisionalmente las respuestas en `ticket_settings`, que puede leer cualquier persona con sesión iniciada. La migración `1790001500_pitch_rounds` ya existe y las pasa a un sitio que solo ve el staff, pero **el código todavía no la usa**. No lo enciendas en producción hasta que el código lea y escriba ahí.
 
 ---
 
@@ -391,7 +392,7 @@ Si un `--ff-only` falla, **para**: alguien ha subido algo. Nunca `--force` ni `r
 **Quién**: quien tenga SSH al VPS, donde está `deploy/.env`. Desde un portátil no se puede: la BD es un archivo SQLite dentro del servidor.
 
 **Idea**: aplicar solo las migraciones con la imagen nueva y volver a arrancar la imagen vieja.
-- Entran las 13 colecciones vacías; el resto del backend no cambia.
+- Entran las 14 colecciones vacías (y 3 campos opcionales); el resto del backend no cambia.
 - 10–30 s sin servicio: hazlo a una hora tranquila.
 - `migrate up` solo cambia el esquema: no arranca el servidor ni envía correos.
 - Avisa antes a quien tenga acceso al VPS para que nadie actualice mientras tanto.
@@ -423,11 +424,11 @@ for t in $TABLAS; do echo "$t $(sqlite3 antes.db ".dump $t" | sha256sum)"; done 
 docker run --rm -e JWT_SECRET=x -v /root/ensayo:/app/pb_data datathon-nuevo /app/pocketbase migrate up --dir=/app/pb_data
 for t in $TABLAS; do echo "$t $(sqlite3 data.db ".dump $t" | sha256sum)"; done > despues.txt
 diff antes.txt despues.txt && echo "IGUALES: ningún dato existente ha cambiado"
-sqlite3 data.db "select name from _collections order by created desc limit 13"
+sqlite3 data.db "select name from _collections order by created desc limit 14"
 ```
 
 - **El `diff` no debe sacar nada.** Se comparan, fila a fila, todas las tablas que ya existían.
-- **La última línea** debe listar las 13 colecciones nuevas.
+- **La última línea** debe listar las 14 colecciones nuevas.
 
 Comprueba también que **la imagen vieja arranca** sobre la copia migrada. Va en otro puerto y sin `deploy/.env`, así que no hay SMTP ni avisos. En lugar de `<imagen vieja>`, pon la que da `docker images`:
 
@@ -449,7 +450,7 @@ docker compose -f deploy/compose.yaml up -d
 curl https://api.datathon.cat/api/health
 ```
 
-En el panel deben aparecer las 13 colecciones, vacías.
+En el panel deben aparecer las 14 colecciones, vacías.
 
 Para limpiar:
 
