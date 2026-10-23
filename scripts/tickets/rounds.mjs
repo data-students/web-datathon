@@ -145,5 +145,17 @@ const log = (await call('GET', '/api/tickets/audit', undefined, staff)).json.map
 check('the log has the answers, the side challenges and every second turn',
 	['registration_change', 'save_sides', 'turn_side', 'turn_promoted', 'remove_turn'].every((a) => log.includes(a)), j(log.slice(0, 12)));
 
+/* ---------------- Who can read it (pb_migrations/1790001500) ---------------- */
+// The answers and the second turns live in staff-only collections now; nothing
+// of them is left in ticket_settings, which anybody signed in can read.
+r = await call('GET', `/api/collections/ticket_settings/records?filter=${encodeURIComponent("key='pitch_answers' || key='pitch_extra'")}`, undefined, staff);
+check('nothing of the answers or second turns in ticket_settings', r.json?.totalItems === 0, j(r.json));
+const asParticipant = await Promise.all(
+	['pitch_registrations', 'pitch_extra_slots'].map((c) => call('GET', `/api/collections/${c}/records`, undefined, teamToken(5)))
+);
+check('a participant reads no ticket answers and no second turns', asParticipant.every((x) => x.status === 200 && x.json.totalItems === 0), j(asParticipant.map((x) => x.json?.totalItems)));
+const asStaff = await call('GET', '/api/collections/pitch_registrations/records?perPage=200', undefined, staff);
+check('staff read the answers on the ticket rows', asStaff.json?.items?.some((x) => x.side_challenge !== '' && x.updated_by !== ''), j(asStaff.json?.items?.slice(0, 2)));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
