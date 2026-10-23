@@ -172,7 +172,7 @@ func sendMissionReminder(app core.App, to string, mission missionState) error {
 		Mission:   mission.Name,
 		Time:      missionTimeInMadrid(mission.ScheduledAt),
 	}
-	data.Subject = fmt.Sprintf("Data Missions: %s comença en 5 minuts", mission.Name)
+	data.Subject = fmt.Sprintf("Data Missions: %s comença d'aquí a 5 minuts", mission.Name)
 	data.Heading = "Data Missions"
 	data.Preview = fmt.Sprintf("%s comença a les %s.", mission.Name, data.Time)
 	data.ActionLabel = "Obre Data Missions"

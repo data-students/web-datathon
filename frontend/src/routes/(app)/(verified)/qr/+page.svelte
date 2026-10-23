@@ -96,8 +96,6 @@
 						</span>
 					</figcaption>
 				</figure>
-
-				<p class="kicker mt-5 text-slate">{q.always}</p>
 			{:else}
 				<!-- Still loading (or failed): a placeholder mark, marked as one. -->
 				<div

@@ -317,8 +317,7 @@ export const en: Dictionary = {
 
 		logistics: {
 			title: 'Logistics and what comes next',
-			intro:
-				'Want to back young data science talent? Sponsor the event by dropping us an email. And if you have any question, or ideas and suggestions for future projects, we would love to hear them.',
+			intro: 'Where it is, what you will find there and how the weekend goes.',
 			map: {
 				title: 'Map',
 				body: 'Faculty of Mathematics and Statistics (FME-UPC)',
@@ -380,7 +379,7 @@ export const en: Dictionary = {
 			create: {
 				title: 'Create a team',
 				codeLabel: 'Team code',
-				codeHelp: 'This is the code your teammates use to join.',
+				codeHelp: 'Give this code to your teammates so they can join.',
 				copy: 'Copy code',
 				copied: 'Code copied',
 				nameLabel: 'Team name',
@@ -438,8 +437,7 @@ export const en: Dictionary = {
 		qr: {
 			title: 'QR',
 			personal: 'Personal QR',
-			body: 'Our team will ask for this code at the door, at every activity and at the final presentation.',
-			always: 'The same code all weekend',
+			body: 'Show it at the door, at every activity and at the final presentation.',
 			alt: 'Personal QR code for entry control'
 		},
 
@@ -577,7 +575,7 @@ export const en: Dictionary = {
 
 		login: {
 			title: 'Sign up!',
-			lead: 'Use whichever platform suits you. No new password: we only use your email address to get in touch.',
+			lead: 'Sign in with an account you already have, no new password. We only use your email to write to you.',
 			photoAlt: 'Datathon participants working on their laptops in a classroom at the FME',
 			loading: 'Loading your options...',
 			withProvider: (name: string) => `Continue with ${name}`,
@@ -661,7 +659,7 @@ export const en: Dictionary = {
 				what: 'What to do',
 				done: 'Done! It counts towards your level.',
 				open: "It's open. Show your QR to the organisers.",
-				scheduled: (day: string, time: string) => `Opens ${day} at ${time} (Barcelona time).`,
+				scheduled: (day: string, time: string) => `Opens ${day} at ${time}.`,
 				inactive: "It's paused right now. Check back later.",
 				qr: 'Open my QR'
 			},
@@ -749,8 +747,7 @@ export const en: Dictionary = {
 				once: 'One turn per person. You can change your time until your slot starts.',
 				request: 'Give me the first free one',
 				slot: (day: string, from: string, to: string) => `${day}, ${from} to ${to}`,
-				window: (from: string, until: string) =>
-					`Your QR works for the VR from ${from} to ${until}.`,
+				window: (from: string, until: string) => `Come to the VR between ${from} and ${until}.`,
 				prizes: 'This only applies to the VR: it counts towards your level like any other mission.',
 				inMinutes: (n: number) => (n <= 1 ? 'Starts in a minute.' : `Starts in ${n} minutes.`),
 				inHours: (h: number, min: number) => `Starts in ${h} h ${min} min.`,
@@ -775,7 +772,7 @@ export const en: Dictionary = {
 			pitch: {
 				title: 'Final presentation',
 				everyone:
-					'Everyone in the team who presents shows their own QR to the jury: that records who presented and counts for mission 10.',
+					'Everyone who presents shows their own QR to the jury: that is how mission 10 counts for you.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
 				noTurn:
 					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",
@@ -790,9 +787,10 @@ export const en: Dictionary = {
 				show: 'Show the jury your QR codes, one each.',
 				done: 'You have presented. Well done!',
 				unconfirmed:
-					'Awaiting confirmation: the organisers let your turn go ahead, but nobody in the team has had their QR scanned yet.',
-				meScanned: 'Your QR is recorded: you have presented.',
-				meMissing: "Your QR isn't recorded yet. If you presented, show it to the jury.",
+					'Awaiting confirmation: your turn has started, but nobody in the team has had their QR scanned yet.',
+				meScanned: "Done: you're down as having presented.",
+				meMissing:
+					"You're not down as having presented yet. If you have, show your QR to the jury.",
 				skipped: 'The jury skipped your turn. Talk to the organisers.',
 				qr: 'Open my QR',
 				mock: 'Test data: this schedule is made up and not saved anywhere.',

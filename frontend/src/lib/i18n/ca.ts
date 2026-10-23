@@ -168,7 +168,7 @@ export const ca = {
 		contribute: {
 			n: '03',
 			title: 'Vols contribuir?',
-			body: "Vols donar suport al talent jove en ciència de dades? Fes-te patrocinador de l'esdeveniment escrivint-nos un correu. A més, si tens qualsevol dubte o vols proposar-nos idees i suggeriments per a pròxims projectes, ens encantarà escoltar-te.",
+			body: 'Vols donar suport al talent jove en ciència de dades? Escriu-nos i fes-te patrocinador. I si tens dubtes, idees o suggeriments per a pròxims projectes, ens encantarà escoltar-te.',
 			cta: 'Contactar',
 			imageAlt:
 				"Una organitzadora presentant des de l'atril de la Facultat de Matemàtiques i Estadística"
@@ -212,9 +212,9 @@ export const ca = {
 		},
 		form: {
 			title: 'Formulari de contacte',
-			subtitle: "Adreça'ns les teves dades per posar-nos en contacte",
+			subtitle: "Deixa'ns les teves dades i et respondrem",
 			audience: 'A qui vols dirigir-te?',
-			audiencePlaceholder: 'Selecciona la teva Direcció',
+			audiencePlaceholder: 'Tria a qui escrius',
 			audienceOptions: {
 				general: 'Consulta general',
 				sponsors: 'Patrocini',
@@ -349,8 +349,7 @@ export const ca = {
 
 		logistics: {
 			title: 'Full de ruta i logística',
-			intro:
-				"Vols donar suport al talent jove en ciència de dades? Fes-te patrocinador de l'esdeveniment escrivint-nos un correu. I si tens qualsevol dubte o vols proposar-nos idees i suggeriments per a pròxims projectes, ens encantarà escoltar-te.",
+			intro: 'On és, què hi trobaràs i com va el cap de setmana.',
 			map: {
 				title: 'Mapa',
 				body: 'Facultat de Matemàtiques i Estadística (UPC)',
@@ -400,8 +399,8 @@ export const ca = {
 				'Intentarem que els equips entrin sencers, però no ho podem garantir: revisem cada sol·licitud per separat.',
 			status: {
 				title: "Estat de l'equip",
-				none: 'Actualment no formes part de cap equip',
-				badgeNone: 'EQUIP NO ADJUDICAT',
+				none: 'Encara no tens equip',
+				badgeNone: 'SENSE EQUIP',
 				badgeTeam: 'EQUIP FORMAT',
 				badgeSolo: 'PARTICIPACIÓ INDIVIDUAL',
 				next: 'A continuació pots:',
@@ -420,8 +419,7 @@ export const ca = {
 			create: {
 				title: 'Crear equip',
 				codeLabel: "Codi d'equip",
-				codeHelp:
-					"Aquest codi és el que han de fer servir els teus companys per unir-se a l'equip.",
+				codeHelp: "Passa aquest codi als teus companys perquè s'hi uneixin.",
 				copy: 'Copiar codi',
 				copied: 'Codi copiat',
 				nameLabel: "Nom de l'equip",
@@ -485,8 +483,7 @@ export const ca = {
 		qr: {
 			title: 'QR',
 			personal: 'QR personal',
-			body: "El nostre equip et demanarà aquest codi a l'entrada, a cada activitat i a la presentació final.",
-			always: 'És el mateix tot el cap de setmana',
+			body: "Ensenya'l a l'entrada, a cada activitat i a la presentació final.",
 			alt: "Codi QR personal per al control d'accés"
 		},
 
@@ -651,7 +648,7 @@ export const ca = {
 		 */
 		login: {
 			title: 'Inscriu-te!',
-			lead: 'Accedeix de la manera més còmoda a través de les plataformes. Sense contrasenyes noves: només farem servir el teu correu per posar-nos en contacte amb tu.',
+			lead: "Entra amb el compte que ja tens, sense contrasenyes noves. Només farem servir el teu correu per escriure't.",
 			photoAlt: "Participants de la Datathon treballant amb els portàtils en una aula de l'FME",
 			loading: 'Carregant les opcions...',
 			withProvider: (name: string) => `Entra amb ${name}`,
@@ -752,8 +749,7 @@ export const ca = {
 				what: 'Què has de fer',
 				done: 'Feta! Compta per al teu nivell.',
 				open: "Ja hi pots anar. Ensenya el teu QR a l'organització.",
-				scheduled: (day: string, time: string) =>
-					`S'obre ${day} a les ${time} (hora de Barcelona).`,
+				scheduled: (day: string, time: string) => `S'obre ${day} a les ${time}.`,
 				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
 				qr: 'Obre el meu QR'
 			},
@@ -845,7 +841,7 @@ export const ca = {
 				once: "Un sol torn per persona. Pots canviar d'hora fins que comenci la teva franja.",
 				request: "Dona'm la primera lliure",
 				slot: (day: string, from: string, to: string) => `${day}, de ${from} a ${to}`,
-				window: (from: string, until: string) => `El teu QR val per a la VR de ${from} a ${until}.`,
+				window: (from: string, until: string) => `Vine a la VR entre les ${from} i les ${until}.`,
 				prizes: 'Això només afecta la VR: compta per al teu nivell com qualsevol altra missió.',
 				inMinutes: (n: number) =>
 					n <= 1 ? "Comença d'aquí a un minut." : `Comença d'aquí a ${n} minuts.`,
@@ -871,8 +867,7 @@ export const ca = {
 			},
 			pitch: {
 				title: 'Presentació final',
-				everyone:
-					"Cadascú de l'equip que presenti ensenya el seu QR al jurat: així queda registrat qui ha presentat i compta per a la missió 10.",
+				everyone: 'Cadascú que presenti ensenya el seu QR al jurat: així us compta la missió 10.',
 				unpublished:
 					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
 				noTurn:
@@ -888,9 +883,10 @@ export const ca = {
 				show: 'Ensenyeu el QR al jurat, cadascú el seu.',
 				done: 'Ja heu presentat. Bona feina!',
 				unconfirmed:
-					"Pendent de confirmació: l'organització ha donat pas al vostre torn, però encara no s'ha escanejat cap QR de l'equip.",
-				meScanned: 'El teu QR ja està registrat: has presentat.',
-				meMissing: 'El teu QR encara no està registrat. Si has presentat, ensenya-li al jurat.',
+					"Pendent de confirmació: el vostre torn ha començat, però encara no s'ha escanejat cap QR de l'equip.",
+				meScanned: 'Fet: ja consta que has presentat.',
+				meMissing:
+					'Encara no consta que hagis presentat. Si ja ho has fet, ensenya el QR al jurat.',
 				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
 				qr: 'Obre el meu QR',
 				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.',
