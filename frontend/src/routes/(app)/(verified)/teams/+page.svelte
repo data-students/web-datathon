@@ -76,10 +76,10 @@
 	 */
 	const sections = $derived([
 		{ id: 'estat', label: tm.status.title },
-		...(pitchCard ? [{ id: 'presentacio', label: t.portal.tickets.pitch.title }] : []),
 		{ id: 'crear', label: tm.create.title },
 		{ id: 'unir', label: tm.join.title },
-		{ id: 'solitari', label: tm.solo.title }
+		{ id: 'solitari', label: tm.solo.title },
+		...(pitchCard ? [{ id: 'presentacio', label: t.portal.tickets.pitch.title }] : [])
 	]);
 
 	let busy = $state('');
@@ -307,11 +307,6 @@
 		{/if}
 	</Card>
 
-	<!-- 1b. The final presentation, for a team, once Turns is switched on. -->
-	{#if pitchCard}
-		<PitchTurn id="presentacio" />
-	{/if}
-
 	<!--
 		The routes not taken stay on the page, closed, with the reason.
 
@@ -402,4 +397,10 @@
 			</div>
 		{/if}
 	</Card>
+
+	<!-- 5. The final presentation, for a team, once Turns is switched on. Last,
+	     as the closing act of the weekend; the section list reaches it. -->
+	{#if pitchCard}
+		<PitchTurn id="presentacio" />
+	{/if}
 </PortalShell>
