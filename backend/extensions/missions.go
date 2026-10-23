@@ -30,8 +30,9 @@ func registerMissions(app *pocketbase.PocketBase) {
 }
 
 // qrTokenUser reads the participant out of an entry QR, checking the signature
-// and the expiry exactly as confirmAttendance in apis.go does. The missions
-// reuse that QR so a participant has one code for the whole weekend.
+// exactly as confirmAttendance in apis.go does. The missions reuse that QR so a
+// participant has one code for the whole weekend. It has no expiry; a code
+// minted before that change still carries one, and it is still honoured.
 func qrTokenUser(token string) (string, bool) {
 	if len(jwtSecret) == 0 {
 		return "", false

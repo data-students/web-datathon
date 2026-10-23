@@ -141,7 +141,7 @@ export const admin = {
 		already: 'Already scanned',
 		alreadyAt: 'Checked in at {time}',
 		invalid: 'Not a valid code',
-		invalidBody: 'Expired or from somewhere else. Ask them to reopen their QR.',
+		invalidBody: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 		expired: 'Code expired',
 		offline: 'No connection',
 		offlineBody: 'The check-in was not recorded. Try again.',
@@ -199,7 +199,7 @@ export const admin = {
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
 			'not-earned': 'The first level takes 4 missions.',
 			closed: 'It opens at {time} (Barcelona). Open it by hand under Prize stand in Data Missions.',
-			invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
+			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 			offline: 'Nothing was recorded. Try again.',
 			'no-ticket':
 				'They need to ask for a turn in Data Missions first. Staff can sort it out in Turns.',
@@ -420,7 +420,7 @@ export const admin = {
 				skipped: 'Put them back in the queue from Turns if they should present.',
 				'forced-off': 'Staff put this team on hold. Change it in Turns.',
 				'not-published': 'Publish the order in Turns first.',
-				invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
+				invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 				offline: 'Nothing was recorded. Try again.'
 			}
 		},

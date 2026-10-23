@@ -28,24 +28,28 @@ func RegisterAPIRoutes(app core.App) {
 	})
 }
 
-// generateQRToken issues a 15-minute JWT for the authenticated user to display as a QR code.
+// generateQRToken issues the participant's QR: a signed id with no expiry, the
+// same code all weekend at the door, the missions and the jury. Nothing in it
+// changes between calls, so it is the same token every time. What keeps it safe
+// is checked on every scan: the signature, the participant still verified, one
+// record per person and activity (unique indexes), and the name read back by
+// staff. Changing JWT_SECRET invalidates every code at once.
 func generateQRToken(re *core.RequestEvent) error {
 	// The QR is the ticket, so only somebody with a place gets one.
 	if re.Auth.GetString("status") != StatusVerified {
 		return re.ForbiddenError("Only verified participants have an entry QR", nil)
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"uid": re.Auth.Id,
-		"exp": time.Now().Add(15 * time.Minute).Unix(),
-	})
-
-	signed, err := token.SignedString(jwtSecret)
+	signed, err := qrToken(re.Auth.Id)
 	if err != nil {
 		return re.InternalServerError("Could not generate token", err)
 	}
 
 	return re.JSON(http.StatusOK, map[string]string{"token": signed})
+}
+
+func qrToken(uid string) (string, error) {
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"uid": uid}).SignedString(jwtSecret)
 }
 
 // attendeeName is who the scanner just admitted.
@@ -85,9 +89,9 @@ func confirmAttendance(re *core.RequestEvent) error {
 		return re.ForbiddenError("Invalid or expired token", nil)
 	}
 
-	// Checked again at the door, not only when the QR was issued: a token lives
-	// for fifteen minutes, and a decision can be reversed inside them. The
-	// scanner reads any 403 as "do not let this person in", which is the point.
+	// Checked again at the door, not only when the QR was issued: the code does
+	// not expire, and a decision can be reversed after it. The scanner reads
+	// any 403 as "do not let this person in", which is the point.
 	attendee, err := re.App.FindRecordById("users", userID)
 	if err != nil || attendee.GetString("status") != StatusVerified {
 		return re.ForbiddenError("This participant is not verified", nil)

@@ -439,12 +439,8 @@ export const ca = {
 		qr: {
 			title: 'QR',
 			personal: 'QR personal',
-			body: "El nostre equip et demanarà aquest codi a l'entrada.",
-			generate: 'Generar el QR',
-			regenerate: 'Generar-ne un de nou',
-			expiresIn: (minutes: number) => `Caduca d'aquí a ${minutes} min`,
-			renews: 'Es renova sol mentre tinguis aquesta pàgina oberta.',
-			expired: 'El codi ha caducat',
+			body: "El nostre equip et demanarà aquest codi a l'entrada, a cada activitat i a la presentació final.",
+			always: 'És el mateix tot el cap de setmana',
 			alt: "Codi QR personal per al control d'accés"
 		},
 
