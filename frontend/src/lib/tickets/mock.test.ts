@@ -444,6 +444,39 @@ test('any member changes the challenge until it closes; then staff can reopen it
 	assert.equal((await admin.audit())[0].action, 'challenge_off');
 });
 
+test("changing the challenge from A to B moves the turn to B's jury, and it is logged", async () => {
+	const { source, admin } = scene();
+	// The scene's order is out: the team is 4th in jury 1, which hears c1 (A).
+	assert.equal((await source.pitch()).turn?.jury, 1);
+	await admin.setChallengePick('on', 'arreglar un equip');
+
+	const view = await source.pickChallenge('c2');
+	assert.equal(view.challenge?.current, 'c2');
+	assert.equal(view.turn?.jury, 2, 'jury 2 hears c2 (B)');
+	const rows = (await admin.pitchSchedule()).rows;
+	const mine = rows.find((r) => r.team === 'mock-team');
+	assert.deepEqual([mine?.jury, mine?.position, mine?.challenge], [2, 4, 'Challenge B']);
+	assert.deepEqual(
+		rows.filter((r) => r.jury === 1).map((r) => r.position),
+		[1, 2, 3],
+		'jury 1 closes the gap'
+	);
+	const [follow, pick] = await admin.audit();
+	assert.equal(follow.action, 'challenge_follow');
+	assert.equal(pick.action, 'challenge_pick');
+
+	// Back to A: back to jury 1, at the end. A rebalance still works afterwards.
+	assert.equal((await source.pickChallenge('c1')).turn?.jury, 1);
+	await admin.rebalancePitch(
+		[
+			{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['c1'] },
+			{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['c2'] },
+			{ number: 3, label: 'Jurat 3', room: 'A3', challenges: ['c3'] }
+		],
+		'un jurat més'
+	);
+});
+
 test('signing up to present: closed outside its hours, staff can open it, and the draw needs it', async () => {
 	const { source, admin, unpublish } = scene();
 	let view = await source.pitch();

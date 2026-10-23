@@ -2,7 +2,10 @@ package extensions
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -122,6 +125,69 @@ func pickChallenge(re *core.RequestEvent) error {
 		return re.InternalServerError("Could not save the challenge", err)
 	}
 	return pitchMe(re)
+}
+
+// registerChallengeFollow keeps a team's drawn turn in the jury that hears its
+// challenge. Without it, a team whose challenge changed after the draw — staff
+// fixing it on the team, or a member while staff kept the choice open — kept
+// its turn in the old challenge's queue: the card sent it to the wrong room,
+// that room's scanner was the only one that found it, and a rebalance refused
+// to move the challenge. On the model hook, so every path that saves a team
+// (pickChallenge, a staff PATCH, the dashboard) goes through it, and in the
+// same transaction as the save: both happen, or neither.
+func registerChallengeFollow(app core.App) {
+	app.OnRecordUpdate("teams").BindFunc(func(e *core.RecordEvent) error {
+		before := e.Record.Original().GetString("challenge")
+		if before == e.Record.GetString("challenge") {
+			return e.Next()
+		}
+		save := func(tx core.App) error {
+			e.App = tx
+			if err := e.Next(); err != nil {
+				return err
+			}
+			return followChallenge(tx, e.Record, before)
+		}
+		if e.App.IsTransactional() {
+			return save(e.App)
+		}
+		return e.App.RunInTransaction(save)
+	})
+}
+
+// followChallenge moves the team's pending turn to the end of the jury that
+// hears its new challenge (challengeFollowJury), and logs it with no actor:
+// the change of challenge is logged by whoever made it.
+func followChallenge(tx core.App, team *core.Record, before string) error {
+	rows, slots, err := loadPitchSlots(tx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(slots, func(s pitchSlot) bool { return s.Team == team.Id })
+	if i < 0 {
+		return nil
+	}
+	juries, err := loadJuries(tx)
+	if err != nil {
+		return err
+	}
+	jury := challengeFollowJury(&slots[i], juries, team.GetString("challenge"))
+	if jury == 0 {
+		return nil
+	}
+	settings := loadPitchSettings(tx)
+	startAt, _ := time.Parse(time.RFC3339, settings.StartAt)
+	after := movePitchSlot(slots, team.Id, jury, math.MaxInt32, settings.MinutesPerTeam, startAt)
+	if err := savePitchSlots(tx, rows, slots, after); err != nil {
+		return err
+	}
+	j := slices.IndexFunc(after, func(s pitchSlot) bool { return s.Team == team.Id })
+	return writeAudit(tx, auditEntry{
+		Action: "challenge_follow", TargetType: "pitch_slot", TargetID: team.Id,
+		TargetLabel: teamName(team),
+		Reason:      fmt.Sprintf("challenge %s → %s: jury %d → %d", before, team.GetString("challenge"), slots[i].Jury, jury),
+		Before:      slots[i], After: after[j],
+	})
 }
 
 // windowSwitch is the staff side of a window: close it early, keep it open, or

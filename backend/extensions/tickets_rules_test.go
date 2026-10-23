@@ -1095,3 +1095,30 @@ func TestPitchScheduleAtTheEventSize(t *testing.T) {
 		t.Errorf("a turn is 5 minutes plus 1 to change over, got %d", pitchMinutesPerTeam)
 	}
 }
+
+func TestChallengeFollowJury(t *testing.T) {
+	juries := []pitchJury{
+		{Number: 1, Challenges: []string{"c1"}},
+		{Number: 2, Challenges: []string{"c2", "c3"}},
+	}
+	at := func(jury int, status string) *pitchSlot {
+		return &pitchSlot{Team: "a", Jury: jury, Position: 2, Status: status}
+	}
+	cases := []struct {
+		name      string
+		slot      *pitchSlot
+		challenge string
+		want      int
+	}{
+		{"pending: moves", at(1, pitchPending), "c2", 2},
+		{"same jury: stays", at(2, pitchPending), "c3", 0},
+		{"presented: history", at(1, pitchDone), "c2", 0},
+		{"no jury hears it", at(1, pitchPending), "c9", 0},
+		{"no turn yet", nil, "c2", 0},
+	}
+	for _, c := range cases {
+		if got := challengeFollowJury(c.slot, juries, c.challenge); got != c.want {
+			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
+		}
+	}
+}

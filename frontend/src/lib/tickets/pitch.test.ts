@@ -6,6 +6,7 @@ import {
 	PITCH_START,
 	ahead,
 	appendToQueue,
+	challengeFollowJury,
 	decidePitchScan,
 	due,
 	estimatedAt,
@@ -567,4 +568,17 @@ test("a team's turns: when each started or is now expected; skipped ones do not 
 		turnTimes(main, [extraSlot('t', 4, 1, { status: 'skipped' })], 't', now, 8).map((x) => x.jury),
 		[1]
 	);
+});
+
+test('a team that changes challenge after the draw: its turn follows it to the new jury', () => {
+	// c1 is jury 1's, c2 and c3 jury 2's.
+	assert.equal(challengeFollowJury(slot('a', 1, 2), juries, 'c2'), 2, 'pending: moves');
+	assert.equal(challengeFollowJury(slot('a', 2, 2), juries, 'c3'), null, 'same jury: stays');
+	assert.equal(
+		challengeFollowJury(slot('a', 1, 2, { status: 'done' }), juries, 'c2'),
+		null,
+		'presented: history'
+	);
+	assert.equal(challengeFollowJury(slot('a', 1, 2), juries, 'c9'), null, 'no jury hears it');
+	assert.equal(challengeFollowJury(undefined, juries, 'c2'), null, 'no turn yet');
 });
