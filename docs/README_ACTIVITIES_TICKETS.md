@@ -25,10 +25,10 @@ Es autosuficiente: el resto de notas de `docs/` se quedan en local (`.gitignore`
 | 1 | Lucía | Pruebas automáticas y a mano en local | §4 |
 | 2 | Lucía | Push de la rama (crea una preview, no toca producción) | §5.1, paso 1 |
 | 3 | Revisor/a | Revisar el código (sobre todo las migraciones y `backend/extensions/tickets*.go` y `missions*.go`) y repetir las pruebas de §4.2 en su máquina | §4 |
-| 4 | Revisor/a | Si todo está bien: llevar la rama a `dev` y mirar la preview de `dev` **con los interruptores apagados** | §5.1, paso 2 |
+| 4 | Revisor/a | Si todo está bien: llevar la rama a `dev` y mirar la preview de `dev` **con los 4 interruptores de la web apagados** en Cloudflare *Preview* (§0.3). La preview usa la BD de producción: no escribir nada | §5.1, paso 2 |
 | 5 | Admin del VPS | Copia, ensayo y migración, **solo después de §0.2** | §5.3 |
-| 6 | Admin del VPS + Lucía | `dev` → `main` y backend actualizado a la vez, todo apagado | §5.1, paso 3, y §5.4 |
-| 7 | Lucía | Cargar datos y encender poco a poco | §5.5 y §5.6 |
+| 6 | Admin del VPS + Lucía | `dev` → `main` y backend actualizado a la vez. **Los 9 interruptores apagados**: los 4 de la web sin poner (o `false`) en Cloudflare *Production*, y los 5 del backend sin poner (o `false`) en `deploy/.env` (§0.3) | §5.1, paso 3, y §5.4 |
+| 7 | Lucía + Admin del VPS | Cargar datos y encender **uno a uno, en el orden de §0.3** | §5.5 y §5.6 |
 
 Si en el paso 3 o 4 algo falla, se para ahí. La rama vuelve a Lucía y producción no se toca.
 
@@ -42,6 +42,43 @@ Si en el paso 3 o 4 algo falla, se para ahí. La rama vuelve a Lucía y producci
 - [ ] Visto bueno de Lucía por escrito.
 
 Aunque todo eso esté hecho, **`PITCH_ROUNDS_ENABLED` se queda apagado**. La migración `1790001500` existe, pero el código todavía guarda las respuestas en `ticket_settings` (§2).
+
+### 0.3 Los interruptores: cuáles son, quién los toca y en qué orden
+
+Son 9 y todos empiezan **apagados**. Apagado = la variable no está puesta o vale `false` (o, en `DISCORD_WEBHOOK_URL`, está vacía).
+- **Web (4)**: `PUBLIC_SCHEDULE_ENABLED`, `PUBLIC_MISSIONS_ENABLED`, `PUBLIC_TICKETS_ENABLED`, `PUBLIC_PITCH_ROUNDS_ENABLED`.
+- **Backend (5)**: `TICKETS_ENABLED`, `TICKETS_NOTIFY_ENABLED`, `MISSIONS_NOTIFY_ENABLED`, `PITCH_ROUNDS_ENABLED`, `DISCORD_WEBHOOK_URL`.
+- Además, dos modos de prueba que acompañan a los avisos: `TICKETS_NOTIFY_DRY_RUN` y `MISSIONS_NOTIFY_DRY_RUN`. Encendidos, los avisos solo se escriben en el log.
+
+**Dónde se tocan:**
+- **Los 4 de la web** (`PUBLIC_*`): Cloudflare → *Workers & Pages* → el proyecto → *Settings* → *Variables and Secrets*, en **Production** (www.datathon.cat) o **Preview** (`*.pages.dev`). Se leen al compilar: después de cambiar uno, hay que redesplegar (*Deployments* → el último → *Retry deployment*).
+- **Los 5 del backend**: el archivo `deploy/.env` del VPS. Después de cambiar uno, en `/opt/datathon`: `docker compose -f deploy/compose.yaml up -d` (unos segundos sin servicio).
+
+**Orden para encender** (para apagar, al revés):
+
+| Orden | Interruptor | Lado | Qué enciende | Quién | Cuándo | Para apagarlo |
+|---|---|---|---|---|---|---|
+| 1 | `PUBLIC_SCHEDULE_ENABLED=true` | web | Programa del domingo en la landing | Lucía (Cloudflare) | Cuando las horas estén cerradas | Quitarla + redeploy |
+| 2 | `TICKETS_ENABLED=true` | backend | Rutas de VR y presentaciones (sin él no existe ninguna) | Admin VPS | Día antes, **antes** que el 4 | Quitarla + `up -d` (los datos se quedan) |
+| 3 | `PUBLIC_MISSIONS_ENABLED=true` | web | Pestaña y pantallas de staff de Data Missions | Lucía (Cloudflare) | Día antes, con el texto legal publicado | Quitarla + redeploy |
+| 4 | `PUBLIC_TICKETS_ENABLED=true` | web | Pantallas de VR y la tarjeta de presentación | Lucía (Cloudflare) | Día antes, **después** del 2 | Quitarla + redeploy |
+| 5 | `TICKETS_NOTIFY_ENABLED=true` con `TICKETS_NOTIFY_DRY_RUN=true` | backend | Correos de presentaciones, primero solo al log | Admin VPS | Día antes | Quitarlas + `up -d` |
+| 6 | Quitar `TICKETS_NOTIFY_DRY_RUN` | backend | Los correos salen de verdad | Admin VPS, con el visto bueno de Lucía tras mirar el log | Antes de publicar el orden el domingo | Volver a ponerla o quitar la 5 |
+| — | `MISSIONS_NOTIFY_ENABLED` (+ `MISSIONS_NOTIFY_DRY_RUN`) | backend | Recordatorios de misiones por correo | Admin VPS | **Opcional**, el mismo proceso que el 5 y el 6 | Quitarla + `up -d` |
+| — | `PITCH_ROUNDS_ENABLED` | backend | Ticket con side challenge y segundos turnos | — | **No encender** hasta que el código use la migración `1790001500` | — |
+| — | `PUBLIC_PITCH_ROUNDS_ENABLED` | web | Solo cambia los datos inventados (`mock`) | — | **Nunca en producción** | — |
+
+**Prohibido**:
+- poner `true` en las variables de **Preview**: escribiría en la BD de producción desde una URL pública. Como mucho, `mock`;
+- poner `DISCORD_WEBHOOK_URL` sin haberlo decidido: publica un mensaje por cada misión en el canal.
+
+Cómo comprobar que están apagados:
+- **Web**: en Cloudflare, ninguna de las 4 aparece (o vale `false`) en Production ni en Preview.
+- **Backend**: en el VPS, ejecuta lo de abajo. Debe salir vacío o con `=false`. Y al arrancar, el log dice `tickets: off` y `missions: reminders off`.
+
+  ```bash
+  grep -E 'TICKETS_|MISSIONS_NOTIFY|PITCH_ROUNDS|DISCORD' deploy/.env
+  ```
 
 ---
 
