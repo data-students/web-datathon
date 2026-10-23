@@ -1,6 +1,7 @@
 package extensions
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -316,6 +317,11 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 		}
 	}
 
+	rounds := pitchRoundsEnabled()
+	answers := map[string]pitchAnswer{}
+	if rounds {
+		answers = loadPitchAnswers(app)
+	}
 	rows := make([]map[string]any, 0, len(slots))
 	for _, s := range slots {
 		team := teams[s.Team]
@@ -347,6 +353,8 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 			"overdue":     overdue,
 			"manual":      s.Manual,
 			"startedAt":   isoOrNil(s.StartedAt),
+			"side":        sideOrNil(answers[s.Team].Side),
+			"sponsor":     answers[s.Team].Sponsor,
 		})
 	}
 	excluded := make([]map[string]string, 0, len(settings.Excluded))
@@ -361,8 +369,16 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 	for _, j := range juries {
 		juryList = append(juryList, juryJSON(j))
 	}
+	sideList := []sideChallenge{}
+	if rounds {
+		sideList = loadSideChallenges(app)
+	}
 	return map[string]any{
 		"published":      settings.Published,
+		"draft":          settings.Draft,
+		"seed":           lastDrawSeed(app),
+		"rounds":         rounds,
+		"sides":          sideList,
 		"juries":         juryList,
 		"challenges":     challenges,
 		"minutesPerTeam": settings.MinutesPerTeam,
@@ -384,6 +400,13 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 			"registered": registered,
 		},
 	}, nil
+}
+
+func sideOrNil(side string) any {
+	if side == "" {
+		return nil
+	}
+	return side
 }
 
 func pitchScheduleRoute(re *core.RequestEvent) error {
@@ -481,10 +504,38 @@ func pitchSaveJuries(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, map[string]bool{"ok": true})
 }
 
+// lastDrawSeed is the seed of the latest draft, from the log: the settings row
+// is readable by participants, the log only by staff.
+func lastDrawSeed(app core.App) any {
+	rows, err := app.FindRecordsByFilter("ticket_audit", "action = 'generate'", "-created", 1, 0)
+	if err != nil || len(rows) == 0 {
+		return nil
+	}
+	var after struct {
+		Seed *uint32 `json:"seed"`
+	}
+	if raw := rows[0].GetString("after"); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &after)
+	}
+	if after.Seed == nil {
+		return nil
+	}
+	return *after.Seed
+}
+
+// draftChanged: the screen saw another draft than the one there is now.
+func draftChanged(seen *int, settings pitchSettings) bool {
+	return seen != nil && *seen != settings.Draft
+}
+
 func pitchGenerate(re *core.RequestEvent) error {
 	var body struct {
 		StartAt        string `json:"startAt"`
 		MinutesPerTeam int    `json:"minutesPerTeam"`
+		// Replays an earlier draw; without it, a new random one.
+		Seed *uint32 `json:"seed"`
+		// The draft this screen showed.
+		Draft *int `json:"draft"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
@@ -496,6 +547,20 @@ func pitchGenerate(re *core.RequestEvent) error {
 	settings := loadPitchSettings(re.App)
 	if settings.Published {
 		return refuse(re, "published")
+	}
+	if draftChanged(body.Draft, settings) {
+		return refuse(re, "changed")
+	}
+	seed := cryptoSeed()
+	if body.Seed != nil {
+		seed = *body.Seed
+	}
+	rounds := pitchRoundsEnabled()
+	answers := map[string]pitchAnswer{}
+	sides := []sideChallenge{}
+	if rounds {
+		answers = loadPitchAnswers(re.App)
+		sides = loadSideChallenges(re.App)
 	}
 	juries, err := loadJuries(re.App)
 	if err != nil {
@@ -516,13 +581,29 @@ func pitchGenerate(re *core.RequestEvent) error {
 		for _, m := range teamMembers(t) {
 			members = append(members, pitchMember{UID: m, CheckedIn: checkedIn(re.App, m)})
 		}
-		teams = append(teams, pitchTeam{
+		team := pitchTeam{
 			ID: t.Id, Challenge: t.GetString("challenge"), Registered: signedUp[t.Id], Members: members,
-		})
+		}
+		if answer, ok := answers[t.Id]; ok && rounds {
+			team.Request = &answer.pitchRequest
+		}
+		teams = append(teams, team)
 	}
-	slots, excluded := generatePitchSchedule(teams, juries, startAt, body.MinutesPerTeam, cryptoIntN)
+	slots, excluded := generatePitchSchedule(teams, juries, startAt, body.MinutesPerTeam, seededIntN(seed), sides)
 
+	refusal := ""
 	err = re.App.RunInTransaction(func(tx core.App) error {
+		// Checked again inside: two staff drawing at once, the second one is told.
+		current := loadPitchSettings(tx)
+		if current.Published {
+			refusal = "published"
+			return nil
+		}
+		if draftChanged(body.Draft, current) {
+			refusal = "changed"
+			return nil
+		}
+		settings = current
 		old, err := tx.FindAllRecords("pitch_slots")
 		if err != nil {
 			return err
@@ -551,14 +632,21 @@ func pitchGenerate(re *core.RequestEvent) error {
 		settings.StartAt = iso(startAt)
 		settings.MinutesPerTeam = body.MinutesPerTeam
 		settings.Excluded = excluded
+		settings.Draft++
 		if err := saveSetting(tx, "pitch", settings); err != nil {
 			return err
 		}
 		return writeAudit(tx, auditEntry{
 			Admin: re.Auth.Id, Action: "generate", TargetType: "pitch_slot", TargetID: "*",
-			Reason: "order drawn", After: map[string]any{"startAt": settings.StartAt, "minutesPerTeam": body.MinutesPerTeam, "teams": len(slots)},
+			Reason: "order drawn", After: map[string]any{
+				"startAt": settings.StartAt, "minutesPerTeam": body.MinutesPerTeam, "teams": len(slots),
+				"seed": seed, "draft": settings.Draft, "rounds": rounds,
+			},
 		})
 	})
+	if refusal != "" {
+		return refuse(re, refusal)
+	}
 	if err != nil {
 		return re.InternalServerError("Could not draw the order", err)
 	}
@@ -568,6 +656,13 @@ func pitchGenerate(re *core.RequestEvent) error {
 // pitchPublish makes the order visible to the teams, and — only with
 // TICKETS_NOTIFY_ENABLED — tells each of them their jury and time by email.
 func pitchPublish(re *core.RequestEvent) error {
+	var body struct {
+		// The draft this screen showed; left out, whatever is there is published.
+		Draft *int `json:"draft"`
+	}
+	if err := re.BindBody(&body); err != nil {
+		return re.BadRequestError("Invalid body", err)
+	}
 	_, slots, err := loadPitchSlots(re.App)
 	if err != nil {
 		return re.InternalServerError("Could not load the schedule", err)
@@ -575,8 +670,13 @@ func pitchPublish(re *core.RequestEvent) error {
 	if len(slots) == 0 {
 		return refuse(re, "empty")
 	}
+	refusal := ""
 	err = re.App.RunInTransaction(func(tx core.App) error {
 		settings := loadPitchSettings(tx)
+		if draftChanged(body.Draft, settings) {
+			refusal = "changed"
+			return nil
+		}
 		settings.Published = true
 		if err := saveSetting(tx, "pitch", settings); err != nil {
 			return err
@@ -585,6 +685,9 @@ func pitchPublish(re *core.RequestEvent) error {
 			Admin: re.Auth.Id, Action: "publish", TargetType: "pitch_slot", TargetID: "*", Reason: "order published",
 		})
 	})
+	if refusal != "" {
+		return refuse(re, refusal)
+	}
 	if err != nil {
 		return re.InternalServerError("Could not publish", err)
 	}
@@ -767,6 +870,8 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		Reason   string `json:"reason"`
 		// What the panel showed; without it the change applies as it always did.
 		Expect *seen `json:"expect"`
+		// The draft the panel showed, before the order is published.
+		Draft *int `json:"draft"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
@@ -785,6 +890,59 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 			return err
 		}
 		before = slots
+		current := loadPitchSettings(tx)
+		if !current.Published && draftChanged(body.Draft, current) {
+			return errChanged
+		}
+		if body.Action == "add" {
+			// A team left out of the draw, put in by hand at the end of a jury
+			// before the order is out (docs/PLAN_DIA_D_V2.md §3.1).
+			switch {
+			case current.Published:
+				refusal = "published"
+				return nil
+			case slices.ContainsFunc(slots, func(s pitchSlot) bool { return s.Team == body.Team }):
+				refusal = "already-scheduled"
+				return nil
+			}
+			team, err := tx.FindRecordById("teams", body.Team)
+			if err != nil {
+				return errNotFound
+			}
+			juries, err := loadJuries(tx)
+			if err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(juries, func(j pitchJury) bool { return j.Number == body.Jury }) {
+				refusal = "no-jury"
+				return nil
+			}
+			added := appendPitchSlot(slots, body.Team, body.Jury, current.MinutesPerTeam, startAt)
+			s := added[len(added)-1]
+			collection, err := tx.FindCollectionByNameOrId("pitch_slots")
+			if err != nil {
+				return err
+			}
+			row := core.NewRecord(collection)
+			row.Set("team", s.Team)
+			row.Set("jury", s.Jury)
+			row.Set("position", s.Position)
+			row.Set("scheduled_at", s.ScheduledAt)
+			row.Set("status", s.Status)
+			row.Set("manual", s.Manual)
+			if err := tx.Save(row); err != nil {
+				return err
+			}
+			// Off the left-out list: it has a turn now.
+			current.Excluded = slices.DeleteFunc(current.Excluded, func(e pitchExclusion) bool { return e.Team == body.Team })
+			if err := saveSetting(tx, "pitch", current); err != nil {
+				return err
+			}
+			return writeAudit(tx, auditEntry{
+				Admin: re.Auth.Id, Action: "add", TargetType: "pitch_slot", TargetID: body.Team,
+				TargetLabel: teamName(team), Reason: body.Reason, After: s,
+			})
+		}
 		i := slices.IndexFunc(slots, func(s pitchSlot) bool { return s.Team == body.Team })
 		if i < 0 {
 			return errNotFound

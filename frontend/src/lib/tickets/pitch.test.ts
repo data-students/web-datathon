@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
 	PITCH_START,
 	ahead,
+	appendToQueue,
 	decidePitchScan,
 	due,
 	estimatedAt,
@@ -15,6 +16,7 @@ import {
 	pitchSlotChanged,
 	queueAlerts,
 	rebalance,
+	seededIntN,
 	requestChanged,
 	requestProblem,
 	shuffle,
@@ -412,4 +414,70 @@ test('a ticket changed by another member since the screen loaded is refused', ()
 	const none = { registered: false, side: null, sponsor: false };
 	assert.equal(requestChanged(none, { registered: false, request: null }), false);
 	assert.equal(requestChanged(none, same), true);
+});
+
+test('a seed replays its draw, the same numbers the server draws', () => {
+	const r = seededIntN(42);
+	assert.deepEqual(
+		[1000, 1000, 1000, 1000, 7, 129].map((n) => r(n)),
+		[601, 448, 852, 669, 1, 67]
+	);
+	const z = seededIntN(0);
+	assert.deepEqual(
+		[1000, 1000, 1000].map((n) => z(n)),
+		[266, 0, 223]
+	);
+	const top = seededIntN(4294967295);
+	assert.deepEqual(
+		[1000, 1000, 1000].map((n) => top(n)),
+		[896, 189, 715]
+	);
+});
+
+test('inside a jury: side challenges first, one group each, then the sponsors, then the rest', () => {
+	const asked = (id: string, side: string | null, sponsor: boolean): PitchTeam => ({
+		...team(id, 'c1'),
+		request: { side, sponsor }
+	});
+	const teams = [
+		asked('a', null, false),
+		asked('b', null, true),
+		asked('c', 'tinybird', false),
+		asked('d', 'tukey', true),
+		asked('e', null, false),
+		asked('f', 'tukey', false),
+		asked('g', null, true)
+	];
+	const sides = [
+		{ id: 'tukey', name: 'FME Tukey', jury: 4 },
+		{ id: 'tinybird', name: 'Tinybird', jury: 5 }
+	];
+	const input = {
+		teams,
+		juries: [{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['c1'] }],
+		startAt: '2026-11-15T14:00:00+01:00',
+		minutesPerTeam: 6,
+		sides
+	};
+	const order = (seed: number) =>
+		generateSchedule({ ...input, intn: seededIntN(seed) }).slots.map((s) => s.team);
+	assert.deepEqual(order(7), ['f', 'd', 'c', 'g', 'b', 'a', 'e']);
+	assert.deepEqual(order(7), order(7), 'the same seed, the same order');
+	// Without answers (rounds off) it is one block, drawn as before.
+	const plain = teams.map(({ request: _, ...t }) => t);
+	assert.deepEqual(
+		generateSchedule({ ...input, teams: plain, intn: draw(0) }).slots.map((s) => s.team),
+		generateSchedule({ ...input, teams: plain, sides: [], intn: draw(0) }).slots.map((s) => s.team)
+	);
+});
+
+test('a team added by hand goes at the end of its jury, one turn after the last', () => {
+	const slots = [slot('a', 1, 1), slot('b', 1, 2), slot('x', 2, 1)];
+	const after = appendToQueue(slots, 'late', 1, 6, '2026-11-15T14:00:00+01:00');
+	const late = after.find((s) => s.team === 'late')!;
+	assert.equal(late.position, 3);
+	assert.equal(Date.parse(late.scheduledAt) - Date.parse(slots[0].scheduledAt), 2 * 6 * 60_000);
+	const alone = appendToQueue([], 'late', 3, 6, '2026-11-15T14:00:00+01:00')[0];
+	assert.equal(alone.scheduledAt, '2026-11-15T13:00:00.000Z');
+	assert.equal(alone.position, 1);
 });

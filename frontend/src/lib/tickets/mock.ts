@@ -40,6 +40,7 @@ import {
 	PITCH_ON_TIME_TOLERANCE_MINUTES,
 	SIDE_CHALLENGES,
 	ahead,
+	appendToQueue,
 	decidePitchScan,
 	estimatedAt,
 	overdue,
@@ -50,6 +51,7 @@ import {
 	pitchSlotChanged,
 	requestChanged,
 	requestProblem,
+	seededIntN,
 	windowOpen,
 	type Exclusion,
 	type IntN,
@@ -123,7 +125,8 @@ export interface MockOptions {
 
 export function createTicketsMock(options: MockOptions = {}) {
 	const now = options.now ?? (() => new Date());
-	const intn: IntN = options.intn ?? ((n) => Math.floor(Math.random() * n));
+	// A fixed draw for the tests; otherwise every draft is drawn from a seed.
+	const fixedIntn: IntN | undefined = options.intn;
 	const vrMissionStatus = options.vrMissionStatus ?? (() => 'open');
 	const rounds = options.rounds ?? false;
 	const opened = now().getTime();
@@ -399,6 +402,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 	const pitchStart = Math.floor(opened / MINUTE) * MINUTE - (2 * minutesPerTeam + 4) * MINUTE;
 	let excluded: Exclusion[] = [];
 	let published = true;
+	/** Every draw adds one; a screen showing an older one is told `changed`. */
+	let draft = 0;
+	let drawSeed: number | null = null;
 	let autoAdvance = false;
 	/** Who has presented: the members whose QR a jury scanned (their mission 10). */
 	const presentedBy = new Set<string>();
@@ -611,6 +617,10 @@ export function createTicketsMock(options: MockOptions = {}) {
 			: new Map<string, number>();
 		return {
 			published,
+			draft,
+			seed: drawSeed,
+			rounds,
+			sides: rounds ? sides.map((s) => ({ ...s })) : [],
 			juries: juries.map((j) => ({ ...j, challenges: [...j.challenges] })),
 			challenges: [...challenges].map(([id, name]) => ({
 				id,
@@ -637,7 +647,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 						confirmed: s.confirmed,
 						overdue: late.get(s.team) ?? null,
 						manual: s.manual,
-						startedAt: s.startedAt
+						startedAt: s.startedAt,
+						side: (rounds && team?.request?.side) || null,
+						sponsor: (rounds && team?.request?.sponsor) || false
 					};
 				}),
 			excluded: excluded.map((e) => ({ ...e, teamName: teamNames.get(e.team) ?? e.team })),
@@ -690,6 +702,30 @@ export function createTicketsMock(options: MockOptions = {}) {
 	}
 
 	function pitchOverride(change: PitchOverride) {
+		if (!published && change.draft !== undefined && change.draft !== draft) {
+			throw new TicketsError('changed');
+		}
+		if (change.action === 'add') {
+			if (published) throw new TicketsError('published');
+			if (slotOfTeam(change.team)) throw new TicketsError('already-scheduled');
+			if (!teamById(change.team)) throw new TicketsError('not-found');
+			if (!juries.some((j) => j.number === change.jury)) throw new TicketsError('no-jury');
+			record({
+				action: 'add',
+				targetType: 'pitch_slot',
+				targetId: change.team,
+				reason: change.reason
+			});
+			pitchSlots = appendToQueue(
+				pitchSlots,
+				change.team,
+				change.jury,
+				minutesPerTeam,
+				iso(pitchStart)
+			);
+			excluded = excluded.filter((e) => e.team !== change.team);
+			return;
+		}
 		const slot = slotOfTeam(change.team);
 		if (!slot) throw new TicketsError('not-found');
 		if (change.expect && pitchSlotChanged(change.expect, slot)) throw new TicketsError('changed');
@@ -919,22 +955,33 @@ export function createTicketsMock(options: MockOptions = {}) {
 			record({ action: 'save_juries', targetType: 'pitch_jury', targetId: '*', reason });
 			juries = next.map((j) => ({ ...j, challenges: [...j.challenges] }));
 		},
-		async generatePitch({ startAt, minutesPerTeam: minutes }) {
+		async generatePitch({ startAt, minutesPerTeam: minutes, seed: given, draft: seen }) {
 			if (published) throw new TicketsError('published');
+			if (seen !== undefined && seen !== draft) throw new TicketsError('changed');
 			minutesPerTeam = minutes;
-			const draft = generateSchedule({
+			drawSeed = given ?? Math.floor(Math.random() * 4294967296);
+			const result = generateSchedule({
 				teams,
 				juries,
 				startAt,
 				minutesPerTeam,
-				intn
+				intn: fixedIntn ?? seededIntN(drawSeed),
+				sides: rounds ? sides : []
 			});
-			pitchSlots = draft.slots;
-			excluded = draft.excluded;
+			pitchSlots = result.slots;
+			excluded = result.excluded;
+			draft++;
+			record({
+				action: 'generate',
+				targetType: 'pitch_slot',
+				targetId: '*',
+				reason: `order drawn (seed ${drawSeed})`
+			});
 			return schedule();
 		},
-		async publishPitch() {
+		async publishPitch(seen) {
 			if (!pitchSlots.length) throw new TicketsError('empty');
+			if (seen !== undefined && seen !== draft) throw new TicketsError('changed');
 			record({
 				action: 'publish',
 				targetType: 'pitch_slot',

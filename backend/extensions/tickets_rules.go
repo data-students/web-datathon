@@ -387,6 +387,8 @@ type pitchTeam struct {
 	Registered bool
 	// Everybody in the team, the leader included.
 	Members []pitchMember
+	// The ticket's answers; nil while the side rounds are off.
+	Request *pitchRequest
 }
 
 const (
@@ -415,6 +417,37 @@ type pitchSlot struct {
 // intN is a random integer in [0, n). Injected so tests, and the audit seed,
 // can replay a draw; the endpoint passes crypto/rand.
 type intN func(n int) int
+
+// seededIntN is a replayable draw from a seed: mulberry32, the same 32-bit
+// steps as seededIntN in pitch.ts. The seed goes to the log with the draft, so
+// the same seed gives back the same order on either side.
+func seededIntN(seed uint32) intN {
+	a := seed
+	return func(n int) int {
+		a += 0x6d2b79f5
+		t := a
+		t = (t ^ (t >> 15)) * (t | 1)
+		t ^= t + (t^(t>>7))*(t|61)
+		x := t ^ (t >> 14)
+		return int(uint64(x) * uint64(n) >> 32)
+	}
+}
+
+// queueBlock is which block of its jury's queue a team goes in: the side
+// challenges first, one group each in the list's order; then the teams that
+// asked for the sponsors' jury; then the rest. Without answers every team is
+// "rest". Mirrors queueBlock in pitch.ts.
+func queueBlock(t pitchTeam, sides []sideChallenge) int {
+	if t.Request != nil && t.Request.Side != "" {
+		if i := slices.IndexFunc(sides, func(s sideChallenge) bool { return s.ID == t.Request.Side }); i >= 0 {
+			return i
+		}
+	}
+	if t.Request != nil && t.Request.Sponsor {
+		return len(sides)
+	}
+	return len(sides) + 1
+}
 
 // shuffle is Fisher–Yates in the exact order pitch.ts uses, so one draw gives
 // one order on both sides.
@@ -456,13 +489,15 @@ type pitchExclusion struct {
 // generatePitchSchedule draws a draft. Teams are taken in id order before any
 // draw, so the result depends on the draw alone and not on how the database
 // happened to list them. A team with nobody checked in is left out and
-// reported, not given a turn nobody can show up to.
+// reported, not given a turn nobody can show up to. Inside each jury the order
+// goes by block (queueBlock), each block drawn on its own.
 func generatePitchSchedule(
 	teams []pitchTeam,
 	juries []pitchJury,
 	startAt time.Time,
 	minutesPerTeam int,
 	rnd intN,
+	sides []sideChallenge,
 ) ([]pitchSlot, []pitchExclusion) {
 	juryOf := map[string]int{}
 	for _, j := range juries {
@@ -501,7 +536,21 @@ func generatePitchSchedule(
 	step := time.Duration(minutesPerTeam) * time.Minute
 	var slots []pitchSlot
 	for _, jury := range numbers {
-		for i, t := range shuffle(byJury[jury], rnd) {
+		blocks := map[int][]pitchTeam{}
+		var keys []int
+		for _, t := range byJury[jury] {
+			b := queueBlock(t, sides)
+			if _, seen := blocks[b]; !seen {
+				keys = append(keys, b)
+			}
+			blocks[b] = append(blocks[b], t)
+		}
+		sort.Ints(keys)
+		var order []pitchTeam
+		for _, b := range keys {
+			order = append(order, shuffle(blocks[b], rnd)...)
+		}
+		for i, t := range order {
 			slots = append(slots, pitchSlot{
 				Team:        t.ID,
 				Jury:        jury,
@@ -513,6 +562,29 @@ func generatePitchSchedule(
 		}
 	}
 	return slots, excluded
+}
+
+// appendPitchSlot puts a team left out of the draw at the end of a jury's
+// queue, one turn after its last. Mirrors appendToQueue in pitch.ts.
+func appendPitchSlot(slots []pitchSlot, team string, jury, minutesPerTeam int, startAt time.Time) []pitchSlot {
+	base := time.Time{}
+	n := 0
+	for _, s := range slots {
+		if s.Jury == jury {
+			n++
+			if base.IsZero() || s.ScheduledAt.Before(base) {
+				base = s.ScheduledAt
+			}
+		}
+	}
+	if base.IsZero() {
+		base = startAt
+	}
+	return append(slices.Clone(slots), pitchSlot{
+		Team: team, Jury: jury, Position: n + 1,
+		ScheduledAt: base.Add(time.Duration(n*minutesPerTeam) * time.Minute),
+		Status:      pitchPending, Manual: manualAuto,
+	})
 }
 
 func findPitchSlot(slots []pitchSlot, team string) (pitchSlot, bool) {

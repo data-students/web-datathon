@@ -551,6 +551,8 @@ export const admin = {
 			'unassigned-challenge': 'Every challenge with teams needs a jury.',
 			'not-a-member': 'That person is not in the team any more.',
 			'no-jury': 'That jury does not exist.',
+			'already-scheduled': 'That team already has a turn.',
+			'unknown-side': 'That side challenge does not exist.',
 			empty: 'Draw the order first.',
 			'bad-kills': 'Kills are a whole number from 0 to 999.',
 			'not-checked-in': 'Only people checked in on this slot get a score. A no-show counts as 0.',
@@ -683,6 +685,7 @@ export const admin = {
 		pitch: {
 			state: {
 				draft: 'Draft: teams cannot see it yet.',
+				draftN: (n: number) => `Draft ${n}: teams cannot see it yet.`,
 				published: 'Published: every team sees its jury, room and place.'
 			},
 			publish: 'Publish the order',
@@ -710,10 +713,18 @@ export const admin = {
 			draw: {
 				title: 'Draw the order',
 				lead: 'Random order inside each jury. Teams that did not sign up, or with nobody checked in, are left out. Draw again as often as you like until you publish.',
+				leadRounds:
+					"Inside each jury: teams entering a side challenge first (grouped by side challenge), then those that asked for the sponsors' jury, then the rest. Each group in random order. Teams without a ticket, or with nobody checked in, are left out. Draw again as often as you like until you publish.",
 				start: 'First turn',
 				minutes: 'Minutes per team',
+				seed: 'Seed (optional)',
+				seedHint: 'Empty for a new random draw. The same seed gives back the same order.',
+				lastSeed: (seed: number) => `Last draw: seed ${seed}.`,
 				submit: 'Draw the order',
+				again: 'Draw again',
 				excluded: 'Left out',
+				add: 'Add at the end of',
+				addSubmit: 'Add',
 				reasons: {
 					'no-challenge': 'no challenge',
 					'no-jury': 'its challenge has no jury',
@@ -732,6 +743,8 @@ export const admin = {
 				status: { pending: 'Waiting', done: 'Started', skipped: 'Skipped' },
 				unconfirmed: 'Not confirmed: no QR scanned',
 				overdue: (min: number) => `${min} min late and holding the queue`,
+				side: (name: string) => `Side: ${name}`,
+				sponsor: 'Wants the sponsors',
 				start: 'Start presentation'
 			},
 			actions: {
@@ -780,6 +793,9 @@ export const admin = {
 				challenge_on: 'Challenge choice kept open',
 				challenge_off: 'Challenge choice closed',
 				registration_register: 'Team signed up by a member',
+				registration_change: 'Ticket answers changed by a member',
+				generate: 'Order drawn',
+				add: 'Team added by hand',
 				registration_withdraw: 'Team withdrawn by a member',
 				registration_auto: 'Sign-up back to the clock',
 				registration_on: 'Sign-up kept open',

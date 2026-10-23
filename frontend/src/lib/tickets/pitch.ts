@@ -149,6 +149,37 @@ export interface PitchSlot {
 /** A random integer in [0, n). Injected so tests, and the audit seed, can replay a draw. */
 export type IntN = (n: number) => number;
 
+/**
+ * A replayable draw from a seed: mulberry32, in 32-bit integer steps the Go
+ * copy (seededIntN) repeats exactly. The seed goes to the log with the draft,
+ * so the same seed gives back the same order on either side.
+ */
+export function seededIntN(seed: number): IntN {
+	let a = seed >>> 0;
+	return (n) => {
+		a = (a + 0x6d2b79f5) >>> 0;
+		let t = a;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		const x = (t ^ (t >>> 14)) >>> 0;
+		// Exact: x < 2^32 and n is a handful of teams, so x * n stays below 2^53.
+		return Math.floor((x * n) / 4294967296);
+	};
+}
+
+/**
+ * Which block of its jury's queue a team goes in (docs/PLAN_DIA_D_V2.md §3.2):
+ * the side challenges first, one group each in the list's order, so the side
+ * challenge's person in the room sees them all before leaving; then the teams
+ * that asked for the sponsors' jury, so the AED jury sees them early enough to
+ * move them up; then the rest. Without answers (rounds off) every team is "rest".
+ */
+export function queueBlock(team: PitchTeam, sides: readonly SideChallenge[]): number {
+	const side = team.request?.side ? sides.findIndex((s) => s.id === team.request!.side) : -1;
+	if (side >= 0) return side;
+	return team.request?.sponsor ? sides.length : sides.length + 1;
+}
+
 /** Fisher–Yates, in the exact order the Go copy uses, so one draw gives one order. */
 export function shuffle<T>(items: readonly T[], intn: IntN): T[] {
 	const out = [...items];
@@ -187,7 +218,8 @@ export type Exclusion = {
  * A draft schedule. Teams are taken in id order before any draw, so the result
  * depends on the draw alone and not on how the database happened to list them.
  * A team with nobody checked in is left out and reported, not given a turn
- * nobody can show up to.
+ * nobody can show up to. Inside each jury the order goes by block (queueBlock),
+ * each block drawn on its own; with no answers it is one block, as it always was.
  */
 export function generateSchedule(input: {
 	teams: readonly PitchTeam[];
@@ -195,7 +227,9 @@ export function generateSchedule(input: {
 	startAt: string;
 	minutesPerTeam: number;
 	intn: IntN;
+	sides?: readonly SideChallenge[];
 }): { slots: PitchSlot[]; excluded: Exclusion[] } {
+	const sides = input.sides ?? [];
 	const juryOf = new Map<string, number>();
 	for (const jury of input.juries) for (const c of jury.challenges) juryOf.set(c, jury.number);
 
@@ -217,7 +251,15 @@ export function generateSchedule(input: {
 	const start = Date.parse(input.startAt);
 	const slots: PitchSlot[] = [];
 	for (const jury of [...byJury.keys()].sort((a, b) => a - b)) {
-		shuffle(byJury.get(jury)!, input.intn).forEach((team, index) => {
+		const blocks = new Map<number, PitchTeam[]>();
+		for (const team of byJury.get(jury)!) {
+			const b = queueBlock(team, sides);
+			blocks.set(b, [...(blocks.get(b) ?? []), team]);
+		}
+		const order = [...blocks.keys()]
+			.sort((a, b) => a - b)
+			.flatMap((b) => shuffle(blocks.get(b)!, input.intn));
+		order.forEach((team, index) => {
 			slots.push({
 				team: team.id,
 				jury,
@@ -231,6 +273,35 @@ export function generateSchedule(input: {
 		});
 	}
 	return { slots, excluded };
+}
+
+/**
+ * A team left out of the draw — no ticket by 12:00, say — that staff put in by
+ * hand before publishing: at the end of a jury's queue, one turn after its last.
+ */
+export function appendToQueue(
+	slots: readonly PitchSlot[],
+	team: string,
+	jury: number,
+	minutesPerTeam: number,
+	startAt: string
+): PitchSlot[] {
+	const queue = slots.filter((s) => s.jury === jury);
+	const first = Math.min(...queue.map((s) => Date.parse(s.scheduledAt)));
+	const base = Number.isFinite(first) ? first : Date.parse(startAt);
+	return [
+		...slots,
+		{
+			team,
+			jury,
+			position: queue.length + 1,
+			scheduledAt: new Date(base + queue.length * minutesPerTeam * MINUTE).toISOString(),
+			status: 'pending',
+			manual: 'auto',
+			startedAt: null,
+			confirmed: false
+		}
+	];
 }
 
 /** Teams still to go before this one, in its own jury only. */

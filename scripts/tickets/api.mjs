@@ -216,6 +216,21 @@ check('save juries', r.json?.ok === true, j(r));
 r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() - 5 * 60_000), minutesPerTeam: 8 }, staff);
 check('draw: 11 teams placed, the one with nobody checked in left out',
 	r.json?.rows?.length === 11 && r.json.excluded?.[0]?.reason === 'no-checked-in', j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
+// The draft (docs/PLAN_DIA_D_V2.md §4): every draw is numbered, a seed replays
+// it, and a screen still showing an older draft is refused.
+const d1 = r.json.draft;
+const order = (x) => x.json?.rows?.map((row) => `${row.jury}/${row.position}/${row.team}`).join(',');
+const seeded = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() - 5 * 60_000), minutesPerTeam: 8, seed: 4242, draft: d1 }, staff);
+check('a redraw is the next draft, and the log keeps its seed', seeded.json?.draft === d1 + 1 && seeded.json.seed === 4242, j({ draft: seeded.json?.draft, seed: seeded.json?.seed }));
+r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() - 5 * 60_000), minutesPerTeam: 8, seed: 4242, draft: d1 + 1 }, staff);
+check('the same seed draws the same order', order(r) === order(seeded) && r.json.draft === d1 + 2, j({ a: order(seeded), b: order(r) }));
+const stale = await Promise.all([
+	call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now()), minutesPerTeam: 8, draft: d1 }, staff),
+	call('POST', '/api/tickets/pitch/publish', { draft: d1 }, staff),
+	call('POST', '/api/tickets/pitch/override', { action: 'move', team: r.json.rows[0].team, jury: 1, position: 2, reason: 'x', draft: d1 }, staff)
+]);
+check('an older draft: redraw, publish and move are refused -> changed', stale.every((x) => x.json?.code === 'changed'), j(stale.map((x) => x.json)));
+check('the refused ones changed nothing', order(await call('GET', '/api/tickets/pitch/schedule', undefined, staff)) === order(r));
 const rows0 = r.json.rows;
 check('the schedule says automatic advance is off', r.json.autoAdvance === false && r.json.alertMinutes === 2 && r.json.autoMinutes === 4, j(r.json.autoAdvance));
 check('challenge A all in jury 1', rows0.filter((x) => x.challenge === 'Challenge A').every((x) => x.jury === 1));
