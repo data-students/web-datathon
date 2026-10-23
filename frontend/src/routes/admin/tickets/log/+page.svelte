@@ -53,7 +53,8 @@
 		slot_auto: `Slot: ${a.vr.manual.auto}`,
 		shift_slots: a.vr.shift.submit,
 		queue_open: a.vr.queue.reopen,
-		queue_close: a.vr.queue.close
+		queue_close: a.vr.queue.close,
+		...a.scores.logNames
 	};
 	const pitchNames: Record<string, string> = {
 		...a.pitch.actions,

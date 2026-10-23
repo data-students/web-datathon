@@ -304,3 +304,90 @@ test('after publishing, juries change by rebalancing whole challenges that have 
 	);
 	assert.equal((await admin.audit())[0].action, 'rebalance');
 });
+
+test('VR scores: a tied slot, a final across slots, a decline, and closing', async () => {
+	const { admin, later } = scene();
+	const board = await admin.vrScoreBoard();
+	const [ended, running] = board.slots.map((s) => s.slot.id);
+	const reason = 'rehearsal';
+
+	// The ended slot is tied at 14 between seats 3 and 9; the running one has 14 too.
+	await refuses(admin.vrScoreChange({ action: 'close', reason }), 'cannot-close');
+	await refuses(
+		admin.vrScoreChange({
+			action: 'score',
+			slot: ended,
+			uid: 'mock-vr-0-15',
+			game: 'round',
+			attempt: 1,
+			kills: 3,
+			supersedes: null,
+			reason: ''
+		}),
+		'not-checked-in'
+	);
+	for (const [uid, kills] of [
+		['mock-vr-0-3', 2],
+		['mock-vr-0-9', 6]
+	] as const) {
+		await admin.vrScoreChange({
+			action: 'score',
+			slot: ended,
+			uid,
+			game: 'tiebreak',
+			attempt: 1,
+			kills,
+			supersedes: null,
+			reason: ''
+		});
+	}
+
+	// Still tied across slots: the final is for all three, tiebreak or not.
+	await admin.vrScoreChange({ action: 'call_final', reason });
+	let final = (await admin.vrScoreBoard()).final!;
+	assert.deepEqual(final.candidates, ['mock-vr-0-3', 'mock-vr-0-9', 'mock-vr-1-2']);
+	await admin.vrScoreChange({
+		action: 'final_response',
+		uid: 'mock-vr-0-3',
+		response: 'declined',
+		reason
+	});
+	await admin.vrScoreChange({
+		action: 'final_response',
+		uid: 'mock-vr-0-9',
+		response: 'declined',
+		reason
+	});
+	await admin.vrScoreChange({
+		action: 'final_response',
+		uid: 'mock-vr-1-2',
+		response: 'accepted',
+		reason
+	});
+	final = (await admin.vrScoreBoard()).final!;
+	assert.equal(final.responses['mock-vr-1-2'], 'accepted');
+
+	// Every slot over: it closes, and nothing changes until it is reopened.
+	later(4 * 60);
+	await admin.vrScoreChange({ action: 'close', reason });
+	const entry = (await admin.vrScoreBoard()).entries.find((e) => e.uid === 'mock-vr-0-1')!;
+	await refuses(
+		admin.vrScoreChange({
+			action: 'score',
+			slot: running,
+			uid: 'mock-vr-0-1',
+			game: 'round',
+			attempt: 1,
+			kills: 1,
+			supersedes: entry.id,
+			reason
+		}),
+		'closed'
+	);
+	await admin.vrScoreChange({ action: 'reopen', reason });
+	const log = await admin.audit();
+	assert.deepEqual(
+		log.slice(0, 2).map((e) => e.action),
+		['scores_reopen', 'scores_close']
+	);
+});
