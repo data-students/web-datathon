@@ -42,7 +42,7 @@ r = await call('POST', '/api/tickets/vr/slots/generate', { start: iso(start), en
 check('generate 4 slots', r.json?.slots === 4, j(r));
 
 r = await call('POST', '/api/tickets/vr/request', {}, locked);
-check('VR not unlocked -> locked', r.json?.outcome === 'locked', j(r));
+check('VR already done -> locked', r.json?.outcome === 'locked', j(r));
 
 // 200 people at once, every fifth tapping twice.
 const asks = [];

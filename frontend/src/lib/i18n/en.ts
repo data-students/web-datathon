@@ -593,7 +593,7 @@ export const en: Dictionary = {
 			mockNotice: "Test data: this progress is made up and isn't saved anywhere.",
 			reminders: {
 				label: 'Email me 5 minutes before each activity',
-				hint: 'Only the ones you have unlocked. You can turn it off any time.',
+				hint: "Only for the ones you haven't done yet. You can turn it off any time.",
 				failed: "Couldn't save that. Try again."
 			},
 			progress: {
@@ -619,8 +619,6 @@ export const en: Dictionary = {
 				open: "It's open. Show your QR to the organisers.",
 				scheduled: (day: string, time: string) => `Opens ${day} at ${time} (Barcelona time).`,
 				inactive: "It's paused right now. Check back later.",
-				locked: (names: string) => `Still locked. Unlock it by doing ${names}.`,
-				or: ' or ',
 				qr: 'Open my QR'
 			},
 			items: {
@@ -681,8 +679,7 @@ export const en: Dictionary = {
 				done: 'Done',
 				open: 'Open',
 				scheduled: 'Scheduled',
-				inactive: 'Paused',
-				locked: 'Locked'
+				inactive: 'Paused'
 			},
 			tiers: {
 				explorer: 'Data Explorer',
@@ -710,7 +707,7 @@ export const en: Dictionary = {
 				used: 'Turn done.',
 				full: 'No free slots left. Talk to the organisers.',
 				closed: "Turns can't be requested right now.",
-				locked: "You can't ask for a turn yet.",
+				locked: "You've already done the VR: no turn needed.",
 				mock: 'Test data: this turn is made up and not saved anywhere.'
 			},
 			pitch: {

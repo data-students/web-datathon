@@ -40,7 +40,7 @@ export type VrRequestResult =
 	| { outcome: 'full' }
 	/** Staff closed the queue. */
 	| { outcome: 'closed' }
-	/** The `vr` mission is not unlocked for them, or already done. */
+	/** They have already done the `vr` mission. */
 	| { outcome: 'locked' };
 
 export interface PitchMemberView {

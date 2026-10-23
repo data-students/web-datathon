@@ -4,9 +4,10 @@
 	 *
 	 * Rewritten from activities_datathon's EixampleMissions.svelte for this
 	 * site's paper cards: ink lines on white, state carried by the site's own
-	 * state colours. The drawing reaches as far as the furthest unlocked mission;
-	 * on load it is painted still, and only what unlocks while the page is open
-	 * draws itself in.
+	 * state colours. The drawing reaches one mission past the last whose time has
+	 * come (lib/missions onMap), the same for everybody; on load it is painted
+	 * still, and only what the clock reaches while the page is open draws itself
+	 * in.
 	 *
 	 * The map is an enhancement, not the only way in: every tile is a focusable
 	 * button with its state in words, and the page lists the same missions as
@@ -14,7 +15,7 @@
 	 */
 	import { untrack } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
-	import { status, type MissionId, type MissionState } from '$lib/missions/missions';
+	import { onMap, status, type MissionId, type MissionState } from '$lib/missions/missions';
 	import { block, bounds, frontier, layout, type Pt } from '$lib/missions/geometry';
 	import MissionIcon from './MissionIcon.svelte';
 
@@ -39,8 +40,9 @@
 	const viewBox = $derived(bounds(geo.elements).join(' '));
 	const statusOf = $derived(new Map(missions.map((x) => [x.id, status(x, done, now)])));
 	const missionAt = $derived(new Map(missions.map((x) => [geo.assign.get(x.id)!.id, x])));
+	const shown = $derived(onMap(missions, done, now));
 	const reach = $derived(
-		frontier(missions, geo.assign, (x) => statusOf.get(x.id) !== 'locked', geo.elements.length)
+		frontier(missions, geo.assign, (x) => shown.has(x.id), geo.elements.length)
 	);
 
 	// Only what appears after the first paint animates: arriving at the page
@@ -64,7 +66,7 @@
 		onselect(id);
 	}
 
-	const legend = ['done', 'open', 'scheduled', 'inactive', 'locked'] as const;
+	const legend = ['done', 'open', 'scheduled', 'inactive'] as const;
 </script>
 
 <div class="map select-none">
@@ -83,7 +85,7 @@
 				{@const mission = missionAt.get(e.id)}
 				{@const enter = e.i >= start}
 				{#if mission && e.parts}
-					{@const s = statusOf.get(mission.id) ?? 'locked'}
+					{@const s = statusOf.get(mission.id) ?? 'scheduled'}
 					{@const b = block(e.parts[0])}
 					{@const [cx, cy] = centroid(e.parts[0])}
 					{@const name = m.items[mission.id].name}
@@ -104,18 +106,15 @@
 						     more than the 20-odd pixels the drawing gives it. -->
 						<polygon class="hit" points={b.top.map((p) => p.join(',')).join(' ')} />
 						<polygon class="face" points={b.top.map((p) => p.join(',')).join(' ')} />
-						<!-- Locked tiles are dashed in real units, so no pathLength. -->
-						<path class="draw" d={b.d} pathLength={s === 'locked' ? null : 1} />
+						<path class="draw" d={b.d} pathLength="1" />
 						{#each b.dots as [x, y], k (k)}
 							<circle class="dot" cx={x} cy={y} r="1.5" />
 						{/each}
 						<g class="content" transform="translate({cx} {cy})">
-							{#if s !== 'locked'}
-								<g transform="translate(-5 -10)">
-									<MissionIcon symbol={mission.symbol} size={10} />
-								</g>
-							{/if}
-							<text class="code" y={s === 'locked' ? 2.5 : 7}>{mission.code}</text>
+							<g transform="translate(-5 -10)">
+								<MissionIcon symbol={mission.symbol} size={10} />
+							</g>
+							<text class="code" y="7">{mission.code}</text>
 						</g>
 					</g>
 				{:else if e.type === 'casella' || e.type === 'altre'}
@@ -156,7 +155,7 @@
 				<!-- Not reached yet: the outline of the route still ahead, faint and
 				     dashed, so the card reads as a map in progress rather than a
 				     drawing with a hole in it. No code or icon: what is ahead stays a
-				     surprise until it unlocks and draws itself in properly. -->
+				     surprise until the clock reaches it and it draws itself in. -->
 				<g class="ghost" aria-hidden="true">
 					{#if e.type === 'sagrada-familia'}
 						{#each e.towers ?? [] as tower, j (j)}
@@ -202,9 +201,6 @@
 	}
 	.swatch.inactive {
 		background: var(--color-danger);
-	}
-	.swatch.locked {
-		border: 1px dashed var(--color-slate);
 	}
 
 	path,
@@ -293,19 +289,6 @@
 	.mission.inactive .code {
 		fill: var(--color-danger);
 	}
-	.mission.locked path {
-		stroke: var(--color-slate);
-		stroke-dasharray: 3 2;
-	}
-	.mission.locked circle {
-		fill: var(--color-slate);
-	}
-	.mission.locked .face {
-		fill: none;
-	}
-	.mission.locked .code {
-		fill: var(--color-slate);
-	}
 
 	/* Hover and selection change colour; nothing fades. */
 	.mission:hover .face,
@@ -353,9 +336,6 @@
 		transform-origin: 50% 100%;
 		animation: grow 0.32s ease-out both;
 		animation-delay: calc((var(--i) + var(--j) * 0.5) * var(--step));
-	}
-	.enter.mission.locked .draw {
-		animation-name: appear;
 	}
 
 	@keyframes draw {

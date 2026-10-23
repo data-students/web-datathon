@@ -445,18 +445,18 @@ export function layout(missions: readonly { id: string }[]) {
 
 /**
  * The highest element index the drawing has reached: that of the furthest
- * unlocked mission, or -1. Once the last mission is unlocked the drawing is
- * complete.
+ * mission shown (see onMap in missions.ts), or -1. Once the last mission is
+ * shown the drawing is complete.
  */
 export function frontier<M extends { id: string }>(
 	missions: readonly M[],
 	assign: Map<string, Element>,
-	isUnlocked: (m: M) => boolean,
+	isShown: (m: M) => boolean,
 	total: number
 ): number {
 	let f = -1;
 	missions.forEach((m, k) => {
-		if (!isUnlocked(m)) return;
+		if (!isShown(m)) return;
 		f = Math.max(f, k === missions.length - 1 ? total - 1 : assign.get(m.id)!.i);
 	});
 	return f;

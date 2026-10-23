@@ -26,7 +26,7 @@ c.execute(
     'insert into admins (id,email,emailVisibility,password,tokenKey,verified,created,updated) values (?,?,?,?,?,?,?,?)',
     ('staffadmin00001', 'staff@datathon.test', 0, '', key(), 1, T, T),
 )
-# 220 participants with a place, each with the first talk done (VR unlocked).
+# 220 participants with a place, each with the first talk done.
 for i in range(220):
     c.execute(
         'insert into users (id,email,emailVisibility,password,tokenKey,verified,status,created,updated) values (?,?,?,?,?,?,?,?,?)',
@@ -36,10 +36,14 @@ for i in range(220):
         'insert into mission_scans (id,uid,mission,recorder,claimed_at,created,updated) values (?,?,?,?,?,?,?)',
         (f'ms{i:013d}', f'user{i:011d}', 'xerrada1', 'staffadmin00001', '', T, T),
     )
-# One with a place who has not unlocked the VR.
+# One with a place who has already done the VR: no turn for them.
 c.execute(
     'insert into users (id,email,emailVisibility,password,tokenKey,verified,status,created,updated) values (?,?,?,?,?,?,?,?,?)',
     ('userlocked00000', 'locked@datathon.test', 0, '', key(), 1, 'VERIFIED', T, T),
+)
+c.execute(
+    'insert into mission_scans (id,uid,mission,recorder,claimed_at,created,updated) values (?,?,?,?,?,?,?)',
+    ('mslocked0000000', 'userlocked00000', 'vr', 'staffadmin00001', '', T, T),
 )
 for cid, name in [('chal00000000001', 'Challenge A'), ('chal00000000002', 'Challenge B'), ('chal00000000003', 'Challenge C')]:
     c.execute('insert into challenges (id,name,description,link,created,updated) values (?,?,?,?,?,?)', (cid, name, '', '', T, T))

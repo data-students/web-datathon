@@ -46,8 +46,8 @@ test('asking for a turn takes the last seat of the next slot, and asking again c
 	assert.equal((await admin.vrSlots())[2].tickets.length, 16);
 });
 
-test('a locked mission or a closed queue gives no ticket; an existing one still comes back', async () => {
-	assert.equal((await scene('locked').source.requestVr()).outcome, 'locked');
+test('a done mission or a closed queue gives no ticket; an existing one still comes back', async () => {
+	assert.equal((await scene('scheduled').source.requestVr()).outcome, 'assigned');
 	assert.equal((await scene('done').source.requestVr()).outcome, 'locked');
 
 	const { source, admin } = scene();

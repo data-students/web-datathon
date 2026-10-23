@@ -178,7 +178,6 @@ export const admin = {
 			claimed: 'Hand it over',
 			already: 'Already done',
 			'already-claimed': 'Prize already given',
-			locked: 'Not unlocked yet',
 			scheduled: 'Not open yet',
 			inactive: 'Mission paused',
 			'not-earned': 'Not earned yet',
@@ -195,7 +194,6 @@ export const admin = {
 			claimed: '',
 			already: 'Nothing changed.',
 			'already-claimed': 'Nothing changed.',
-			locked: 'They need one of the missions before it first.',
 			scheduled:
 				'It opens at {time} (Barcelona). If it has started, open it from Schedule in Data Missions.',
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',

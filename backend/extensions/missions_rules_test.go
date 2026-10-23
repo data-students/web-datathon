@@ -38,11 +38,6 @@ func TestMissionCatalogueMatchesTheEvent(t *testing.T) {
 			t.Errorf("duplicate mission %s", m.ID)
 		}
 		seen[m.ID] = true
-		for _, f := range m.From {
-			if !isMission(f) || f == m.ID {
-				t.Errorf("%s has a bad prerequisite %s", m.ID, f)
-			}
-		}
 		day := m.ScheduledAt.In(madrid).Format("2006-01-02")
 		if day != "2026-11-14" && day != "2026-11-15" {
 			t.Errorf("%s is on %s, outside the event", m.ID, day)
@@ -53,11 +48,11 @@ func TestMissionCatalogueMatchesTheEvent(t *testing.T) {
 	}
 }
 
-func TestMissionStatusOrder(t *testing.T) {
+func TestMissionStatusIsTheClockForEverybody(t *testing.T) {
 	states := withMissionSettings(nil)
 	before := mustTime("2026-11-14T10:45:00+01:00")
 	after := mustTime("2026-11-14T11:15:00+01:00")
-	checkin, github, talk := stateOf(states, "checkin"), stateOf(states, "github"), stateOf(states, "xerrada2")
+	checkin, github := stateOf(states, "checkin"), stateOf(states, "github")
 
 	on, off := true, false
 	opened, paused := github, github
@@ -69,14 +64,12 @@ func TestMissionStatusOrder(t *testing.T) {
 		want string
 	}{
 		{"first mission opens on time", missionStatus(checkin, set(), before), "open"},
-		{"prerequisite missing", missionStatus(github, set(), after), "locked"},
-		{"before its time", missionStatus(github, set("checkin"), before), "scheduled"},
+		{"before its time", missionStatus(github, set(), before), "scheduled"},
+		{"nothing done before it is needed", missionStatus(github, set(), after), "open"},
 		{"after its time", missionStatus(github, set("checkin"), after), "open"},
-		{"any prerequisite unlocks", missionStatus(talk, set("xerrada1"), before), "scheduled"},
-		{"override cannot skip the route", missionStatus(opened, set(), after), "locked"},
-		{"override opens early", missionStatus(opened, set("checkin"), before), "open"},
-		{"paused", missionStatus(paused, set("checkin"), after), "inactive"},
-		{"done wins over paused", missionStatus(paused, set("checkin", "github"), after), "done"},
+		{"override opens early", missionStatus(opened, set(), before), "open"},
+		{"paused", missionStatus(paused, set(), after), "inactive"},
+		{"done wins over paused", missionStatus(paused, set("github"), after), "done"},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -112,7 +105,9 @@ func TestDecideVisit(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{decideScan(states, none, none, "checkin", scanVisit, early), "scheduled"},
 		{decideScan(states, none, none, "checkin", scanVisit, later), "recorded"},
-		{decideScan(states, none, none, "github", scanVisit, later), "locked"},
+		{decideScan(states, none, none, "github", scanVisit, later), "recorded"},
+		{decideScan(states, none, none, "karaoke", scanVisit, later), "scheduled"},
+		{decideScan(states, none, none, "nope", scanVisit, later), "inactive"},
 		{decideScan(states, set("checkin"), none, "checkin", scanVisit, later), "already"},
 		{
 			decideScan(

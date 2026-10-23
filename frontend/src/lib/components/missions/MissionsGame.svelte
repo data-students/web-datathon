@@ -103,11 +103,7 @@
 	const done = $derived(new Set((progress?.done ?? []).filter((id) => id !== SPECIAL)));
 	const claimed = $derived(new Set(progress?.claimed ?? []));
 	const statusOf = (id: MissionId): MissionStatus =>
-		status(
-			missions.find((x) => x.id === id),
-			done,
-			now
-		);
+		status(missions.find((x) => x.id === id) ?? missions[0], done, now);
 
 	/** The one worth doing next: open now, then soonest, then anything left. */
 	const next = $derived(
@@ -141,8 +137,7 @@
 		done: 'bg-success',
 		open: 'bg-teal-700',
 		scheduled: 'bg-graphite',
-		inactive: 'bg-danger',
-		locked: 'border border-dashed border-slate'
+		inactive: 'bg-danger'
 	};
 </script>
 

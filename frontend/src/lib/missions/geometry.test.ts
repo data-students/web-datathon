@@ -1,18 +1,15 @@
 // Run with `bun test src/lib/missions` from frontend/.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MISSIONS, status, type Mission } from './missions';
+import { MISSIONS, onMap, withSettings } from './missions';
 import { ELEMENTS, MISSION_TILES, layout, frontier, block } from './geometry';
 
 const { elements, assign } = layout(MISSIONS);
 const tileOf = (id: string) => assign.get(id)!.i;
-const reach = (done: Set<string>) =>
-	frontier(
-		MISSIONS,
-		assign,
-		(m: Mission) => status(m, done, new Date('2026-11-14T08:00:00+01:00')) !== 'locked',
-		elements.length
-	);
+const reach = (now: string, done = new Set<string>()) => {
+	const shown = onMap(withSettings([]), done, new Date(now));
+	return frontier(MISSIONS, assign, (m) => shown.has(m.id), elements.length);
+};
 
 test('inventory: 21 elements in order, 17 tile shapes, Sagrada Família, 2 gaps, end piece', () => {
 	assert.equal(ELEMENTS.length, 21);
@@ -45,16 +42,20 @@ test('every mission gets its own slot tile, the final one the last tile', () => 
 	used.reduce((previous, e) => (assert.ok(e.i > previous), e.i), -1);
 });
 
-test('frontier grows with unlocked missions: none, one, half and all', () => {
+test('frontier follows the clock, one mission ahead, the same for everybody', () => {
 	assert.equal(
 		frontier(MISSIONS, assign, () => false, elements.length),
 		-1
 	);
-	assert.equal(reach(new Set()), tileOf('checkin'));
-	assert.equal(reach(new Set(['checkin'])), tileOf('xerrada1'));
-	// Three done unlock five (half the route): up to the VR.
-	assert.equal(reach(new Set(MISSIONS.slice(0, 3).map((m) => m.id))), tileOf('vr'));
-	assert.equal(reach(new Set(MISSIONS.slice(0, -1).map((m) => m.id))), elements.length - 1);
+	// Before anything opens, the first mission is already on the map.
+	assert.equal(reach('2026-11-14T08:00:00+01:00'), tileOf('checkin'));
+	assert.equal(reach('2026-11-14T09:30:00+01:00'), tileOf('github'));
+	// Done or not changes nothing: at 15:30 the map reaches the VR for all.
+	assert.equal(reach('2026-11-14T15:30:00+01:00'), tileOf('vr'));
+	assert.equal(reach('2026-11-14T15:30:00+01:00', new Set(['checkin', 'github'])), tileOf('vr'));
+	// A mission done ahead of its time (opened by hand) pulls the map along.
+	assert.equal(reach('2026-11-14T09:30:00+01:00', new Set(['wikirace'])), tileOf('snack'));
+	assert.equal(reach('2026-11-15T09:30:00+01:00'), elements.length - 1);
 });
 
 test('more missions than tiles extends the grid', () => {

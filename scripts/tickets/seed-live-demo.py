@@ -1,6 +1,6 @@
 # Prepares a THROWAWAY local backend for trying tickets by hand in the browser,
 # in live mode: verified@datathon.test gets a team, a challenge, a check-in and
-# the first talk done (so the VR mission is unlocked), and a few invented teams
+# the first talk done, and a few invented teams
 # fill the queues. Straight through SQL: no hook runs, nobody is written to.
 #
 #   python3 scripts/tickets/seed-live-demo.py /tmp/datathon-prueba/pb_data/data.db
@@ -60,7 +60,7 @@ c.execute(
 )
 for uid in [me] + mates:
     checked_in(uid)
-# The first talk done: the VR mission is unlocked for you.
+# The first talk done.
 c.execute(
     'insert into mission_scans (id,uid,mission,recorder,claimed_at,created,updated) values (?,?,?,?,?,?,?)',
     ('demoscan0000000', me, 'xerrada1', staff, '', T, T),

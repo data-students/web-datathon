@@ -40,8 +40,6 @@ export interface Mission {
 	/** Two-digit label drawn on the map tile. */
 	code: string;
 	symbol: MissionSymbol;
-	/** Any one of these done unlocks the mission; empty means open from the start. */
-	from: readonly MissionId[];
 	/** ISO 8601 with offset: when the mission opens and the reminder goes out. */
 	scheduledAt: string;
 	bonus?: boolean;
@@ -60,7 +58,11 @@ export interface MissionState extends Mission {
 	activeOverride: boolean | null;
 }
 
-export type MissionStatus = 'done' | 'open' | 'scheduled' | 'inactive' | 'locked';
+/**
+ * Available is the clock's (and staff's) call and the same for everybody;
+ * done is a scan. Nothing anybody has or has not done keeps a mission shut.
+ */
+export type MissionStatus = 'done' | 'open' | 'scheduled' | 'inactive';
 
 /** The prize for finishing the whole route, recorded under this id. */
 export const SPECIAL = 'special';
@@ -72,28 +74,24 @@ export const MISSIONS: readonly Mission[] = [
 		id: 'checkin',
 		code: '01',
 		symbol: 'badge',
-		from: [],
 		scheduledAt: '2026-11-14T09:00:00+01:00'
 	},
 	{
 		id: 'github',
 		code: '02',
 		symbol: 'terminal',
-		from: ['checkin'],
 		scheduledAt: '2026-11-14T11:00:00+01:00'
 	},
 	{
 		id: 'xerrada1',
 		code: '03',
 		symbol: 'talk',
-		from: ['checkin', 'github'],
 		scheduledAt: '2026-11-14T12:30:00+01:00'
 	},
 	{
 		id: 'xerrada2',
 		code: '04',
 		symbol: 'ai',
-		from: ['github', 'xerrada1'],
 		scheduledAt: '2026-11-14T15:00:00+01:00',
 		bonus: true
 	},
@@ -101,28 +99,24 @@ export const MISSIONS: readonly Mission[] = [
 		id: 'vr',
 		code: '05',
 		symbol: 'vr',
-		from: ['xerrada1', 'xerrada2'],
 		scheduledAt: '2026-11-14T17:00:00+01:00'
 	},
 	{
 		id: 'wikirace',
 		code: '06',
 		symbol: 'network',
-		from: ['vr'],
 		scheduledAt: '2026-11-14T18:30:00+01:00'
 	},
 	{
 		id: 'snack',
 		code: '07',
 		symbol: 'snack',
-		from: ['wikirace'],
 		scheduledAt: '2026-11-14T22:00:00+01:00'
 	},
 	{
 		id: 'karaoke',
 		code: '08',
 		symbol: 'mic',
-		from: ['snack'],
 		scheduledAt: '2026-11-14T23:30:00+01:00'
 	},
 	{
@@ -131,7 +125,6 @@ export const MISSIONS: readonly Mission[] = [
 		id: 'presentacions',
 		code: '09',
 		symbol: 'brain',
-		from: ['karaoke'],
 		scheduledAt: '2026-11-15T09:00:00+01:00'
 	},
 	{
@@ -139,7 +132,6 @@ export const MISSIONS: readonly Mission[] = [
 		id: 'ceremonia',
 		code: '10',
 		symbol: 'trophy',
-		from: ['presentacions'],
 		scheduledAt: '2026-11-15T10:00:00+01:00'
 	}
 ];
@@ -169,25 +161,33 @@ export function withSettings(settings: readonly MissionSetting[]): MissionState[
 }
 
 /**
- * Where a mission stands for one participant.
- *
- * The order matters: done wins over everything, prerequisites before any
- * override (staff opening a mission must not let somebody skip the route), and
- * only then the override and the clock.
+ * Where a mission stands for one participant: done wins over everything, then
+ * staff's override, then the clock. Only "done" depends on the participant.
  */
 export function status(
-	mission: MissionState | Mission | null | undefined,
+	mission: MissionState | Mission,
 	done: ReadonlySet<string>,
 	now: Date = new Date()
 ): MissionStatus {
-	if (!mission) return 'locked';
 	if (done.has(mission.id)) return 'done';
-	const visible = !mission.from.length || mission.from.some((f) => done.has(f));
-	if (!visible) return 'locked';
 	const override = 'activeOverride' in mission ? mission.activeOverride : null;
 	if (override === false) return 'inactive';
 	if (override === true) return 'open';
 	return now >= new Date(mission.scheduledAt) ? 'open' : 'scheduled';
+}
+
+/**
+ * The missions the map draws: every one whose time has come (or that staff or
+ * a scan have settled), plus the next one still ahead, so the route always
+ * shows where it goes next. It moves with the clock, the same for everybody.
+ */
+export function onMap(
+	missions: readonly MissionState[],
+	done: ReadonlySet<string>,
+	now: Date = new Date()
+): Set<MissionId> {
+	const last = missions.findLastIndex((m) => status(m, done, now) !== 'scheduled');
+	return new Set(missions.slice(0, last + 2).map((m) => m.id));
 }
 
 /** `visit` records that somebody did a mission; `claim` hands over its prize. */
@@ -196,7 +196,6 @@ export type ScanMode = 'visit' | 'claim';
 export type ScanOutcome =
 	| 'recorded'
 	| 'already'
-	| 'locked'
 	| 'scheduled'
 	| 'inactive'
 	| 'claimed'
@@ -227,11 +226,11 @@ export function decideScan(
 	}
 
 	const mission = missions.find((m) => m.id === target);
-	if (!mission) return 'locked';
-	if (done.has(mission.id)) return 'already';
+	// Not in the programme: nothing to record it against.
+	if (!mission) return 'inactive';
 	const current = status(mission, done, now);
 	if (current === 'open') return 'recorded';
-	// 'done' was ruled out above; what is left is a reason not to record.
+	// What is left is a reason not to record.
 	return current === 'done' ? 'already' : current;
 }
 

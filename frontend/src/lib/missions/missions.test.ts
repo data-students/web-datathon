@@ -29,14 +29,6 @@ test('mission ids, codes and schedules are valid', () => {
 	for (const mission of MISSIONS) {
 		assert.match(mission.scheduledAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
 		assert.ok(Number.isFinite(Date.parse(mission.scheduledAt)), `${mission.id} timestamp`);
-		assert.ok(
-			mission.from.every((p) => missionIds.has(p)),
-			`${mission.id} unknown prerequisite`
-		);
-		assert.ok(
-			mission.from.every((p) => p !== mission.id),
-			`${mission.id} depends on itself`
-		);
 	}
 });
 
@@ -47,59 +39,20 @@ test('every mission happens during the event, 14-15 November 2026 in Barcelona',
 	}
 });
 
-test('mission dependency graph is acyclic', () => {
-	const visited = new Set<string>();
-	const visiting = new Set<string>();
-
-	function visit(id: string): boolean {
-		if (visiting.has(id)) return false;
-		if (visited.has(id)) return true;
-		visiting.add(id);
-		for (const prerequisite of byId(id).from) {
-			if (!visit(prerequisite)) return false;
-		}
-		visiting.delete(id);
-		visited.add(id);
-		return true;
-	}
-
-	for (const mission of MISSIONS) assert.ok(visit(mission.id), `cycle includes ${mission.id}`);
-});
-
-test('status applies completion, visibility, overrides and schedule in order', () => {
-	const [checkin, challenge, talk] = withSettings([]).filter((m) =>
-		['checkin', 'github', 'xerrada2'].includes(m.id)
-	);
+test('availability is the clock and the override, the same for everybody', () => {
+	const [checkin, github] = withSettings([]).filter((m) => ['checkin', 'github'].includes(m.id));
 	const before = at('2026-11-14T10:45:00+01:00');
 	const after = at('2026-11-14T11:15:00+01:00');
+	const nothing = new Set<string>();
 
-	assert.equal(status(checkin, new Set(), before), 'open');
-	assert.equal(status(challenge, new Set(), after), 'locked');
-	assert.equal(status(challenge, new Set([checkin.id]), before), 'scheduled');
-	assert.equal(status(challenge, new Set([checkin.id]), after), 'open');
-	assert.equal(
-		status(talk, new Set(['xerrada1']), before),
-		'scheduled',
-		'any prerequisite unlocks'
-	);
-	assert.equal(status(null, new Set(), after), 'locked');
-	assert.equal(
-		status({ ...challenge, activeOverride: true }, new Set(), after),
-		'locked',
-		'manual activation cannot bypass prerequisites'
-	);
-	assert.equal(
-		status({ ...challenge, activeOverride: true }, new Set([checkin.id]), before),
-		'open'
-	);
-	assert.equal(
-		status({ ...challenge, activeOverride: false }, new Set([checkin.id]), after),
-		'inactive'
-	);
-	assert.equal(
-		status({ ...challenge, activeOverride: false }, new Set([checkin.id, challenge.id]), after),
-		'done'
-	);
+	assert.equal(status(checkin, nothing, before), 'open');
+	assert.equal(status(github, nothing, before), 'scheduled');
+	// Nothing done before it is needed: missing the check-in shuts nothing.
+	assert.equal(status(github, nothing, after), 'open');
+	assert.equal(status(github, new Set([checkin.id]), after), 'open');
+	assert.equal(status({ ...github, activeOverride: true }, nothing, before), 'open');
+	assert.equal(status({ ...github, activeOverride: false }, nothing, after), 'inactive');
+	assert.equal(status({ ...github, activeOverride: false }, new Set([github.id]), after), 'done');
 });
 
 test('settings move a mission and override it; missing settings keep the defaults', () => {
@@ -134,7 +87,7 @@ test('Barcelona time round-trips, including across the October clock change', ()
 	assert.equal(parseMadridDateTime('2026-11-14T25:00'), null);
 });
 
-test('a visit is recorded only when the mission is open for that participant', () => {
+test('a visit is recorded whenever the mission is open, whatever came before', () => {
 	const missions = withSettings([]);
 	const fresh = { done: new Set<string>(), claimed: new Set<string>() };
 	const early = at('2026-11-14T08:00:00+01:00');
@@ -142,7 +95,8 @@ test('a visit is recorded only when the mission is open for that participant', (
 
 	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', early), 'scheduled');
 	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', later), 'recorded');
-	assert.equal(decideScan(missions, fresh, 'github', 'visit', later), 'locked');
+	assert.equal(decideScan(missions, fresh, 'github', 'visit', later), 'recorded');
+	assert.equal(decideScan(missions, fresh, 'karaoke', 'visit', later), 'scheduled');
 	assert.equal(
 		decideScan(missions, { ...fresh, done: new Set(['checkin']) }, 'checkin', 'visit', later),
 		'already'

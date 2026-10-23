@@ -109,10 +109,10 @@ func shiftVrSlots(slots []vrSlot, from time.Time, minutes int) []vrSlot {
 	return out
 }
 
-// vrCanRequest: unlocked and not done is enough, even before the VR opens —
-// the point is that the queue forms early.
+// vrCanRequest: anybody who has not done the VR yet, even before it opens —
+// the point is that the queue forms early. Mirrors canRequest in vr.ts.
 func vrCanRequest(missionStatus string) bool {
-	return missionStatus != "locked" && missionStatus != "done"
+	return missionStatus != "done"
 }
 
 type vrAssignment struct {

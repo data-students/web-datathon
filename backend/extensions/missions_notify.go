@@ -134,7 +134,7 @@ func (n emailNotifier) remind(app core.App, mission missionState, dryRun bool) {
 		if err != nil {
 			continue
 		}
-		if s := missionStatus(mission, done, mission.ScheduledAt); s == "locked" || s == "done" {
+		if missionStatus(mission, done, mission.ScheduledAt) == "done" {
 			continue
 		}
 		if dryRun {

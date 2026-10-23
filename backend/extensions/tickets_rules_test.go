@@ -48,8 +48,8 @@ func TestVrWindowOpensWithTheMission(t *testing.T) {
 	}
 }
 
-func TestVrCanRequestOnceUnlocked(t *testing.T) {
-	for status, want := range map[string]bool{"scheduled": true, "open": true, "inactive": true, "locked": false, "done": false} {
+func TestVrCanRequestUntilDone(t *testing.T) {
+	for status, want := range map[string]bool{"scheduled": true, "open": true, "inactive": true, "done": false} {
 		if got := vrCanRequest(status); got != want {
 			t.Errorf("%s: got %v", status, got)
 		}
