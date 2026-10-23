@@ -73,7 +73,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{a.refresh}
 		</button>

@@ -139,7 +139,7 @@
 			<button
 				type="submit"
 				disabled={row === 'saving'}
-				class="h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+				class="h-11 sm:h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 			>
 				{a.schedule.save}
 			</button>
@@ -162,7 +162,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{admin.queue.refresh}
 		</button>
@@ -220,7 +220,7 @@
 
 				<a
 					href={scanHref}
-					class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-night px-4 text-[0.9375rem] font-medium text-white transition-colors hover:bg-night-raised"
+					class="inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-md bg-night px-4 text-[0.9375rem] font-medium text-white transition-colors hover:bg-night-raised"
 				>
 					<Icon name="camera" size="1.1rem" />
 					{a.scan.open}

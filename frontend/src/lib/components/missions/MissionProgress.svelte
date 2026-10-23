@@ -85,7 +85,7 @@
 		</p>
 	{:else}
 		{#if next}
-			<p class="text-[0.9375rem] text-slate">{p.nextTier(next[0] - done, tiers[next[1]])}</p>
+			<p class="text-graphite">{p.nextTier(next[0] - done, tiers[next[1]])}</p>
 		{/if}
 		<p class="measure text-pretty text-graphite">{p.prizeRule}</p>
 	{/if}
