@@ -97,4 +97,25 @@ func TestTicketHoursMatchTheWeb(t *testing.T) {
 	sameInstant(t, "challenge close", webConst(t, pitch, "pitch.ts", "CHALLENGE_CLOSE"), challengeCloseAt)
 	sameInstant(t, "registration open", webConst(t, pitch, "pitch.ts", "REGISTRATION_OPEN"), registrationOpensAt)
 	sameInstant(t, "registration close", webConst(t, pitch, "pitch.ts", "REGISTRATION_CLOSE"), registrationClosesAt)
+	sameNumber(t, "pitch travel minutes", webConst(t, pitch, "pitch.ts", "PITCH_TRAVEL_MINUTES"), pitchTravelMinutes)
+	sameNumber(t, "side top per room", webConst(t, pitch, "pitch.ts", "SIDE_TOP_PER_ROOM"), sideTopPerRoom)
+
+	// The side challenges' defaults: same ids, names and juries, in the same order.
+	start := strings.Index(pitch, "export const SIDE_CHALLENGES")
+	end := strings.Index(pitch[max(start, 0):], "\n];")
+	if start < 0 || end < 0 {
+		t.Fatal("pitch.ts: SIDE_CHALLENGES not found")
+	}
+	sides := regexp.MustCompile(`\{ id: '([^']+)', name: '([^']+)', jury: (\d+) \}`).
+		FindAllStringSubmatch(pitch[start:start+end], -1)
+	if len(sides) != len(sideChallengeDefaults) {
+		t.Fatalf("web has %d side challenges, server has %d", len(sides), len(sideChallengeDefaults))
+	}
+	for i, s := range sides {
+		def := sideChallengeDefaults[i]
+		if s[1] != def.ID || s[2] != def.Name {
+			t.Errorf("side challenge %d: web has %s/%s, server has %s/%s", i+1, s[1], s[2], def.ID, def.Name)
+		}
+		sameNumber(t, "side challenge "+def.ID+" jury", s[3], def.Jury)
+	}
 }
