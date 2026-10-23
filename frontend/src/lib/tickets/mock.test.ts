@@ -442,3 +442,25 @@ test('any member changes the challenge until it closes; then staff can reopen it
 	await refuses(source.pickChallenge('c3'), 'challenge-closed');
 	assert.equal((await admin.audit())[0].action, 'challenge_off');
 });
+
+test('signing up to present: closed outside its hours, staff can open it, and the draw needs it', async () => {
+	const { source, admin, unpublish } = scene();
+	let view = await source.pitch();
+	assert.equal(view.registration?.open, false, 'Saturday: it opens on Sunday');
+	assert.equal(view.registration?.registered, true, 'the scene has every team signed up');
+	await refuses(source.registerPitch(false), 'registration-closed');
+
+	await admin.setRegistration('on', 'assaig');
+	view = await source.registerPitch(false);
+	assert.equal(view.registration?.registered, false);
+	assert.equal((await admin.pitchSchedule()).registration.registered, 8);
+
+	unpublish();
+	const draft = await admin.generatePitch({
+		startAt: '2026-11-15T14:30:00+01:00',
+		minutesPerTeam: 6
+	});
+	assert.ok(draft.excluded.some((e) => e.team === 'mock-team' && e.reason === 'not-registered'));
+	view = await source.registerPitch(true);
+	assert.equal(view.registration?.by, 'Tu (prova)');
+});

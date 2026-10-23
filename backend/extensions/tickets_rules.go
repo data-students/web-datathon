@@ -45,6 +45,9 @@ var (
 	pitchStart    = mustTime("2026-11-15T14:30:00+01:00")
 	// Saturday at lunch: after it only staff change a team's challenge.
 	challengeCloseAt = mustTime("2026-11-14T14:00:00+01:00")
+	// Sunday: teams sign up to present until the last call for submissions.
+	registrationOpensAt  = mustTime("2026-11-15T09:00:00+01:00")
+	registrationClosesAt = mustTime("2026-11-15T12:00:00+01:00")
 )
 
 // Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.
@@ -359,6 +362,8 @@ type pitchMember struct {
 type pitchTeam struct {
 	ID        string
 	Challenge string
+	// Signed up to present (pitch_registrations): a team that did not is left out.
+	Registered bool
 	// Everybody in the team, the leader included.
 	Members []pitchMember
 }
@@ -457,6 +462,8 @@ func generatePitchSchedule(
 			excluded = append(excluded, pitchExclusion{t.ID, "no-challenge"})
 		case !known:
 			excluded = append(excluded, pitchExclusion{t.ID, "no-jury"})
+		case !t.Registered:
+			excluded = append(excluded, pitchExclusion{t.ID, "not-registered"})
 		case !slices.ContainsFunc(t.Members, func(m pitchMember) bool { return m.CheckedIn }):
 			excluded = append(excluded, pitchExclusion{t.ID, "no-checked-in"})
 		default:

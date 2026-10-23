@@ -71,7 +71,7 @@ cd "$ROOT/backend"
 go build -o "$WORK/pb" .
 "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data" >"$WORK/migrate.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" superuser upsert su@datathon.test superprueba123 --dir "$WORK/pb_data" >/dev/null 2>&1
-python3 "$HERE/seed.py" "$WORK/pb_data/data.db"
+python3 "$HERE/seed.py" "$WORK/pb_data/data.db" --registered
 cp -r "$WORK/pb_data" "$WORK/pb_data_clean"
 sink
 

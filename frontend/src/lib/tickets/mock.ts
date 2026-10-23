@@ -31,6 +31,8 @@ import type {
 } from './contract';
 import {
 	CHALLENGE_CLOSE,
+	REGISTRATION_CLOSE,
+	REGISTRATION_OPEN,
 	PITCH_ALERT_MINUTES,
 	PITCH_AUTO_MINUTES,
 	PITCH_MINUTES_PER_TEAM,
@@ -138,6 +140,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 		{
 			id: MY_TEAM,
 			challenge: 'c1',
+			registered: true,
 			members: [
 				{ uid: MOCK_ME, checkedIn: true },
 				{ uid: 'mock-anna', checkedIn: true },
@@ -161,7 +164,8 @@ export function createTicketsMock(options: MockOptions = {}) {
 			names.set(uid, `${name} ${n + 1}`);
 			return { uid, checkedIn };
 		});
-		teams.push({ id, challenge, members });
+		// Every invented team signed up: the order in the scene is already out.
+		teams.push({ id, challenge, registered: true, members });
 	}
 	const teamOf = (uid: string) => teams.find((t) => t.members.some((m) => m.uid === uid));
 	const teamById = (id: string) => teams.find((t) => t.id === id);
@@ -476,6 +480,20 @@ export function createTicketsMock(options: MockOptions = {}) {
 		return pitchView();
 	}
 
+	/** Signing up to present. The scene's teams all did, the participant's included. */
+	let registrationManual: Manual = 'auto';
+	const registrationOpen = (at: Date) =>
+		windowOpen(registrationManual, REGISTRATION_OPEN, REGISTRATION_CLOSE, at);
+
+	function registerPitch(register: boolean): PitchView {
+		const team = teamOf(MOCK_ME);
+		if (!team) throw new TicketsError('no-team');
+		if (!registrationOpen(now())) throw new TicketsError('registration-closed');
+		if (register && !team.challenge) throw new TicketsError('no-challenge');
+		team.registered = register;
+		return pitchView();
+	}
+
 	function pitchView(): PitchView {
 		applyAuto();
 		const at = now();
@@ -518,7 +536,16 @@ export function createTicketsMock(options: MockOptions = {}) {
 					options: [...challenges].map(([id, name]) => ({ id, name }))
 				}
 			: null;
-		return { published, turn, challenge, serverNow: at.toISOString() };
+		const registration: PitchView['registration'] = team
+			? {
+					open: registrationOpen(at),
+					opensAt: new Date(REGISTRATION_OPEN).toISOString(),
+					closesAt: new Date(REGISTRATION_CLOSE).toISOString(),
+					registered: team.registered,
+					by: team.registered ? nameOf(MOCK_ME) : null
+				}
+			: null;
+		return { published, turn, challenge, registration, serverNow: at.toISOString() };
 	}
 
 	function schedule(): PitchSchedule {
@@ -566,6 +593,13 @@ export function createTicketsMock(options: MockOptions = {}) {
 				manual: challengeManual,
 				open: challengeOpen(at),
 				closesAt: new Date(CHALLENGE_CLOSE).toISOString()
+			},
+			registration: {
+				manual: registrationManual,
+				open: registrationOpen(at),
+				opensAt: new Date(REGISTRATION_OPEN).toISOString(),
+				closesAt: new Date(REGISTRATION_CLOSE).toISOString(),
+				registered: teams.filter((t) => t.registered).length
 			}
 		};
 	}
@@ -778,6 +812,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async pickChallenge(challenge) {
 			return pickChallenge(challenge);
+		},
+		async registerPitch(register) {
+			return registerPitch(register);
 		}
 	};
 
@@ -884,6 +921,10 @@ export function createTicketsMock(options: MockOptions = {}) {
 		async setChallengePick(manual, reason) {
 			record({ action: `challenge_${manual}`, targetType: 'pitch_slot', targetId: '*', reason });
 			challengeManual = manual;
+		},
+		async setRegistration(manual, reason) {
+			record({ action: `registration_${manual}`, targetType: 'pitch_slot', targetId: '*', reason });
+			registrationManual = manual;
 		},
 		async audit() {
 			return [...log].reverse();

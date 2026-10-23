@@ -79,5 +79,10 @@ for t in range(1, 6):
         (f'demoteam{t:07d}', f'DEMO{t}', f'Equip {t}', members[0], json.dumps(members[1:]),
          'demochal0000001' if t <= 2 else 'demochal0000002', T, T),
     )
+    # Signed up to present; yours is not, so you can try it (staff keep it open).
+    c.execute(
+        'insert into pitch_registrations (id,team,challenge,registered_by,created,updated) values (?,?,?,?,?,?)',
+        (f'demoreg{t:08d}', f'demoteam{t:07d}', 'demochal0000001' if t <= 2 else 'demochal0000002', members[0], T, T),
+    )
 c.commit()
 print('ready: log in as verified@datathon.test (datathon123) and as staff@datathon.test (code by email)')

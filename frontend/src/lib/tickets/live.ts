@@ -41,7 +41,9 @@ export const liveSource: TicketsSource = {
 	chooseVr: (slot) => call<VrChooseResult>('/api/tickets/vr/choose', 'POST', { slot }),
 	pitch: () => call<PitchView>('/api/tickets/pitch/me'),
 	pickChallenge: (challenge) =>
-		call<PitchView>('/api/tickets/pitch/challenge', 'POST', { challenge })
+		call<PitchView>('/api/tickets/pitch/challenge', 'POST', { challenge }),
+	registerPitch: (register) =>
+		call<PitchView>('/api/tickets/pitch/registration', 'POST', { register })
 };
 
 export const liveAdminSource: TicketsAdminSource = {
@@ -77,6 +79,9 @@ export const liveAdminSource: TicketsAdminSource = {
 	},
 	setChallengePick: async (manual, reason) => {
 		await call('/api/tickets/pitch/challenge/switch', 'POST', { manual, reason });
+	},
+	setRegistration: async (manual, reason) => {
+		await call('/api/tickets/pitch/registration/switch', 'POST', { manual, reason });
 	},
 	audit: () => call<AuditEntry[]>('/api/tickets/audit'),
 	// No collections to keep scores in yet (docs/DB_CHANGES_PROPUESTOS.md,

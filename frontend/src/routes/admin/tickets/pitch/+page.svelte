@@ -188,21 +188,23 @@
 		formError = '';
 	}
 
-	/* ---- Challenge choice ---- */
+	/* ---- Windows: the challenge choice and signing up to present ---- */
 
-	let challengeNote = $state('');
-	async function setChallengePick(event: SubmitEvent) {
+	type WindowKey = 'challenge' | 'registration';
+	let windowNote = $state<Record<WindowKey, string>>({ challenge: '', registration: '' });
+	async function setWindow(event: SubmitEvent, key: WindowKey) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget as HTMLFormElement);
-		challengeNote = '';
+		const manual = String(form.get('state')) as Manual;
+		const reason = String(form.get('reason') ?? '');
+		windowNote[key] = '';
 		try {
-			await ticketsAdminSource.setChallengePick(
-				String(form.get('state')) as Manual,
-				String(form.get('reason') ?? '')
-			);
+			await (key === 'challenge'
+				? ticketsAdminSource.setChallengePick(manual, reason)
+				: ticketsAdminSource.setRegistration(manual, reason));
 			await load();
 		} catch (e) {
-			challengeNote = errorText(e);
+			windowNote[key] = errorText(e);
 		}
 	}
 
@@ -278,6 +280,42 @@
 		skipped: 'text-danger'
 	} as const;
 </script>
+
+{#snippet windowSwitch(
+	key: WindowKey,
+	title: string,
+	lead: string,
+	state: { manual: Manual; open: boolean }
+)}
+	<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
+		<div class="flex flex-wrap items-center gap-3">
+			<h2 class="text-[1.125rem] font-medium">{title}</h2>
+			<span class="flex items-center gap-2 text-[0.875rem]">
+				<span
+					class="size-2.5 rounded-full {state.open ? 'bg-success' : 'bg-ink-muted'}"
+					aria-hidden="true"
+				></span>
+				{state.open ? p.window.open : p.window.closed}
+			</span>
+		</div>
+		<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{lead}</p>
+		<form onsubmit={(event) => setWindow(event, key)} class="mt-4 flex flex-wrap items-end gap-3">
+			<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+				{p.window.state}
+				<select name="state" class={field} value={state.manual}>
+					{#each ['auto', 'on', 'off'] as const as option (option)}
+						<option value={option}>{p.window.manual[option]}</option>
+					{/each}
+				</select>
+			</label>
+			{@render reasonField(`window-${key}`)}
+			<button type="submit" class={button}>{p.window.apply}</button>
+			{#if windowNote[key]}<span role="alert" class="text-[0.8125rem] text-danger"
+					>{windowNote[key]}</span
+				>{/if}
+		</form>
+	</section>
+{/snippet}
 
 {#snippet reasonField(id: string)}
 	<label class="flex min-w-0 flex-1 flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
@@ -360,38 +398,24 @@
 			</section>
 
 			{#if !schedule.published}
-				<!-- Saturday morning: teams pick their challenge, which decides their jury. -->
-				{@const pick = schedule.challengePick}
-				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
-					<div class="flex flex-wrap items-center gap-3">
-						<h2 class="text-[1.125rem] font-medium">{p.challengePick.title}</h2>
-						<span class="flex items-center gap-2 text-[0.875rem]">
-							<span
-								class="size-2.5 rounded-full {pick.open ? 'bg-success' : 'bg-ink-muted'}"
-								aria-hidden="true"
-							></span>
-							{pick.open ? p.window.open : p.window.closed}
-						</span>
-					</div>
-					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
-						{p.challengePick.lead(dayTime(pick.closesAt))}
-					</p>
-					<form onsubmit={setChallengePick} class="mt-4 flex flex-wrap items-end gap-3">
-						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-							{p.window.state}
-							<select name="state" class={field} value={pick.manual}>
-								{#each ['auto', 'on', 'off'] as const as option (option)}
-									<option value={option}>{p.window.manual[option]}</option>
-								{/each}
-							</select>
-						</label>
-						{@render reasonField('challenge-pick')}
-						<button type="submit" class={button}>{p.window.apply}</button>
-						{#if challengeNote}<span role="alert" class="text-[0.8125rem] text-danger"
-								>{challengeNote}</span
-							>{/if}
-					</form>
-				</section>
+				<!-- Before the order is drawn: Saturday morning teams pick their challenge,
+				     which decides their jury; Sunday until 12:00 they sign up to present. -->
+				{@render windowSwitch(
+					'challenge',
+					p.challengePick.title,
+					p.challengePick.lead(dayTime(schedule.challengePick.closesAt)),
+					schedule.challengePick
+				)}
+				{@render windowSwitch(
+					'registration',
+					p.registration.title,
+					p.registration.lead(
+						dayTime(schedule.registration.opensAt),
+						dayTime(schedule.registration.closesAt),
+						schedule.registration.registered
+					),
+					schedule.registration
+				)}
 			{/if}
 
 			{#if schedule.published}

@@ -141,10 +141,11 @@ func pitchView(app core.App, uid string) (map[string]any, error) {
 	now := time.Now()
 	settings := loadPitchSettings(app)
 	view := map[string]any{
-		"published": settings.Published,
-		"turn":      nil,
-		"challenge": nil,
-		"serverNow": iso(now),
+		"published":    settings.Published,
+		"turn":         nil,
+		"challenge":    nil,
+		"registration": nil,
+		"serverNow":    iso(now),
 	}
 	team := teamOf(app, uid)
 	if team == nil {
@@ -155,6 +156,7 @@ func pitchView(app core.App, uid string) (map[string]any, error) {
 		return nil, err
 	}
 	view["challenge"] = challenge
+	view["registration"] = registrationView(app, team, now)
 	if !settings.Published {
 		return view, nil
 	}
@@ -284,6 +286,11 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	signedUp, err := registeredTeams(app)
+	if err != nil {
+		return nil, err
+	}
+	registered := len(signedUp)
 	teamRows, err := app.FindAllRecords("teams")
 	if err != nil {
 		return nil, err
@@ -368,6 +375,13 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 			"manual":   loadWindowSettings(app, "challenge").Manual,
 			"open":     challengePickOpen(app, now),
 			"closesAt": iso(challengeCloseAt),
+		},
+		"registration": map[string]any{
+			"manual":     loadWindowSettings(app, "registration").Manual,
+			"open":       registrationOpen(app, now),
+			"opensAt":    iso(registrationOpensAt),
+			"closesAt":   iso(registrationClosesAt),
+			"registered": registered,
 		},
 	}, nil
 }
@@ -492,13 +506,19 @@ func pitchGenerate(re *core.RequestEvent) error {
 	if err != nil {
 		return re.InternalServerError("Could not load the teams", err)
 	}
+	signedUp, err := registeredTeams(re.App)
+	if err != nil {
+		return re.InternalServerError("Could not load the sign-ups", err)
+	}
 	teams := make([]pitchTeam, 0, len(teamRows))
 	for _, t := range teamRows {
 		members := []pitchMember{}
 		for _, m := range teamMembers(t) {
 			members = append(members, pitchMember{UID: m, CheckedIn: checkedIn(re.App, m)})
 		}
-		teams = append(teams, pitchTeam{ID: t.Id, Challenge: t.GetString("challenge"), Members: members})
+		teams = append(teams, pitchTeam{
+			ID: t.Id, Challenge: t.GetString("challenge"), Registered: signedUp[t.Id], Members: members,
+		})
 	}
 	slots, excluded := generatePitchSchedule(teams, juries, startAt, body.MinutesPerTeam, cryptoIntN)
 

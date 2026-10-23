@@ -30,9 +30,10 @@ const draw = (...values: number[]): IntN => {
 };
 const at = (value: string) => new Date(value);
 
-const team = (id: string, challenge: string, checkedIn = true): PitchTeam => ({
+const team = (id: string, challenge: string, checkedIn = true, registered = true): PitchTeam => ({
 	id,
 	challenge,
+	registered,
 	members: [
 		{ uid: `${id}-a`, checkedIn },
 		{ uid: `${id}-b`, checkedIn: false }
@@ -96,7 +97,8 @@ test('the schedule keeps challenges in their jury, numbers turns and leaves out 
 		team('t2', 'c1'),
 		team('t5', ''),
 		team('t6', 'c9'),
-		team('t7', 'c1', false)
+		team('t7', 'c1', false),
+		team('t8', 'c1', true, false)
 	];
 	const { slots, excluded } = generateSchedule({
 		teams,
@@ -109,7 +111,8 @@ test('the schedule keeps challenges in their jury, numbers turns and leaves out 
 	assert.deepEqual(excluded, [
 		{ team: 't5', reason: 'no-challenge' },
 		{ team: 't6', reason: 'no-jury' },
-		{ team: 't7', reason: 'no-checked-in' }
+		{ team: 't7', reason: 'no-checked-in' },
+		{ team: 't8', reason: 'not-registered' }
 	]);
 	assert.deepEqual(
 		slots.map((s) => [s.team, s.jury, s.position]),
