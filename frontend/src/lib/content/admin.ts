@@ -200,7 +200,7 @@ export const admin = {
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
 			'not-earned': 'The first level takes 4 missions.',
 			'needs-talk':
-				'Any prize takes at least one of the three talks. If they went and were not scanned, a manager can reopen that talk in Schedule and scan them.',
+				'Any prize takes at least one of the three talks. If they went and were not scanned, staff can reopen that talk in Schedule and scan them.',
 			closed: 'It opens at {time} (Barcelona). Open it by hand under Prize stand in Data Missions.',
 			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 			offline: 'Nothing was recorded. Try again.',
@@ -246,7 +246,7 @@ export const admin = {
 	tickets: {
 		title: 'Turns',
 		mock: 'Mock data: turns and changes live in this tab only and nothing is saved.',
-		tabs: { vr: 'VR', pitch: 'Presentations', log: 'Log' },
+		tabs: { vr: 'VR', scores: 'VR scores', pitch: 'Presentations', log: 'Log' },
 		loadFailed: 'Could not load the turns.',
 		retry: 'Try again',
 		refresh: 'Refresh',
@@ -268,8 +268,72 @@ export const admin = {
 			'not-a-member': 'That person is not in the team any more.',
 			'no-jury': 'That jury does not exist.',
 			empty: 'Draw the order first.',
+			'bad-kills': 'Kills are a whole number from 0 to 999.',
+			'not-checked-in': 'Only people checked in on this slot get a score. A no-show counts as 0.',
+			'not-in-play': 'That game is not open for them. Refresh.',
+			closed: 'The result is closed. Reopen it first, with a reason.',
+			'cannot-close': 'It can close once every slot is over and there is a winner.',
+			'scores-unavailable':
+				'Scores are not stored yet: they need the database change in DB_CHANGES_PROPUESTOS (A2). Rehearse with mock.',
 			generic: 'That did not work. Try again.'
 		} as Record<string, string>,
+		scores: {
+			lead: 'Most kills in its normal game wins a slot. Only normal games count for the special prize; tiebreaks and finals only settle ties.',
+			prize: 'Special prize',
+			slot: (from: string, to: string) => `Slot ${from}–${to}`,
+			empty: 'No scores yet.',
+			nobody: 'Nobody checked in on this slot.',
+			player: 'Participant',
+			kills: 'Kills',
+			add: 'Save',
+			correct: 'Correct',
+			history: 'History',
+			by: (who: string, when: string) => `${who}, ${when}`,
+			round: {
+				winner: (name: string, kills: number) => `Winner: ${name}, ${kills} kills.`,
+				afterTiebreak: (n: number) =>
+					n === 1 ? 'Settled by a tiebreak.' : `Settled by ${n} tiebreaks.`,
+				tie: (names: string, kills: number, attempt: number) =>
+					`Tied at ${kills}: ${names}. Play tiebreak ${attempt} now and write it below.`
+			},
+			tiebreak: (attempt: number) => `Tiebreak ${attempt}`,
+			final: (attempt: number) => `Final, game ${attempt}`,
+			global: {
+				empty: 'No scores yet.',
+				winner: (name: string, kills: number) => `${name}, ${kills} kills`,
+				via: {
+					kills: 'Most kills.',
+					round: 'Tied within one slot: the winner of its tiebreak.',
+					final: 'Won the final.',
+					'only-accepted': 'The only one who accepted the final.',
+					staff: 'Nobody accepted the final: decided by staff.'
+				} as Record<string, string>,
+				roundTie: (kills: number, slot: string) =>
+					`Tied at ${kills} within the ${slot} slot: play that slot's tiebreak first.`,
+				finalNeeded: (kills: number, names: string) =>
+					`Tied at ${kills} across slots: ${names}. Call them to a final.`,
+				stale: 'A score changed since the final was called: call it again for these people.',
+				awaiting: 'Final called. Write down what each person says: whoever declines is out.',
+				staffDecides: 'Everybody declined. Pick the winner and say how (for example, a draw).',
+				finalGame: (attempt: number) => `Final game ${attempt}: write each player's kills.`
+			},
+			callFinal: 'Call the final',
+			accept: 'Accepts',
+			decline: 'Declines',
+			decide: 'Give the prize',
+			close: 'Close the result',
+			closeHint: 'Closed, nobody can change a score until somebody reopens it with a reason.',
+			reopen: 'Reopen',
+			closed: (by: string, when: string) => `Closed by ${by}, ${when}.`,
+			logNames: {
+				final_call: 'VR final: called',
+				final_accepted: 'VR final: accepts',
+				final_declined: 'VR final: declines',
+				final_decide: 'VR final: prize given by staff',
+				scores_close: 'VR scores: closed',
+				scores_reopen: 'VR scores: reopened'
+			} as Record<string, string>
+		},
 		vr: {
 			queue: {
 				title: 'Queue',

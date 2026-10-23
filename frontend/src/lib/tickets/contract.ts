@@ -14,6 +14,7 @@
 
 import type { Manual, VrSlot, VrTicketStatus } from './vr';
 import type { Exclusion, PitchJury, PitchScanOutcome, PitchStatus } from './pitch';
+import type { Game, ScoreEntry, VrFinal } from './vrScores';
 
 /* ------------------------------------------------------------------ */
 /*  Participant                                                        */
@@ -108,7 +109,13 @@ export interface AuditEntry {
 	/** Who did it: a staff email, or empty for an automatic change. */
 	actor: string;
 	action: string;
-	targetType: 'vr_ticket' | 'vr_slot' | 'pitch_slot' | 'pitch_presenter' | 'pitch_jury';
+	targetType:
+		| 'vr_ticket'
+		| 'vr_slot'
+		| 'vr_score'
+		| 'pitch_slot'
+		| 'pitch_presenter'
+		| 'pitch_jury';
 	targetId: string;
 	/** What staff call the target — a person's name, a slot's time — when it has one. */
 	targetLabel?: string;
@@ -136,6 +143,43 @@ export type VrOverride = { reason: string } & (
 	| { action: 'slot_on' | 'slot_off' | 'slot_auto'; slot: string }
 	| { action: 'shift_slots'; from: string; minutes: number }
 );
+
+/**
+ * VR scores (vrScores.ts). Entries are never edited: the board carries every
+ * one ever written, corrections included, so the screen can show who wrote
+ * what. Only the mock answers for now — storing them needs the collections in
+ * docs/DB_CHANGES_PROPUESTOS.md ("Cambios A2").
+ */
+export interface VrScoreBoard {
+	/** Oldest first. */
+	entries: ScoreEntry[];
+	names: Record<string, string>;
+	/** Every slot that has started, with whoever was checked in on it. */
+	slots: { slot: VrSlot; players: string[] }[];
+	final: VrFinal | null;
+	closed: { at: string; by: string; reason: string } | null;
+	/** Every slot has ended. */
+	slotsOver: boolean;
+}
+
+export type VrScoreChange =
+	| {
+			action: 'score';
+			slot: string;
+			uid: string;
+			game: Game;
+			attempt: number;
+			kills: number;
+			/** The entry this corrects; a correction needs a reason. */
+			supersedes: string | null;
+			reason: string;
+	  }
+	/** Calls the final for whoever is tied across slots right now. */
+	| { action: 'call_final'; reason: string }
+	| { action: 'final_response'; uid: string; response: 'accepted' | 'declined'; reason: string }
+	/** Nobody accepted: staff pick the winner. */
+	| { action: 'final_decide'; uid: string; reason: string }
+	| { action: 'close' | 'reopen'; reason: string };
 
 export type PitchOverride = { reason: string } & (
 	| {
@@ -222,4 +266,6 @@ export interface TicketsAdminSource {
 	setPitchAuto(on: boolean, reason: string): Promise<void>;
 
 	audit(): Promise<AuditEntry[]>;
+	vrScoreBoard(): Promise<VrScoreBoard>;
+	vrScoreChange(change: VrScoreChange): Promise<void>;
 }

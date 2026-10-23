@@ -23,6 +23,8 @@ import type {
 	TicketsSource,
 	VrChooseResult,
 	VrOpenSlots,
+	VrScoreBoard,
+	VrScoreChange,
 	VrOverride,
 	VrRequestResult,
 	VrView
@@ -61,6 +63,7 @@ import {
 	type VrSlot,
 	type VrTicket
 } from './vr';
+import { canClose, checkEntry, globalResult, type ScoreEntry, type VrFinal } from './vrScores';
 
 const MINUTE = 60_000;
 const QUARTER = 15 * MINUTE;
@@ -174,7 +177,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 
 	/** What the log shows for a target: a name for a person or team, a time for a slot. */
 	function labelOf(type: AuditEntry['targetType'], id: string): string | undefined {
-		if (type === 'vr_ticket') return nameOf(id);
+		if (type === 'vr_ticket' || (type === 'vr_score' && id !== '*')) return nameOf(id);
 		if (type === 'pitch_slot') return teamNames.get(id);
 		if (type === 'vr_slot' && id !== '*') {
 			const at = new Date(id);
@@ -597,6 +600,117 @@ export function createTicketsMock(options: MockOptions = {}) {
 		}
 	}
 
+	/* ---------------------------- VR scores --------------------------- */
+
+	const scores: ScoreEntry[] = [];
+	let vrFinal: VrFinal | null = null;
+	let scoresClosed: VrScoreBoard['closed'] = null;
+	const checkedIn = (slot: string, uid: string) =>
+		tickets.some((t) => t.slot === slot && t.uid === uid && t.status === 'checked_in');
+
+	function writeScore(entry: Omit<ScoreEntry, 'id' | 'enteredBy' | 'at'>) {
+		scores.push({
+			...entry,
+			id: `score-${scores.length + 1}`,
+			enteredBy: STAFF,
+			at: now().toISOString()
+		});
+	}
+	// The slot that ended has a tie at the top, and so does the running one
+	// with it: enough to rehearse a round tiebreak and a final across slots.
+	for (let seat = 1; seat <= 14; seat++) {
+		const kills = seat === 3 || seat === 9 ? 14 : (seat * 5) % 12;
+		writeScore({
+			slot: slots[0].id,
+			uid: `mock-vr-0-${seat}`,
+			game: 'round',
+			attempt: 1,
+			kills,
+			reason: '',
+			supersedes: null
+		});
+	}
+	writeScore({
+		slot: slots[1].id,
+		uid: 'mock-vr-1-2',
+		game: 'round',
+		attempt: 1,
+		kills: 14,
+		reason: '',
+		supersedes: null
+	});
+
+	function scoreBoard(): VrScoreBoard {
+		const at = now().getTime();
+		const started = slots.filter((s) => Date.parse(s.startsAt) <= at);
+		const people = new Set([...tickets.map((t) => t.uid), ...scores.map((e) => e.uid)]);
+		return {
+			entries: scores.map((e) => ({ ...e })),
+			names: Object.fromEntries([...people].map((uid) => [uid, nameOf(uid)])),
+			slots: started.map((slot) => ({
+				slot: { ...slot },
+				players: tickets
+					.filter((t) => t.slot === slot.id && t.status === 'checked_in')
+					.sort((x, y) => x.seat - y.seat)
+					.map((t) => t.uid)
+			})),
+			final: vrFinal && {
+				...vrFinal,
+				candidates: [...vrFinal.candidates],
+				responses: { ...vrFinal.responses }
+			},
+			closed: scoresClosed && { ...scoresClosed },
+			slotsOver: slots.every((s) => Date.parse(s.endsAt) <= at)
+		};
+	}
+
+	function scoreChange(change: VrScoreChange) {
+		const scoreLog = (action: string, targetId: string, reason: string) =>
+			record({ action, targetType: 'vr_score', targetId, reason });
+		if (change.action === 'score') {
+			const refusal = checkEntry(scores, change, checkedIn, vrFinal, scoresClosed !== null);
+			if (refusal) throw new TicketsError(refusal);
+			writeScore({ ...change, reason: change.reason.trim() });
+			return;
+		}
+		if (change.action === 'reopen') {
+			if (!scoresClosed) throw new TicketsError('not-found');
+			scoreLog('scores_reopen', '*', change.reason);
+			scoresClosed = null;
+			return;
+		}
+		if (scoresClosed) throw new TicketsError('closed');
+		const result = globalResult(scores, vrFinal);
+		switch (change.action) {
+			case 'call_final':
+				if (result.kind !== 'final-needed') throw new TicketsError('not-in-play');
+				scoreLog('final_call', '*', change.reason);
+				vrFinal = { candidates: result.uids, responses: {}, decision: null };
+				return;
+			case 'final_response':
+				if (result.kind !== 'awaiting' || !result.uids.includes(change.uid)) {
+					throw new TicketsError('not-in-play');
+				}
+				scoreLog(`final_${change.response}`, change.uid, change.reason);
+				vrFinal!.responses[change.uid] = change.response;
+				return;
+			case 'final_decide':
+				if (result.kind !== 'staff-decides' || !result.uids.includes(change.uid)) {
+					throw new TicketsError('not-in-play');
+				}
+				scoreLog('final_decide', change.uid, change.reason);
+				vrFinal!.decision = { uid: change.uid, reason: change.reason.trim(), by: STAFF };
+				return;
+			case 'close': {
+				const board = scoreBoard();
+				if (!canClose(scores, vrFinal, board.slotsOver)) throw new TicketsError('cannot-close');
+				scoreLog('scores_close', '*', change.reason);
+				scoresClosed = { at: now().toISOString(), by: STAFF, reason: change.reason.trim() };
+				return;
+			}
+		}
+	}
+
 	/* ----------------------------- sources ---------------------------- */
 
 	const source: TicketsSource = {
@@ -724,6 +838,12 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async audit() {
 			return [...log].reverse();
+		},
+		async vrScoreBoard() {
+			return scoreBoard();
+		},
+		async vrScoreChange(change) {
+			scoreChange(change);
 		}
 	};
 

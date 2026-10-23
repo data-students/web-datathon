@@ -73,5 +73,9 @@ export const liveAdminSource: TicketsAdminSource = {
 	setPitchAuto: async (on, reason) => {
 		await call('/api/tickets/pitch/auto', 'POST', { on, reason });
 	},
-	audit: () => call<AuditEntry[]>('/api/tickets/audit')
+	audit: () => call<AuditEntry[]>('/api/tickets/audit'),
+	// No collections to keep scores in yet (docs/DB_CHANGES_PROPUESTOS.md,
+	// "Cambios A2"): the screen says so instead of calling a missing route.
+	vrScoreBoard: () => Promise.reject(new TicketsError('scores-unavailable')),
+	vrScoreChange: () => Promise.reject(new TicketsError('scores-unavailable'))
 };
