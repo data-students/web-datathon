@@ -42,8 +42,7 @@ export const liveSource: TicketsSource = {
 	pitch: () => call<PitchView>('/api/tickets/pitch/me'),
 	pickChallenge: (challenge) =>
 		call<PitchView>('/api/tickets/pitch/challenge', 'POST', { challenge }),
-	registerPitch: (register) =>
-		call<PitchView>('/api/tickets/pitch/registration', 'POST', { register })
+	registerPitch: (change) => call<PitchView>('/api/tickets/pitch/registration', 'POST', change)
 };
 
 export const liveAdminSource: TicketsAdminSource = {

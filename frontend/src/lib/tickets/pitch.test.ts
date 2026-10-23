@@ -15,6 +15,8 @@ import {
 	pitchSlotChanged,
 	queueAlerts,
 	rebalance,
+	requestChanged,
+	requestProblem,
 	shuffle,
 	windowOpen,
 	type IntN,
@@ -384,4 +386,30 @@ test('a window follows the clock unless staff switch it', () => {
 	assert.equal(windowOpen('auto', null, closes, at('2026-11-01T10:00:00+01:00')), true);
 	assert.equal(windowOpen('on', opens, closes, at('2026-11-15T12:30:00+01:00')), true);
 	assert.equal(windowOpen('off', opens, closes, at('2026-11-15T10:00:00+01:00')), false);
+});
+
+test("a ticket's side challenge has to exist; none is fine", () => {
+	const sides = [{ id: 'tukey', name: 'FME Tukey', jury: 4 }];
+	assert.equal(requestProblem({ side: null, sponsor: true }, sides), null);
+	assert.equal(requestProblem({ side: 'tukey', sponsor: false }, sides), null);
+	assert.equal(requestProblem({ side: 'nope', sponsor: false }, sides), 'unknown-side');
+});
+
+test('a ticket changed by another member since the screen loaded is refused', () => {
+	const shown = { registered: true, side: 'tukey', sponsor: false };
+	const same = { registered: true, request: { side: 'tukey', sponsor: false } };
+	assert.equal(requestChanged(shown, same), false);
+	assert.equal(
+		requestChanged(shown, { registered: true, request: { side: null, sponsor: false } }),
+		true
+	);
+	assert.equal(
+		requestChanged(shown, { registered: true, request: { side: 'tukey', sponsor: true } }),
+		true
+	);
+	assert.equal(requestChanged(shown, { registered: false, request: null }), true);
+	// Two members asking for it at once: the second saw no ticket, and now there is one.
+	const none = { registered: false, side: null, sponsor: false };
+	assert.equal(requestChanged(none, { registered: false, request: null }), false);
+	assert.equal(requestChanged(none, same), true);
 });

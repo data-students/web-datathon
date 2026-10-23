@@ -811,7 +811,32 @@ export const en: Dictionary = {
 					closedOut:
 						"Sign-up is closed and you didn't sign up: you won't present. If that's wrong, talk to the organisers.",
 					noChallenge: 'You need a challenge first.',
-					closedNow: "It has just closed: it can't be changed."
+					closedNow: "It has just closed: it can't be changed.",
+					ticket: {
+						heading: 'Presentation ticket',
+						intro:
+							"Ask for your ticket to present: teams without one don't present. Anyone in the team can ask for it and change it until it closes.",
+						side: 'Side challenge',
+						sideHint: 'You can only enter one.',
+						sideNone: 'None',
+						sponsor:
+							"Do you think the sponsors' jury should see your presentation? If so, tick it. The AED jury will see you anyway and, if they find it very good, can move you up.",
+						sponsorYes: "Yes, we'd like that",
+						sponsorNo: 'Not for now',
+						sponsorLabel: "Sponsors' jury",
+						request: 'Ask for the ticket',
+						save: 'Save changes',
+						withdraw: 'Withdraw the ticket',
+						saved: 'Saved.',
+						registered: (who: string) =>
+							who ? `Ticket asked for by ${who}.` : 'Ticket asked for.',
+						changed:
+							'Someone in your team has just changed it. You now see what is there: check it and try again.',
+						unknownSide: 'That side challenge no longer exists. Pick another option.',
+						closedIn: 'Tickets are closed. The presentation order will appear here.',
+						closedOut:
+							"Tickets are closed and you didn't ask for one: you won't present. If that's wrong, talk to the organisers."
+					}
 				}
 			}
 		}

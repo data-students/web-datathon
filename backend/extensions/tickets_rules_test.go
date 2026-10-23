@@ -845,3 +845,37 @@ func TestPitchWindowOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestPitchRequestSideMustExist(t *testing.T) {
+	sides := []sideChallenge{{ID: "tukey", Name: "FME Tukey", Jury: 4}}
+	for _, c := range []struct {
+		request pitchRequest
+		want    string
+	}{
+		{pitchRequest{Side: "", Sponsor: true}, ""},
+		{pitchRequest{Side: "tukey"}, ""},
+		{pitchRequest{Side: "nope"}, "unknown-side"},
+	} {
+		if got := pitchRequestProblem(c.request, sides); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.request, got, c.want)
+		}
+	}
+}
+
+func TestPitchRequestChangedByAnotherMember(t *testing.T) {
+	shown := pitchRequest{Side: "tukey"}
+	same := &pitchRequest{Side: "tukey"}
+	if pitchRequestChanged(true, shown, same) {
+		t.Error("the same answers are no change")
+	}
+	if !pitchRequestChanged(true, shown, &pitchRequest{}) || !pitchRequestChanged(true, shown, &pitchRequest{Side: "tukey", Sponsor: true}) {
+		t.Error("other answers are a change")
+	}
+	if !pitchRequestChanged(true, shown, nil) {
+		t.Error("withdrawn meanwhile is a change")
+	}
+	// Two members asking for it at once: the second saw no ticket, and now there is one.
+	if pitchRequestChanged(false, pitchRequest{}, nil) || !pitchRequestChanged(false, pitchRequest{}, same) {
+		t.Error("asking for a ticket somebody else just asked for is a change")
+	}
+}

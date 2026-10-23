@@ -81,11 +81,52 @@ export interface PitchTeam {
 	id: string;
 	/** Challenge id, or empty when the team never picked one. */
 	challenge: string;
-	/** Signed up to present (Sunday until 12:00): a team that did not is left out. */
+	/** Asked for its ticket (Sunday until 12:00): a team that did not is left out. */
 	registered: boolean;
 	/** Everybody in the team, the leader included. */
 	members: PitchMember[];
+	/** The ticket's answers; absent while the side rounds are off. */
+	request?: PitchRequest;
 }
+
+/**
+ * What a team answers when it asks for its ticket, besides its challenge
+ * (fixed since Saturday). One side challenge at most, or none; and whether it
+ * thinks the sponsors' jury should see it — a wish, never binding: the AED
+ * jury moves up whoever it finds very good.
+ */
+export interface PitchRequest {
+	side: string | null;
+	sponsor: boolean;
+}
+
+/** What the team's screen showed of its ticket when somebody changed it. */
+export interface PitchRequestSeen extends PitchRequest {
+	registered: boolean;
+}
+
+/** Why a ticket's answers cannot be taken: a side challenge that does not exist. */
+export function requestProblem(
+	request: PitchRequest,
+	sides: readonly SideChallenge[]
+): 'unknown-side' | null {
+	if (request.side !== null && !sides.some((s) => s.id === request.side)) return 'unknown-side';
+	return null;
+}
+
+/**
+ * Whether another member changed the ticket since this one's screen loaded it:
+ * then the change is refused (`changed`) and the screen shows theirs, rather
+ * than one member's answers quietly replacing the other's.
+ */
+export const requestChanged = (
+	seen: PitchRequestSeen,
+	now: { registered: boolean; request: PitchRequest | null }
+) =>
+	seen.registered !== now.registered ||
+	(now.registered &&
+		(seen.side !== (now.request?.side ?? null) ||
+			seen.sponsor !== (now.request?.sponsor ?? false)));
 
 /** pending: still to go. done: started — by a scan, by staff or automatically. */
 export type PitchStatus = 'pending' | 'done' | 'skipped';

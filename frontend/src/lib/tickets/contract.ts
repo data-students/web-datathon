@@ -13,7 +13,15 @@
  */
 
 import type { Manual, VrSlot, VrTicketSeen, VrTicketStatus } from './vr';
-import type { Exclusion, PitchJury, PitchScanOutcome, PitchSlotSeen, PitchStatus } from './pitch';
+import type {
+	Exclusion,
+	PitchJury,
+	PitchRequest,
+	PitchRequestSeen,
+	PitchScanOutcome,
+	PitchSlotSeen,
+	PitchStatus
+} from './pitch';
 import type { Game, ScoreEntry, VrFinal } from './vrScores';
 
 /* ------------------------------------------------------------------ */
@@ -96,16 +104,33 @@ export interface PitchView {
 		current: string | null;
 		options: { id: string; name: string }[];
 	} | null;
-	/** Signing up to present (Sunday until 12:00). Null without a team. */
+	/** The team's ticket to present (Sunday until 12:00). Null without a team. */
 	registration: {
 		open: boolean;
 		opensAt: string;
 		closesAt: string;
 		registered: boolean;
-		/** Who in the team signed it up. */
+		/** Who in the team asked for it, or last changed it. */
 		by: string | null;
+		/**
+		 * The side rounds are on (PITCH_ROUNDS_ENABLED): the ticket also asks
+		 * for a side challenge and the sponsors' jury. Off, it is a plain sign-up.
+		 */
+		rounds: boolean;
+		/** The answers, while registered with the rounds on. */
+		request: PitchRequest | null;
+		/** What a team can opt for, one at most. */
+		sides: { id: string; name: string }[];
 	} | null;
 	serverNow: string;
+}
+
+export interface PitchRegisterChange {
+	register: boolean;
+	/** The answers; only read while the side rounds are on. */
+	request?: PitchRequest;
+	/** What this member's screen showed. Left out, the change applies as it always did. */
+	expect?: PitchRequestSeen;
 }
 
 export interface TicketsSource {
@@ -118,8 +143,12 @@ export interface TicketsSource {
 	pitch(): Promise<PitchView>;
 	/** Refused with `challenge-closed`, `no-team` or `not-found`. */
 	pickChallenge(challenge: string): Promise<PitchView>;
-	/** Signs the team up, or withdraws it. Refused with `registration-closed`, `no-team` or `no-challenge`. */
-	registerPitch(register: boolean): Promise<PitchView>;
+	/**
+	 * Asks for the team's ticket, changes its answers, or withdraws it. Refused
+	 * with `registration-closed`, `no-team`, `no-challenge`, `unknown-side`, or
+	 * `changed` when `expect` no longer matches.
+	 */
+	registerPitch(change: PitchRegisterChange): Promise<PitchView>;
 }
 
 /* ------------------------------------------------------------------ */

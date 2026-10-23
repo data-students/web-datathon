@@ -908,7 +908,32 @@ export const ca = {
 					closedOut:
 						"La inscripció s'ha tancat i no us vau inscriure: no presenteu. Si és un error, parleu amb l'organització.",
 					noChallenge: 'Primer heu de tenir un challenge.',
-					closedNow: "Ja s'ha tancat: no es pot canviar."
+					closedNow: "Ja s'ha tancat: no es pot canviar.",
+					// With the side rounds on (docs/PLAN_DIA_D_V2.md): the same window, asking more.
+					ticket: {
+						heading: 'Tiquet de presentació',
+						intro:
+							"Demaneu el tiquet per presentar: qui no en té no presenta. El pot demanar i canviar qualsevol de l'equip fins al tancament.",
+						side: 'Side challenge',
+						sideHint: 'Només us en podeu presentar a una.',
+						sideNone: 'Cap',
+						sponsor:
+							"Creieu que el jurat dels sponsors hauria de veure la vostra presentació? Si és així, marqueu-ho. El jurat de l'AED us veurà igualment i, si la troba molt bona, us pot fer pujar.",
+						sponsorYes: 'Sí, ens agradaria',
+						sponsorNo: 'De moment, no',
+						sponsorLabel: 'Jurat dels sponsors',
+						request: 'Demana el tiquet',
+						save: 'Desa els canvis',
+						withdraw: 'Retira el tiquet',
+						saved: 'Desat.',
+						registered: (who: string) => (who ? `Tiquet demanat per ${who}.` : 'Tiquet demanat.'),
+						changed:
+							"Algú de l'equip ho acaba de canviar. Ara veus el que hi ha: revisa-ho i torna-ho a provar.",
+						unknownSide: 'Aquesta side challenge ja no existeix. Tria una altra opció.',
+						closedIn: "Tiquets tancats. L'ordre de presentació sortirà aquí.",
+						closedOut:
+							"Els tiquets s'han tancat i no en vau demanar: no presenteu. Si és un error, parleu amb l'organització."
+					}
 				}
 			}
 		}

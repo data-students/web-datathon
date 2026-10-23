@@ -97,6 +97,14 @@ export const TICKETS_MODE: 'off' | 'live' | 'mock' =
 export const TICKETS_ENABLED = TICKETS_MODE !== 'off';
 
 /**
+ * Sunday's side challenge rounds (docs/PLAN_DIA_D_V2.md) in the mock, from
+ * `PUBLIC_PITCH_ROUNDS_ENABLED`: the ticket's extra questions and the second
+ * turns. Off unless `true`. Against PocketBase the server's PITCH_ROUNDS_ENABLED
+ * decides, and the screens follow what it answers.
+ */
+export const PITCH_ROUNDS_MOCK = env.PUBLIC_PITCH_ROUNDS_ENABLED === 'true';
+
+/**
  * The public address of this deployment, from `PUBLIC_APP_URL`, without a
  * trailing slash. Empty in a development setup that does not state one; the
  * things that cannot work without it — robots.txt, the sitemap — say so.

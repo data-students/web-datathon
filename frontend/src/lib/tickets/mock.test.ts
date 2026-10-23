@@ -7,12 +7,13 @@ import { MOCK_ME, TicketsError, createTicketsMock } from './mock';
 
 const OPENED = Date.parse('2026-11-14T17:07:00+01:00');
 
-function scene(status = 'open') {
+function scene(status = 'open', rounds = false) {
 	let now = OPENED;
 	const mock = createTicketsMock({
 		now: () => new Date(now),
 		intn: () => 0,
-		vrMissionStatus: () => status
+		vrMissionStatus: () => status,
+		rounds
 	});
 	return { ...mock, later: (minutes: number) => (now += minutes * 60_000) };
 }
@@ -448,10 +449,10 @@ test('signing up to present: closed outside its hours, staff can open it, and th
 	let view = await source.pitch();
 	assert.equal(view.registration?.open, false, 'Saturday: it opens on Sunday');
 	assert.equal(view.registration?.registered, true, 'the scene has every team signed up');
-	await refuses(source.registerPitch(false), 'registration-closed');
+	await refuses(source.registerPitch({ register: false }), 'registration-closed');
 
 	await admin.setRegistration('on', 'assaig');
-	view = await source.registerPitch(false);
+	view = await source.registerPitch({ register: false });
 	assert.equal(view.registration?.registered, false);
 	assert.equal((await admin.pitchSchedule()).registration.registered, 8);
 
@@ -461,6 +462,51 @@ test('signing up to present: closed outside its hours, staff can open it, and th
 		minutesPerTeam: 6
 	});
 	assert.ok(draft.excluded.some((e) => e.team === 'mock-team' && e.reason === 'not-registered'));
-	view = await source.registerPitch(true);
+	view = await source.registerPitch({ register: true });
 	assert.equal(view.registration?.by, 'Tu (prova)');
+});
+
+test('with the side rounds on, the ticket asks for a side challenge and the sponsors; another member changing it first is caught', async () => {
+	const off = scene();
+	assert.equal((await off.source.pitch()).registration?.rounds, false, 'off by default');
+	assert.equal((await off.source.pitch()).registration?.request, null);
+
+	const { source, admin } = scene('open', true);
+	let view = await source.pitch();
+	assert.equal(view.registration?.rounds, true);
+	assert.deepEqual(
+		view.registration?.sides.map((s) => s.id),
+		['tukey', 'tinybird']
+	);
+	assert.deepEqual(view.registration?.request, { side: null, sponsor: false });
+	await admin.setRegistration('on', 'assaig');
+
+	const seen = { registered: true, side: null, sponsor: false };
+	await refuses(
+		source.registerPitch({
+			register: true,
+			request: { side: 'nope', sponsor: false },
+			expect: seen
+		}),
+		'unknown-side'
+	);
+	view = await source.registerPitch({
+		register: true,
+		request: { side: 'tukey', sponsor: true },
+		expect: seen
+	});
+	assert.deepEqual(view.registration?.request, { side: 'tukey', sponsor: true });
+	// A second member, whose screen still showed the old answers.
+	await refuses(
+		source.registerPitch({ register: true, request: { side: null, sponsor: false }, expect: seen }),
+		'changed'
+	);
+	assert.deepEqual((await source.pitch()).registration?.request, { side: 'tukey', sponsor: true });
+
+	view = await source.registerPitch({
+		register: false,
+		expect: { registered: true, side: 'tukey', sponsor: true }
+	});
+	assert.equal(view.registration?.registered, false);
+	assert.equal(view.registration?.request, null);
 });
