@@ -1014,3 +1014,84 @@ func TestPitchTurnTimes(t *testing.T) {
 		t.Errorf("a skipped turn still counts: %+v", got)
 	}
 }
+
+// The draw at the event's size (docs/PLAN_DIA_D_V2.md §2.1): 129 teams over the
+// three challenge rooms, some opting for a side challenge, for many seeds. Each
+// team presents once, each room runs 6-minute turns (5 + 1) back to back from
+// pitchStart with no two at the same time, side challenge teams go first, and
+// a seed always gives the same order.
+func TestPitchScheduleAtTheEventSize(t *testing.T) {
+	juries := []pitchJury{
+		{Number: 1, Challenges: []string{"qualcomm"}},
+		{Number: 2, Challenges: []string{"tinybird"}},
+		{Number: 3, Challenges: []string{"aed"}},
+	}
+	challenges := []string{"qualcomm", "tinybird", "aed"}
+	sides := []string{"", "", "", "tukey", "tinybird"}
+	var teams []pitchTeam
+	for i := 0; i < 129; i++ {
+		team := testTeam(fmt.Sprintf("t%03d", i), challenges[i*7%3], true)
+		team.Request = &pitchRequest{Side: sides[i%len(sides)], Sponsor: i%4 == 0}
+		teams = append(teams, team)
+	}
+	key := func(slots []pitchSlot) string {
+		var b strings.Builder
+		for _, s := range slots {
+			fmt.Fprintf(&b, "%s/%d/%d/%s ", s.Team, s.Jury, s.Position, s.ScheduledAt.Format(time.RFC3339))
+		}
+		return b.String()
+	}
+
+	for seed := uint32(1); seed <= 25; seed++ {
+		slots, excluded := generatePitchSchedule(teams, juries, pitchStart, pitchMinutesPerTeam, seededIntN(seed), sideChallengeDefaults)
+		if len(excluded) != 0 || len(slots) != len(teams) {
+			t.Fatalf("seed %d: %d placed, %d left out", seed, len(slots), len(excluded))
+		}
+		seen := map[string]bool{}
+		at := map[string]bool{}
+		byJury := map[int][]pitchSlot{}
+		for _, s := range slots {
+			if seen[s.Team] {
+				t.Errorf("seed %d: %s presents twice", seed, s.Team)
+			}
+			seen[s.Team] = true
+			when := fmt.Sprintf("%d@%s", s.Jury, s.ScheduledAt)
+			if at[when] {
+				t.Errorf("seed %d: two turns in jury %d at %s", seed, s.Jury, s.ScheduledAt)
+			}
+			at[when] = true
+			byJury[s.Jury] = append(byJury[s.Jury], s)
+		}
+		for jury, queue := range byJury {
+			slices.SortFunc(queue, func(a, b pitchSlot) int { return a.Position - b.Position })
+			sideDone := false
+			for i, s := range queue {
+				if s.Position != i+1 {
+					t.Errorf("seed %d, jury %d: position %d at index %d", seed, jury, s.Position, i)
+				}
+				want := pitchStart.Add(time.Duration(i*pitchMinutesPerTeam) * time.Minute)
+				if !s.ScheduledAt.Equal(want) {
+					t.Errorf("seed %d, jury %d: turn %d at %s, want %s", seed, jury, s.Position, s.ScheduledAt, want)
+				}
+				var side string
+				for _, team := range teams {
+					if team.ID == s.Team {
+						side = team.Request.Side
+					}
+				}
+				if side == "" {
+					sideDone = true
+				} else if sideDone {
+					t.Errorf("seed %d, jury %d: side challenge team %s after one without", seed, jury, s.Team)
+				}
+			}
+		}
+		again, _ := generatePitchSchedule(teams, juries, pitchStart, pitchMinutesPerTeam, seededIntN(seed), sideChallengeDefaults)
+		if key(again) != key(slots) {
+			t.Errorf("seed %d does not replay", seed)
+		}
+	}
+	if pitchMinutesPerTeam != 6 {
+		t.Errorf("a turn is 5 minutes plus 1 to change over, got %d", pitchMinutesPerTeam)
+	}
+}

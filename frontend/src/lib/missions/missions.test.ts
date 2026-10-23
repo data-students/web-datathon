@@ -79,6 +79,7 @@ test('levels: 4 Data Explorer, 7 Data Runner, 10 Data Master', () => {
 	assert.equal(rank(7), 'runner');
 	assert.equal(rank(9), 'runner');
 	assert.equal(rank(10), 'master');
+	assert.equal(rank(11), 'master', 'past 10 stays the top level');
 	assert.equal(rank(MISSION_IDS.length), 'master', 'every mission done is the top level');
 	// Only the programme counts: an old row for a dropped mission does not.
 	assert.equal(doneCount(new Set(['checkin', 'github', 'challenges', PRIZE])), 2);
