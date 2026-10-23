@@ -15,6 +15,8 @@ migrate(
 		const users = app.findCollectionByNameOrId('users')
 		const admins = app.findCollectionByNameOrId('admins')
 
+		// A rule that compares a row's owner with the caller, for signed-in callers only.
+		const signedInAnd = (rule) => `@request.auth.id != "" && (${rule})`
 		const created = () => ({ name: 'created', type: 'autodate', onCreate: true, onUpdate: false })
 		const updated = () => ({ name: 'updated', type: 'autodate', onCreate: true, onUpdate: true })
 		const missionId = (required) => ({
@@ -34,8 +36,10 @@ migrate(
 			new Collection({
 				type: 'base',
 				name: 'mission_scans',
-				listRule: 'uid = @request.auth.id || @request.auth.collectionName = "admins"',
-				viewRule: 'uid = @request.auth.id || @request.auth.collectionName = "admins"',
+				// Signed in first: signed out, @request.auth.id is "", which would
+				// match a row whose uid were empty.
+				listRule: signedInAnd('uid = @request.auth.id || @request.auth.collectionName = "admins"'),
+				viewRule: signedInAnd('uid = @request.auth.id || @request.auth.collectionName = "admins"'),
 				createRule: null,
 				updateRule: null,
 				deleteRule: null,
@@ -101,12 +105,12 @@ migrate(
 			new Collection({
 				type: 'base',
 				name: 'mission_subscriptions',
-				listRule: 'uid = @request.auth.id',
-				viewRule: 'uid = @request.auth.id',
+				listRule: signedInAnd('uid = @request.auth.id'),
+				viewRule: signedInAnd('uid = @request.auth.id'),
 				createRule:
 					'@request.auth.collectionName = "users" && @request.auth.status = "VERIFIED" && @request.body.uid = @request.auth.id',
 				updateRule: null,
-				deleteRule: 'uid = @request.auth.id',
+				deleteRule: signedInAnd('uid = @request.auth.id'),
 				fields: [
 					{
 						name: 'uid',
