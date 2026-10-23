@@ -183,7 +183,9 @@
 		<EixampleMap {missions} {done} {now} {selectedId} onselect={open} />
 
 		<h3 class="kicker mt-9 text-slate">{m.listTitle}</h3>
-		<ul class="mt-3 grid gap-2 sm:grid-cols-2">
+		<!-- grid-cols-1, not the implicit auto column: that one sizes to the
+		     longest unwrapped name and pushed the rows out of the card at 360 px. -->
+		<ul class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
 			{#each missions as mission (mission.id)}
 				{@const s = statusOf(mission.id)}
 				<li>
@@ -195,7 +197,9 @@
 					>
 						<MissionIcon symbol={mission.symbol} size="1.25rem" class="shrink-0 text-graphite" />
 						<span class="font-mono text-[0.8125rem] text-graphite/75">{mission.code}</span>
-						<span class="min-w-0 flex-1 truncate text-graphite">{m.items[mission.id].name}</span>
+						<!-- Wraps rather than truncates: at 360 px "Presentació final" lost its
+						     second word to an ellipsis, and the name is the point of the row. -->
+						<span class="min-w-0 flex-1 leading-snug text-pretty text-graphite">{m.items[mission.id].name}</span>
 						<!-- graphite/75, not slate: slate is 4.0:1 on the selected row's paper-sunk. -->
 						<span
 							class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] {s === 'done'
