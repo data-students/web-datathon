@@ -49,7 +49,7 @@ func registerMissionReminders(app *pocketbase.PocketBase) {
 
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		app.Cron().MustAdd("missionReminders", "* * * * *", func() {
-			states, err := loadMissionStates(app)
+			states, _, err := loadMissionStates(app)
 			if err != nil {
 				log.Printf("missions: could not load the programme: %v", err)
 				return
@@ -130,11 +130,11 @@ func (n emailNotifier) remind(app core.App, mission missionState, dryRun bool) {
 		if err != nil || user.GetString("status") != StatusVerified {
 			continue
 		}
-		done, _, err := missionProgress(app, uid)
+		p, err := missionProgress(app, uid)
 		if err != nil {
 			continue
 		}
-		if missionStatus(mission, done, mission.ScheduledAt) == "done" {
+		if missionStatus(mission, p.Done, mission.ScheduledAt) == "done" {
 			continue
 		}
 		if dryRun {

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * One mission, opened: where it stands for this participant, what it asks of
-	 * them and what it gives. Rendered inside the page's own Card, which carries
-	 * the mission's name as its heading.
+	 * One mission, opened: where it stands for this participant and what it asks
+	 * of them. Rendered inside the page's own Card, which carries the mission's
+	 * name as its heading. Prizes go by level, not by mission (MissionProgress).
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import type { MissionState, MissionStatus } from '$lib/missions/missions';
@@ -10,11 +10,7 @@
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import VrTicket from '$lib/components/tickets/VrTicket.svelte';
 
-	let {
-		mission,
-		state,
-		claimed
-	}: { mission: MissionState; state: MissionStatus; claimed: boolean } = $props();
+	let { mission, state }: { mission: MissionState; state: MissionStatus } = $props();
 
 	const t = $derived(locale.t);
 	const m = $derived(t.portal.missions);
@@ -33,14 +29,12 @@
 	});
 
 	// The VR runs on turns: the way in is asking for one rather than walking up
-	// with the QR. Done, its prize is collected like any other.
+	// with the QR.
 	const vrTurn = $derived(TICKETS_ENABLED && mission.id === 'vr' && state !== 'done');
 
 	const explanation = $derived(
 		state === 'done'
-			? claimed
-				? d.claimed
-				: d.done
+			? d.done
 			: state === 'open'
 				? vrTurn
 					? t.portal.tickets.vr.open
@@ -55,25 +49,20 @@
 	<p class="measure text-pretty text-graphite">{explanation}</p>
 
 	<div>
-		<h3 class="kicker text-slate">{d.what}</h3>
-		<p class="measure text-pretty mt-2 text-graphite">{copy.desc}</p>
-	</div>
-
-	<div>
-		<h3 class="kicker text-slate">{d.prize}</h3>
-		<p class="mt-2 flex flex-wrap items-center gap-2 text-graphite">
-			{copy.prize}
+		<h3 class="kicker flex flex-wrap items-center gap-2 text-slate">
+			{d.what}
 			{#if mission.bonus}
-				<span class="kicker rounded-full border border-teal-700/45 px-2.5 py-1 text-graphite">
+				<span class="rounded-full border border-teal-700/45 px-2.5 py-1 text-graphite">
 					{m.bonus}
 				</span>
 			{/if}
-		</p>
+		</h3>
+		<p class="measure text-pretty mt-2 text-graphite">{copy.desc}</p>
 	</div>
 
 	{#if vrTurn}
 		<VrTicket />
-	{:else if state === 'open' || (state === 'done' && !claimed)}
+	{:else if state === 'open'}
 		<div>
 			<Pill href="/qr" variant="dark">{d.qr}</Pill>
 		</div>

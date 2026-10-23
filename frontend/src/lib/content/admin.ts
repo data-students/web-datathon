@@ -163,12 +163,11 @@ export const admin = {
 		mock: 'Mock data: scans and changes live in this tab only and nothing is saved.',
 		scan: {
 			title: 'Scan',
-			lead: 'Pick the mission and what you are doing, then open the camera.',
+			lead: 'Pick what you are doing and, for attendance, the mission. Then open the camera.',
 			mission: 'Mission',
-			special: 'Whole route (special prize)',
 			mode: 'What for',
 			visit: 'Record attendance',
-			claim: 'Hand over a prize',
+			prize: 'Prize stand',
 			open: 'Open scanner',
 			back: 'Change mission',
 			tally: 'this session'
@@ -180,7 +179,8 @@ export const admin = {
 			'already-claimed': 'Prize already given',
 			scheduled: 'Not open yet',
 			inactive: 'Mission paused',
-			'not-earned': 'Not earned yet',
+			'not-earned': 'No prize yet',
+			closed: 'Stand closed',
 			invalid: 'Not a valid code',
 			offline: 'No connection',
 			// VR turns (Turns): only ever for a VR visit.
@@ -193,11 +193,12 @@ export const admin = {
 			recorded: '',
 			claimed: '',
 			already: 'Nothing changed.',
-			'already-claimed': 'Nothing changed.',
+			'already-claimed': 'One prize each. Nothing changed.',
 			scheduled:
 				'It opens at {time} (Barcelona). If it has started, open it from Schedule in Data Missions.',
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
-			'not-earned': 'They have not done that mission yet.',
+			'not-earned': 'The first level takes 4 missions.',
+			closed: 'It opens at {time} (Barcelona). Open it by hand under Prize stand in Data Missions.',
 			invalid: 'Expired or from somewhere else. Ask them to reopen their QR.',
 			offline: 'Nothing was recorded. Try again.',
 			'no-ticket':
@@ -207,7 +208,13 @@ export const admin = {
 			'forced-off': 'Staff put this turn on hold. Change it in Turns.'
 		},
 		who: 'Participant {id}',
-		unclaimed: (names: string) => `Prizes to collect: ${names}`,
+		/** Under the name: missions done and the level, the prize at the stand. */
+		level: (done: number, total: number, tier: string) =>
+			tier ? `${done}/${total} · ${tier}` : `${done}/${total}`,
+		stand: {
+			title: 'Prize stand',
+			lead: 'One prize per person, for the level they have when they come. "Auto" opens the stand at its time: by default, when the closing ceremony starts.'
+		},
 		schedule: {
 			title: 'Schedule',
 			lead: 'Times are Barcelona time. "Auto" opens a mission at its time; the others override it.',
@@ -224,8 +231,9 @@ export const admin = {
 			title: 'Overview',
 			players: (n: number) => (n === 1 ? 'player' : 'players'),
 			done: 'done',
-			claimed: (n: number) => (n === 1 ? 'prize given' : 'prizes given'),
-			special: (n: number) => (n === 1 ? 'whole-route prize given' : 'whole-route prizes given')
+			level: 'Level',
+			reached: 'Reached now',
+			given: 'Prizes given'
 		},
 		loadFailed: 'Could not load Data Missions.',
 		retry: 'Try again'

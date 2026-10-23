@@ -2,7 +2,6 @@ package extensions
 
 import (
 	"bytes"
-	"fmt"
 	"testing"
 	"time"
 )
@@ -103,16 +102,16 @@ func TestDecideVisit(t *testing.T) {
 	none := set()
 
 	cases := []struct{ got, want string }{
-		{decideScan(states, none, none, "checkin", scanVisit, early), "scheduled"},
-		{decideScan(states, none, none, "checkin", scanVisit, later), "recorded"},
-		{decideScan(states, none, none, "github", scanVisit, later), "recorded"},
-		{decideScan(states, none, none, "karaoke", scanVisit, later), "scheduled"},
-		{decideScan(states, none, none, "nope", scanVisit, later), "inactive"},
-		{decideScan(states, set("checkin"), none, "checkin", scanVisit, later), "already"},
+		{decideScan(states, none, "checkin", early), "scheduled"},
+		{decideScan(states, none, "checkin", later), "recorded"},
+		{decideScan(states, none, "github", later), "recorded"},
+		{decideScan(states, none, "karaoke", later), "scheduled"},
+		{decideScan(states, none, "nope", later), "inactive"},
+		{decideScan(states, set("checkin"), "checkin", later), "already"},
 		{
 			decideScan(
 				withMissionSettings(map[string]missionSetting{"github": {Override: "inactive"}}),
-				set("checkin"), none, "github", scanVisit, later,
+				set("checkin"), "github", later,
 			),
 			"inactive",
 		},
@@ -124,27 +123,71 @@ func TestDecideVisit(t *testing.T) {
 	}
 }
 
-func TestDecideClaim(t *testing.T) {
-	states := withMissionSettings(nil)
-	now := mustTime("2026-11-14T12:00:00+01:00")
-	all := make([]string, 0, len(missionCatalog))
-	for _, m := range missionCatalog {
-		all = append(all, m.ID)
-	}
-
-	cases := []struct{ got, want string }{
-		{decideScan(states, set(), set(), "checkin", scanClaim, now), "not-earned"},
-		// The activities app answered this first claim with "already handed over".
-		{decideScan(states, set("checkin"), set(), "checkin", scanClaim, now), "claimed"},
-		{decideScan(states, set("checkin"), set("checkin"), "checkin", scanClaim, now), "already-claimed"},
-		{decideScan(states, set(all[:len(all)-1]...), set(), missionSpecial, scanClaim, now), "not-earned"},
-		{decideScan(states, set(all...), set(), missionSpecial, scanClaim, now), "claimed"},
-		{decideScan(states, set(all...), set(missionSpecial), missionSpecial, scanClaim, now), "already-claimed"},
-	}
-	for i, c := range cases {
-		if c.got != c.want {
-			t.Errorf("case %d: got %s, want %s", i, c.got, c.want)
+func TestTiersAreFourSevenTen(t *testing.T) {
+	for done, want := range map[int]string{0: "", 3: "", 4: "explorer", 6: "explorer", 7: "runner", 9: "runner", 10: "master"} {
+		if got := missionTier(done); got != want {
+			t.Errorf("%d done: got %q, want %q", done, got, want)
 		}
+	}
+	// Only the catalogue counts: an old row for a dropped mission does not.
+	if n := doneCount(set("checkin", "github", "challenges", missionPrize)); n != 2 {
+		t.Errorf("doneCount counted %d", n)
+	}
+}
+
+func TestPrizeStandOpensAtTheCeremonyUnlessStaffSayOtherwise(t *testing.T) {
+	ceremony := mustTime("2026-11-15T10:00:00+01:00")
+	before, after := ceremony.Add(-time.Minute), ceremony.Add(time.Minute)
+	cases := []struct {
+		name    string
+		setting missionSetting
+		now     time.Time
+		want    bool
+	}{
+		{"no row: shut before the ceremony", missionSetting{}, before, false},
+		{"no row: open from the ceremony", missionSetting{}, after, true},
+		{"opened by hand", missionSetting{Override: "active"}, before, true},
+		{"shut by hand", missionSetting{Override: "inactive"}, after, false},
+		{"its own time", missionSetting{ScheduledAt: before.Add(-time.Hour)}, before, true},
+	}
+	for _, c := range cases {
+		if got := prizeStandOpen(c.setting, ceremony, c.now); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}
+
+func TestDecidePrize(t *testing.T) {
+	cases := []struct {
+		done          int
+		claimed, open bool
+		want          string
+	}{
+		{3, false, true, "not-earned"},
+		{4, false, true, "claimed"},
+		{10, false, true, "claimed"},
+		{10, false, false, "closed"},
+		// Once only, and said even with the stand shut.
+		{10, true, false, "already-claimed"},
+		{10, true, true, "already-claimed"},
+	}
+	for _, c := range cases {
+		if got := decidePrize(c.done, c.claimed, c.open); got != c.want {
+			t.Errorf("%+v: got %s", c, got)
+		}
+	}
+}
+
+func TestPrizeLevelIsTheOneAtHandover(t *testing.T) {
+	at := mustTime("2026-11-15T10:30:00+01:00")
+	p := progress{Done: map[string]bool{}, DoneAt: map[string]time.Time{}, PrizeAt: at}
+	for i, m := range missionCatalog {
+		p.Done[m.ID] = true
+		// Seven before the prize, three after it.
+		p.DoneAt[m.ID] = at.Add(time.Duration(i-6) * time.Minute)
+	}
+	if got := p.tierAt(p.PrizeAt); got != "runner" {
+		t.Errorf("got %q, want runner", got)
 	}
 }
 
@@ -185,33 +228,6 @@ func TestMissionReminderEmailNamesTheMissionAndTime(t *testing.T) {
 	for _, want := range []string{"Karaoke &lt;3", "23:30", "/data-missions", "desactivar"} {
 		if !bytes.Contains([]byte(html), []byte(want)) {
 			t.Errorf("reminder email is missing %q", want)
-		}
-	}
-}
-
-func TestUnclaimedPrizes(t *testing.T) {
-	all := map[string]bool{}
-	for _, m := range missionCatalog {
-		all[m.ID] = true
-	}
-	withSpecial := map[string]bool{missionSpecial: true}
-	for id := range all {
-		withSpecial[id] = true
-	}
-	cases := []struct {
-		name          string
-		done, claimed map[string]bool
-		want          []string
-	}{
-		{"nothing", set(), set(), []string{}},
-		{"route order", set("github", "checkin"), set("checkin"), []string{"github"}},
-		{"whole route", all, all, []string{missionSpecial}},
-		{"all collected", all, withSpecial, []string{}},
-	}
-	for _, c := range cases {
-		got := unclaimedPrizes(c.done, c.claimed)
-		if fmt.Sprint(got) != fmt.Sprint(c.want) {
-			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 }

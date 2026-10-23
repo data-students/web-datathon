@@ -163,18 +163,18 @@ func vrRequest(re *core.RequestEvent) error {
 
 	// The `vr` mission must not be done yet, by the same rules the scan uses.
 	// Refused, the answer keeps the contract's name, "locked".
-	states, err := loadMissionStates(re.App)
+	states, _, err := loadMissionStates(re.App)
 	if err != nil {
 		return re.InternalServerError("Could not load the programme", err)
 	}
-	done, _, err := missionProgress(re.App, uid)
+	p, err := missionProgress(re.App, uid)
 	if err != nil {
 		return re.InternalServerError("Could not load progress", err)
 	}
 	allowed := false
 	for _, m := range states {
 		if m.ID == "vr" {
-			allowed = vrCanRequest(missionStatus(m, done, time.Now()))
+			allowed = vrCanRequest(missionStatus(m, p.Done, time.Now()))
 		}
 	}
 	if !allowed {

@@ -9,7 +9,6 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // Data Missions on the server: the staff scan, the staff overview and the
@@ -51,11 +50,12 @@ func qrTokenUser(token string) (string, bool) {
 	return uid, uid != ""
 }
 
-// loadMissionStates is the catalogue with staff's changes applied.
-func loadMissionStates(app core.App) ([]missionState, error) {
+// loadMissionStates is the catalogue with staff's changes applied, and the
+// prize stand's own row.
+func loadMissionStates(app core.App) ([]missionState, missionSetting, error) {
 	rows, err := app.FindAllRecords("mission_settings")
 	if err != nil {
-		return nil, err
+		return nil, missionSetting{}, err
 	}
 	settings := make(map[string]missionSetting, len(rows))
 	for _, row := range rows {
@@ -64,39 +64,71 @@ func loadMissionStates(app core.App) ([]missionState, error) {
 			Override:    row.GetString("active_override"),
 		}
 	}
-	return withMissionSettings(settings), nil
+	return withMissionSettings(settings), settings[missionPrize], nil
 }
 
-// missionProgress is what one participant has done and collected.
-func missionProgress(app core.App, uid string) (done, claimed map[string]bool, err error) {
+// standOpenNow is the prize stand's state, its default time being the closing
+// ceremony's as staff have left it.
+func standOpenNow(states []missionState, stand missionSetting, now time.Time) bool {
+	var ceremony time.Time
+	for _, m := range states {
+		if m.ID == "ceremonia" {
+			ceremony = m.ScheduledAt
+		}
+	}
+	return prizeStandOpen(stand, ceremony, now)
+}
+
+// progress is what one participant has done, and their prize if collected.
+type progress struct {
+	Done map[string]bool
+	// When each mission was done, to tell which level a prize was given for.
+	DoneAt  map[string]time.Time
+	PrizeAt time.Time
+}
+
+// tierAt is the level somebody had at a moment: the missions done by then.
+func (p progress) tierAt(at time.Time) string {
+	n := 0
+	for id := range p.Done {
+		if !p.DoneAt[id].After(at) {
+			n++
+		}
+	}
+	return missionTier(n)
+}
+
+func missionProgress(app core.App, uid string) (progress, error) {
 	rows, err := app.FindAllRecords("mission_scans", dbx.HashExp{"uid": uid})
 	if err != nil {
-		return nil, nil, err
+		return progress{}, err
 	}
-	done, claimed = map[string]bool{}, map[string]bool{}
+	p := progress{Done: map[string]bool{}, DoneAt: map[string]time.Time{}}
 	for _, row := range rows {
 		mission := row.GetString("mission")
+		switch {
+		case mission == missionPrize:
+			p.PrizeAt = row.GetDateTime("created").Time()
 		// Only the current catalogue counts: a row for a mission since dropped
 		// from it (challenges) is kept, but is no longer progress.
-		if isMission(mission) {
-			done[mission] = true
-		}
-		if !row.GetDateTime("claimed_at").IsZero() {
-			claimed[mission] = true
+		case isMission(mission):
+			p.Done[mission] = true
+			p.DoneAt[mission] = row.GetDateTime("created").Time()
 		}
 	}
-	return done, claimed, nil
+	return p, nil
 }
 
 type scanReply struct {
-	// One of the outcomes in decideScan, or "invalid" for a code that is not a
-	// current QR of a verified participant.
+	// One of the outcomes of decideScan or decidePrize, or "invalid" for a code
+	// that is not a QR of a verified participant.
 	Outcome string `json:"outcome"`
 	// The name the person scanning reads back out loud.
 	Who string `json:"who"`
-	// After a visit: prizes earned and not collected yet, so whoever is at the
-	// door can send them on to the prize table.
-	Unclaimed []string `json:"unclaimed,omitempty"`
+	// Missions done, and the level they earn: for a prize, the one to hand
+	// over (or the one already given).
+	Done int    `json:"done"`
+	Tier string `json:"tier"`
 }
 
 func scanMission(re *core.RequestEvent) error {
@@ -107,8 +139,9 @@ func scanMission(re *core.RequestEvent) error {
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
 	}
-	validTarget := isMission(body.Mission) || (body.Mission == missionSpecial && body.Mode == scanClaim)
-	if (body.Mode != scanVisit && body.Mode != scanClaim) || !validTarget {
+	visit := body.Mode == scanVisit && isMission(body.Mission)
+	prize := body.Mode == scanPrize && body.Mission == missionPrize
+	if !visit && !prize {
 		return re.BadRequestError("Unknown mission or mode", nil)
 	}
 
@@ -120,35 +153,54 @@ func scanMission(re *core.RequestEvent) error {
 		return invalid()
 	}
 	// The game is for confirmed places only, checked here and not only when the
-	// QR was issued: a decision can be reversed inside the token's lifetime.
+	// QR was issued: a decision can be reversed after it.
 	user, err := re.App.FindRecordById("users", uid)
 	if err != nil || user.GetString("status") != StatusVerified {
 		return invalid()
 	}
 
-	done, claimed, err := missionProgress(re.App, uid)
+	p, err := missionProgress(re.App, uid)
 	if err != nil {
 		return re.InternalServerError("Could not load progress", err)
 	}
-	states, err := loadMissionStates(re.App)
+	states, stand, err := loadMissionStates(re.App)
 	if err != nil {
 		return re.InternalServerError("Could not load the programme", err)
 	}
+	now := time.Now()
+
+	if prize {
+		done := doneCount(p.Done)
+		outcome := decidePrize(done, !p.PrizeAt.IsZero(), standOpenNow(states, stand, now))
+		tier := missionTier(done)
+		if outcome == "claimed" {
+			if err := saveMissionScan(re.App, uid, missionPrize, re.Auth.Id); err != nil {
+				// The unique index refused a second stand that got here first.
+				if existing, _ := findMissionScan(re.App, uid, missionPrize); existing == nil {
+					return re.InternalServerError("Could not record the prize", err)
+				}
+				outcome = "already-claimed"
+				p, _ = missionProgress(re.App, uid)
+			}
+		}
+		if outcome == "already-claimed" {
+			tier = p.tierAt(p.PrizeAt)
+		}
+		return re.JSON(http.StatusOK, scanReply{Outcome: outcome, Who: attendeeName(re.App, uid), Done: done, Tier: tier})
+	}
 
 	// The VR runs on turns once tickets are on: the door checks the turn before
-	// the mission rules. Off, this never refuses (tickets_vr.go). Prizes and
-	// every other mission never go through it.
-	if body.Mission == "vr" && body.Mode == scanVisit && !done["vr"] {
+	// the mission rules. Off, this never refuses (tickets_vr.go). Every other
+	// mission never goes through it.
+	if body.Mission == "vr" && !p.Done["vr"] {
 		if refusal := vrDoorRefusal(re.App, uid); refusal != "" {
 			return re.JSON(http.StatusOK, scanReply{Outcome: refusal, Who: attendeeName(re.App, uid)})
 		}
 	}
 
-	outcome := decideScan(states, done, claimed, body.Mission, body.Mode, time.Now())
-
-	switch outcome {
-	case "recorded":
-		if err := saveMissionScan(re.App, uid, body.Mission, re.Auth.Id, false); err != nil {
+	outcome := decideScan(states, p.Done, body.Mission, now)
+	if outcome == "recorded" {
+		if err := saveMissionScan(re.App, uid, body.Mission, re.Auth.Id); err != nil {
 			// The unique index refused a second scanner that got here first.
 			if existing, _ := findMissionScan(re.App, uid, body.Mission); existing != nil {
 				outcome = "already"
@@ -159,18 +211,13 @@ func scanMission(re *core.RequestEvent) error {
 		if body.Mission == "vr" && outcome == "recorded" {
 			vrDoorCheckIn(re.App, uid, re.Auth.Id)
 		}
-	case "claimed":
-		if err := claimMissionPrize(re.App, uid, body.Mission, re.Auth.Id); err != nil {
-			return re.InternalServerError("Could not record the prize", err)
-		}
 	}
 
-	reply := scanReply{Outcome: outcome, Who: attendeeName(re.App, uid)}
 	if outcome == "recorded" || outcome == "already" {
-		done[body.Mission] = true
-		reply.Unclaimed = unclaimedPrizes(done, claimed)
+		p.Done[body.Mission] = true
 	}
-	return re.JSON(http.StatusOK, reply)
+	done := doneCount(p.Done)
+	return re.JSON(http.StatusOK, scanReply{Outcome: outcome, Who: attendeeName(re.App, uid), Done: done, Tier: missionTier(done)})
 }
 
 func findMissionScan(app core.App, uid, mission string) (*core.Record, error) {
@@ -181,7 +228,7 @@ func findMissionScan(app core.App, uid, mission string) (*core.Record, error) {
 	)
 }
 
-func saveMissionScan(app core.App, uid, mission, recorder string, claimedNow bool) error {
+func saveMissionScan(app core.App, uid, mission, recorder string) error {
 	collection, err := app.FindCollectionByNameOrId("mission_scans")
 	if err != nil {
 		return err
@@ -190,80 +237,60 @@ func saveMissionScan(app core.App, uid, mission, recorder string, claimedNow boo
 	record.Set("uid", uid)
 	record.Set("mission", mission)
 	record.Set("recorder", recorder)
-	if claimedNow {
-		record.Set("claimed_at", types.NowDateTime())
-	}
 	return app.Save(record)
-}
-
-// claimMissionPrize marks the prize as handed over. A mission's prize is the
-// row its visit already created — inserting a second one is the bug the
-// activities app had. The whole-route prize has no visit, so it is a row of its
-// own.
-func claimMissionPrize(app core.App, uid, mission, recorder string) error {
-	if mission == missionSpecial {
-		return saveMissionScan(app, uid, mission, recorder, true)
-	}
-	record, err := findMissionScan(app, uid, mission)
-	if err != nil {
-		return err
-	}
-	record.Set("claimed_at", types.NowDateTime())
-	return app.Save(record)
-}
-
-type missionCount struct {
-	Done    int `json:"done"`
-	Claimed int `json:"claimed"`
 }
 
 // missionOverview is numbers only: no names, no addresses.
 func missionOverview(re *core.RequestEvent) error {
-	var rows []struct {
-		Mission string `db:"mission"`
-		Done    int    `db:"done"`
-		Claimed int    `db:"claimed"`
-	}
-	err := re.App.DB().NewQuery(`
-		SELECT mission,
-		       COUNT(*) AS done,
-		       COALESCE(SUM(CASE WHEN claimed_at != '' THEN 1 ELSE 0 END), 0) AS claimed
-		FROM mission_scans
-		GROUP BY mission
-	`).All(&rows)
+	rows, err := re.App.FindAllRecords("mission_scans")
 	if err != nil {
 		return re.InternalServerError("Could not count missions", err)
 	}
 
-	var players struct {
-		N int `db:"n"`
+	perMission := make(map[string]map[string]int, len(missionCatalog))
+	for _, m := range missionCatalog {
+		perMission[m.ID] = map[string]int{"done": 0}
 	}
-	err = re.App.DB().
-		NewQuery(`SELECT COUNT(DISTINCT uid) AS n FROM mission_scans WHERE mission != {:special}`).
-		Bind(dbx.Params{"special": missionSpecial}).
-		One(&players)
-	if err != nil {
-		return re.InternalServerError("Could not count players", err)
+	people := map[string]*progress{}
+	for _, row := range rows {
+		uid, mission := row.GetString("uid"), row.GetString("mission")
+		p := people[uid]
+		if p == nil {
+			p = &progress{Done: map[string]bool{}, DoneAt: map[string]time.Time{}}
+			people[uid] = p
+		}
+		switch {
+		case mission == missionPrize:
+			p.PrizeAt = row.GetDateTime("created").Time()
+		case isMission(mission):
+			perMission[mission]["done"]++
+			p.Done[mission] = true
+			p.DoneAt[mission] = row.GetDateTime("created").Time()
+		}
 	}
 
-	perMission := make(map[string]missionCount, len(missionCatalog))
-	for _, m := range missionCatalog {
-		perMission[m.ID] = missionCount{}
-	}
-	special := 0
-	for _, row := range rows {
-		if row.Mission == missionSpecial {
-			special = row.Claimed
-			continue
+	// Levels reached now, and prizes given by the level they were given for.
+	reached := map[string]int{"explorer": 0, "runner": 0, "master": 0}
+	given := map[string]int{"explorer": 0, "runner": 0, "master": 0}
+	players := 0
+	for _, p := range people {
+		if len(p.Done) > 0 {
+			players++
 		}
-		if _, known := perMission[row.Mission]; known {
-			perMission[row.Mission] = missionCount{Done: row.Done, Claimed: row.Claimed}
+		if tier := missionTier(doneCount(p.Done)); tier != "" {
+			reached[tier]++
+		}
+		if !p.PrizeAt.IsZero() {
+			if tier := p.tierAt(p.PrizeAt); tier != "" {
+				given[tier]++
+			}
 		}
 	}
 
 	return re.JSON(http.StatusOK, map[string]any{
-		"players":        players.N,
-		"perMission":     perMission,
-		"specialClaimed": special,
+		"players":    players,
+		"perMission": perMission,
+		"reached":    reached,
+		"given":      given,
 	})
 }

@@ -2,8 +2,8 @@
  * Data Missions: the activities a participant collects during the weekend.
  *
  * Ported from activities_datathon/src/lib/missions.js. Only what the game
- * needs to decide lives here; the name, description and prize of each mission
- * are copy, so they are in `t.portal.missions.items[id]` in both languages.
+ * needs to decide lives here; the name and description of each mission are
+ * copy, so they are in `t.portal.missions.items[id]` in both languages.
  *
  * Kept free of `$lib` imports so `bun test` can load it without SvelteKit.
  */
@@ -45,9 +45,12 @@ export interface Mission {
 	bonus?: boolean;
 }
 
-/** A mission as staff have left it: a moved time, or a manual on/off. */
+/**
+ * A mission as staff have left it: a moved time, or a manual on/off. The prize
+ * stand has a row of its own, under PRIZE.
+ */
 export interface MissionSetting {
-	mission: MissionId;
+	mission: MissionId | typeof PRIZE;
 	/** ISO 8601; null keeps the time below. */
 	scheduledAt: string | null;
 	/** null follows the clock; true/false is staff overriding it. */
@@ -64,8 +67,12 @@ export interface MissionState extends Mission {
  */
 export type MissionStatus = 'done' | 'open' | 'scheduled' | 'inactive';
 
-/** The prize for finishing the whole route, recorded under this id. */
-export const SPECIAL = 'special';
+/**
+ * The one prize somebody collects at the end, for the level they reached:
+ * recorded as a mission_scans row under this id (its unique index allows one
+ * each), and the mission_settings row that opens the prize stand.
+ */
+export const PRIZE = 'prize';
 
 // TODO: confirm against the final schedule. These keep the hours the activities
 // app had and move them one day earlier, onto the event's real dates (14-15 Nov).
@@ -138,14 +145,18 @@ export const MISSIONS: readonly Mission[] = [
 
 export type Tier = 'master' | 'runner' | 'explorer';
 
-/** Highest first: the first one whose threshold is met is the rank. */
+/** Highest first: the first one whose threshold is met is the level. */
 export const TIERS: readonly (readonly [min: number, tier: Tier])[] = [
-	[7, 'master'],
-	[5, 'runner'],
-	[3, 'explorer']
+	[10, 'master'],
+	[7, 'runner'],
+	[4, 'explorer']
 ];
 
 export const rank = (done: number): Tier | null => TIERS.find(([min]) => done >= min)?.[1] ?? null;
+
+/** Missions done, counting only the ones in the programme. */
+export const doneCount = (done: ReadonlySet<string>) =>
+	MISSION_IDS.filter((id) => done.has(id)).length;
 
 /** Applies staff's changes on top of the defaults. */
 export function withSettings(settings: readonly MissionSetting[]): MissionState[] {
@@ -190,41 +201,24 @@ export function onMap(
 	return new Set(missions.slice(0, last + 2).map((m) => m.id));
 }
 
-/** `visit` records that somebody did a mission; `claim` hands over its prize. */
-export type ScanMode = 'visit' | 'claim';
+/** `visit` records that somebody did a mission; `prize` hands over their level's prize. */
+export type ScanMode = 'visit' | 'prize';
 
-export type ScanOutcome =
-	| 'recorded'
-	| 'already'
-	| 'scheduled'
-	| 'inactive'
-	| 'claimed'
-	| 'already-claimed'
-	| 'not-earned';
+export type VisitOutcome = 'recorded' | 'already' | 'scheduled' | 'inactive';
+export type PrizeOutcome = 'claimed' | 'already-claimed' | 'not-earned' | 'closed';
+export type ScanOutcome = VisitOutcome | PrizeOutcome;
 
 /**
- * What a staff scan should do, decided from the participant's progress alone.
- *
- * The same rules the backend endpoint will enforce (docs/DB_CHANGES_PROPUESTOS.md),
- * kept here so the mock and the tests agree with it. Claiming a mission's prize
- * marks a scan that already exists; the activities app tried to insert it again,
- * hit its own primary key and reported every first claim as "already handed over".
+ * What a staff scan at a mission should do, decided from the participant's
+ * progress alone. The same rules extensions/missions_rules.go enforces, kept
+ * here so the mock and the tests agree with it.
  */
 export function decideScan(
 	missions: readonly MissionState[],
-	progress: { done: ReadonlySet<string>; claimed: ReadonlySet<string> },
-	target: MissionId | typeof SPECIAL,
-	mode: ScanMode,
+	done: ReadonlySet<string>,
+	target: MissionId,
 	now: Date = new Date()
-): ScanOutcome {
-	const { done, claimed } = progress;
-
-	if (mode === 'claim') {
-		const earned = target === SPECIAL ? missions.every((m) => done.has(m.id)) : done.has(target);
-		if (!earned) return 'not-earned';
-		return claimed.has(target) ? 'already-claimed' : 'claimed';
-	}
-
+): VisitOutcome {
 	const mission = missions.find((m) => m.id === target);
 	// Not in the programme: nothing to record it against.
 	if (!mission) return 'inactive';
@@ -235,19 +229,25 @@ export function decideScan(
 }
 
 /**
- * Prizes somebody has earned and not yet collected, in route order, the
- * whole-route prize last. The scanner shows them after a visit, so whoever is
- * at the door can send them to the prize table — or hand them over, if the
- * same phone does both.
+ * Whether the prize stand is open: staff's override wins; on auto it opens at
+ * its saved time or, with none, when the closing ceremony starts — the prize
+ * is only collected at the end.
  */
-export function unclaimed(progress: {
-	done: ReadonlySet<string>;
-	claimed: ReadonlySet<string>;
-}): (MissionId | typeof SPECIAL)[] {
-	const { done, claimed } = progress;
-	const owed: (MissionId | typeof SPECIAL)[] = MISSION_IDS.filter(
-		(id) => done.has(id) && !claimed.has(id)
-	);
-	if (MISSION_IDS.every((id) => done.has(id)) && !claimed.has(SPECIAL)) owed.push(SPECIAL);
-	return owed;
+export function standOpen(settings: readonly MissionSetting[], now: Date = new Date()): boolean {
+	const stand = settings.find((s) => s.mission === PRIZE);
+	if (stand?.activeOverride === true) return true;
+	if (stand?.activeOverride === false) return false;
+	const ceremony = withSettings(settings).find((m) => m.id === 'ceremonia')!;
+	return now >= new Date(stand?.scheduledAt ?? ceremony.scheduledAt);
+}
+
+/**
+ * What a scan at the prize stand should do. One prize each, for the level
+ * reached when it is collected; "already" comes first, so whoever is at the
+ * stand knows even when it is shut.
+ */
+export function decidePrize(done: number, claimed: boolean, open: boolean): PrizeOutcome {
+	if (claimed) return 'already-claimed';
+	if (!open) return 'closed';
+	return rank(done) ? 'claimed' : 'not-earned';
 }

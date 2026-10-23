@@ -13,8 +13,9 @@
 #  3. Runs the API checks with TICKETS_ENABLED=true, including 240 requests at
 #     once for 64 VR seats.
 #  4. Checks that no email was attempted and that every pre-existing collection
-#     is byte-identical (except the two Data Missions rows the checks create on
-#     purpose: the VR mission opened by hand, and one VR visit recorded).
+#     is byte-identical (except the Data Missions rows the checks create on
+#     purpose: missions and the prize stand opened by hand, a few visits and one
+#     prize recorded).
 #  5. Takes the migration down and up again with all that data in: nothing that
 #     existed before may change.
 #  6. Restarts without TICKETS_ENABLED: no tickets route, VR scans as before.
