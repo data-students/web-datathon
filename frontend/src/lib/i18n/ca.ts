@@ -724,8 +724,8 @@ export const ca = {
 					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles."
 				},
 				snack: {
-					name: 'Ressopó nocturn',
-					desc: 'Carrega piles amb el ressopó de mitjanit a la zona de menjador.'
+					name: 'Midnight snack',
+					desc: 'Carrega piles amb el midnight snack a la zona de menjador.'
 				},
 				karaoke: {
 					name: 'Karaoke',

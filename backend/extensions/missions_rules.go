@@ -89,7 +89,7 @@ var missionCatalog = []missionDef{
 	{"xerrada3", "Xerrada 3", mustTime("2026-11-14T16:00:00+01:00")},
 	{"vr", "VR Experience", mustTime("2026-11-14T17:00:00+01:00")},
 	{"wikirace", "Wikirace", mustTime("2026-11-14T18:30:00+01:00")},
-	{"snack", "Ressopó nocturn", mustTime("2026-11-14T22:00:00+01:00")},
+	{"snack", "Midnight snack", mustTime("2026-11-14T22:00:00+01:00")},
 	{"karaoke", "Karaoke", mustTime("2026-11-14T23:30:00+01:00")},
 	// TODO(dia-D): the start of the presentations, as pitchStart in tickets_rules.go.
 	{"presentacions", "Presentació final", mustTime("2026-11-15T09:00:00+01:00")},
