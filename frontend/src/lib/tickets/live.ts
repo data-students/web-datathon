@@ -15,6 +15,8 @@ import type {
 	PitchView,
 	TicketsAdminSource,
 	TicketsSource,
+	VrChooseResult,
+	VrOpenSlots,
 	VrRequestResult,
 	VrSlotSummary,
 	VrView
@@ -35,6 +37,8 @@ export const liveSource: TicketsSource = {
 	mock: false,
 	vr: () => call<VrView>('/api/tickets/vr/me'),
 	requestVr: () => call<VrRequestResult>('/api/tickets/vr/request', 'POST', {}),
+	vrOpenSlots: () => call<VrOpenSlots>('/api/tickets/vr/open'),
+	chooseVr: (slot) => call<VrChooseResult>('/api/tickets/vr/choose', 'POST', { slot }),
 	pitch: () => call<PitchView>('/api/tickets/pitch/me')
 };
 

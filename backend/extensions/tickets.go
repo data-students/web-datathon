@@ -41,6 +41,8 @@ func registerTickets(app *pocketbase.PocketBase) {
 
 		e.Router.GET("/api/tickets/vr/me", vrMe).Bind(participant)
 		e.Router.POST("/api/tickets/vr/request", vrRequest).Bind(participant)
+		e.Router.GET("/api/tickets/vr/open", vrOpen).Bind(participant)
+		e.Router.POST("/api/tickets/vr/choose", vrChoose).Bind(participant)
 		e.Router.GET("/api/tickets/vr/slots", vrSlotsList).Bind(staff)
 		e.Router.GET("/api/tickets/vr/queue", vrQueueGet).Bind(staff)
 		e.Router.POST("/api/tickets/vr/queue", vrQueueSet).Bind(staff)

@@ -675,9 +675,9 @@ export const en: Dictionary = {
 				heading: 'Your turn',
 				open: "It's started: you go in during your slot.",
 				intro:
-					"There are 16 places per turn. Ask for a turn and we'll give you a slot, so you skip the queue.",
-				once: "You get one turn and can't change it. If you can't make it, talk to the organisers.",
-				request: 'Ask for a turn',
+					'There are 16 places per slot. Pick your time: going with friends? Agree on one and all pick it.',
+				once: 'One turn per person. You can change your time until your slot starts.',
+				request: 'Give me the first free one',
 				slot: (day: string, from: string, to: string) => `${day}, ${from} to ${to}`,
 				window: (from: string, until: string) =>
 					`Your QR works for the VR from ${from} to ${until}.`,
@@ -691,6 +691,15 @@ export const en: Dictionary = {
 				full: 'No free slots left. Talk to the organisers.',
 				closed: "Turns can't be requested right now.",
 				locked: "You've already done the VR: no turn needed.",
+				hours: 'Pick a time',
+				change: 'Change time',
+				free: (n: number) => (n === 0 ? 'Full' : n === 1 ? '1 place left' : `${n} places left`),
+				yours: 'Yours',
+				noHours: 'No slots left to pick.',
+				moved: 'Done! Your time has changed.',
+				taken: 'Someone took the last place just before you. Pick another time.',
+				unavailable: "That slot can't be picked any more. Pick another.",
+				fixed: "Your turn can't be changed any more. Talk to the organisers.",
 				mock: 'Test data: this turn is made up and not saved anywhere.'
 			},
 			pitch: {

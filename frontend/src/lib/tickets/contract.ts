@@ -43,6 +43,23 @@ export type VrRequestResult =
 	/** They have already done the `vr` mission. */
 	| { outcome: 'locked' };
 
+/** The hour table: slots still choosable and their free seats, never who holds them. */
+export interface VrOpenSlots {
+	slots: { slot: VrSlot; free: number }[];
+	serverNow: string;
+}
+
+export type VrChooseResult =
+	| { outcome: 'assigned' | 'moved' | 'same'; view: VrView }
+	/** Somebody got the last seat first; the old ticket, if any, is untouched. */
+	| { outcome: 'full' }
+	/** That slot has started or staff switched it off. */
+	| { outcome: 'unavailable' }
+	/** Their ticket can no longer move: its slot started, or it was used. */
+	| { outcome: 'fixed' }
+	| { outcome: 'closed' }
+	| { outcome: 'locked' };
+
 export interface PitchMemberView {
 	uid: string;
 	name: string;
@@ -77,6 +94,8 @@ export interface TicketsSource {
 	readonly mock: boolean;
 	vr(): Promise<VrView>;
 	requestVr(): Promise<VrRequestResult>;
+	vrOpenSlots(): Promise<VrOpenSlots>;
+	chooseVr(slot: string): Promise<VrChooseResult>;
 	pitch(): Promise<PitchView>;
 }
 
