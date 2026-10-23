@@ -2,7 +2,6 @@ package extensions
 
 import (
 	"slices"
-	"strings"
 )
 
 // VR scoring: who wins each slot, and who takes the special prize at the end.
@@ -234,9 +233,6 @@ func vrCheckScore(entries []vrScore, entry vrScore, checkedIn func(slot, uid str
 		i := slices.IndexFunc(rows, func(r vrScore) bool { return r.ID == entry.Supersedes })
 		if i < 0 {
 			return "not-found"
-		}
-		if strings.TrimSpace(entry.Reason) == "" {
-			return "reason-required"
 		}
 		old := rows[i]
 		// A correction changes the number, never whose game it was.

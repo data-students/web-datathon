@@ -443,9 +443,6 @@ func vrQueueSet(re *core.RequestEvent) error {
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
 	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
-	}
 	err := re.App.RunInTransaction(func(tx core.App) error {
 		before := loadVrSettings(tx)
 		after := before
@@ -555,9 +552,6 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
-	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
 	}
 	admin := re.Auth.Id
 

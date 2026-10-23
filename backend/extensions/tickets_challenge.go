@@ -213,9 +213,6 @@ func windowSwitch(key string) func(re *core.RequestEvent) error {
 		if body.Manual != manualAuto && body.Manual != manualOn && body.Manual != manualOff {
 			return re.BadRequestError("Unknown state", nil)
 		}
-		if reasonOf(body.Reason) == "" {
-			return refuse(re, "reason-required")
-		}
 		err := re.App.RunInTransaction(func(tx core.App) error {
 			before := loadWindowSettings(tx, key)
 			if err := saveSetting(tx, key, windowSettings{Manual: body.Manual}); err != nil {

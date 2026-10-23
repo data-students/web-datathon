@@ -211,8 +211,8 @@ export function createTicketsMock(options: MockOptions = {}) {
 
 	const log: AuditEntry[] = [];
 	function record(entry: Omit<AuditEntry, 'at' | 'actor'> & { actor?: string }) {
+		// Optional, as on the server: who, when and what are always logged.
 		const reason = entry.reason.trim();
-		if (!reason) throw new TicketsError('reason-required');
 		log.push({
 			...entry,
 			reason,

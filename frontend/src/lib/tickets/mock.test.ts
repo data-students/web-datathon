@@ -68,14 +68,17 @@ test('a ticket left unused past its grace reads as a no-show, and cannot be aske
 	assert.equal((await source.requestVr()).outcome, 'existing');
 });
 
-test('staff changes need a reason, are logged, and a reassign keeps one ticket', async () => {
+test('staff changes are logged, with or without a reason, and a reassign keeps one ticket', async () => {
 	const { source, admin } = scene();
 	await source.requestVr();
 	const target = (await admin.vrSlots())[4].slot.id;
 
-	await refuses(
-		admin.vrOverride({ action: 'reassign', uid: MOCK_ME, slot: target, reason: '  ' }),
-		'reason-required'
+	// No reason is fine: the change is still logged, who and what.
+	await admin.vrOverride({ action: 'force_on', uid: MOCK_ME, reason: '  ' });
+	const [blank] = await admin.audit();
+	assert.deepEqual(
+		[blank.action, blank.reason, !!blank.actor, !!blank.at],
+		['force_on', '', true, true]
 	);
 	await admin.vrOverride({ action: 'reassign', uid: MOCK_ME, slot: target, reason: 'arriba tard' });
 	const slots = await admin.vrSlots();
@@ -96,7 +99,7 @@ test('staff changes need a reason, are logged, and a reassign keeps one ticket',
 	assert.equal(log[0].action, 'reassign');
 	assert.equal(log[0].reason, 'arriba tard');
 	assert.equal(log[0].actor, 'staff@datathon.test');
-	assert.equal(log.length, 1, 'refused changes leave no trace');
+	assert.equal(log.length, 2, 'refused changes leave no trace');
 });
 
 test('the participant sees one team ahead in their own jury, and no names', async () => {
@@ -134,10 +137,6 @@ test('any member starts their turn at the right jury; teammates join it, once ea
 
 test('"Comença presentació" stops the hold, unconfirmed until a member is scanned', async () => {
 	const { source, admin } = scene();
-	await refuses(
-		admin.pitchOverride({ action: 'start', team: 't-mar', reason: ' ' }),
-		'reason-required'
-	);
 	await admin.pitchOverride({ action: 'start', team: 't-mar', reason: 'el QR no carrega' });
 	let row = (await admin.pitchSchedule()).rows.find((r) => r.team === 't-mar')!;
 	assert.equal(row.status, 'done');
@@ -174,7 +173,6 @@ test('a turn holding its jury is flagged; automatic advance, off by default, mov
 		'off: nothing moves'
 	);
 
-	await refuses(admin.setPitchAuto(true, ''), 'reason-required');
 	await admin.setPitchAuto(true, 'jurats sense staff');
 	schedule = await admin.pitchSchedule();
 	assert.equal(schedule.rows.find((r) => r.team === 't-mar')?.status, 'done');
@@ -283,7 +281,6 @@ test('after publishing, juries change by rebalancing whole challenges that have 
 		{ number: 3, label: 'Jurat 3', room: 'A3', challenges: ['c3'] }
 	];
 	await refuses(admin.saveJuries(third, 'x'), 'published');
-	await refuses(admin.rebalancePitch(third, ' '), 'reason-required');
 	assert.deepEqual(await admin.rebalancePitch(third, 'ha arribat un altre jurat'), {
 		moved: ['t-sol']
 	});
@@ -432,8 +429,8 @@ test('the challenge choice closes on time; staff can reopen it and close it agai
 	assert.equal(view.challenge?.current, 'c1');
 	await refuses(source.pickChallenge('c2'), 'challenge-closed');
 
-	await refuses(admin.setChallengePick('on', ''), 'reason-required');
-	await admin.setChallengePick('on', 'equips que arriben tard');
+	await admin.setChallengePick('on', '');
+	assert.equal((await admin.audit())[0].reason, '', 'no reason, still logged');
 	assert.equal((await admin.pitchSchedule()).challengePick.open, true);
 	await refuses(source.pickChallenge('nope'), 'not-found');
 	await refuses(source.pickChallenge('c2'), 'challenge-locked');

@@ -191,13 +191,7 @@ export function globalResult(entries: readonly ScoreEntry[], final: VrFinal | nu
 		: { kind: 'final-game', uids: p.uids, kills, attempt: p.attempt };
 }
 
-export type EntryRefusal =
-	| 'bad-kills'
-	| 'reason-required'
-	| 'not-checked-in'
-	| 'not-in-play'
-	| 'closed'
-	| 'not-found';
+export type EntryRefusal = 'bad-kills' | 'not-checked-in' | 'not-in-play' | 'closed' | 'not-found';
 
 /**
  * Whether staff may write this score. A normal game is only for somebody
@@ -219,7 +213,6 @@ export function checkEntry(
 	if (entry.supersedes !== null) {
 		const old = current(entries).find((e) => e.id === entry.supersedes);
 		if (!old) return 'not-found';
-		if (!entry.reason.trim()) return 'reason-required';
 		// A correction changes the number, never whose game it was.
 		if (old.slot !== entry.slot || old.uid !== entry.uid || old.game !== entry.game) {
 			return 'not-found';

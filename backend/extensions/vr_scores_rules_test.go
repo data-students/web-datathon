@@ -160,7 +160,7 @@ func TestVrCheckScore(t *testing.T) {
 		{"twice", entry("ana", vrGameRound, 3, "", ""), false, "not-in-play"},
 		{"tied play the tiebreak", entry("ana", vrGameTiebreak, 3, "", ""), false, ""},
 		{"untied do not", entry("carla", vrGameTiebreak, 3, "", ""), false, "not-in-play"},
-		{"correction needs a reason", entry("ana", vrGameRound, 3, e[0].ID, ""), false, "reason-required"},
+		{"a correction without a reason is fine", entry("ana", vrGameRound, 3, e[0].ID, ""), false, ""},
 		{"correction", entry("ana", vrGameRound, 3, e[0].ID, "typo"), false, ""},
 		{"closed", entry("carla", vrGameRound, 3, "", ""), true, "closed"},
 	}

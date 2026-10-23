@@ -231,7 +231,8 @@ test('who may be scored: checked in, still in play, not closed', () => {
 	);
 	assert.equal(
 		checkEntry(e, entry({ uid: 'ana', supersedes: e[0].id }), inSlot, null, false),
-		'reason-required'
+		null,
+		'a correction without a reason is fine'
 	);
 	assert.equal(
 		checkEntry(e, entry({ uid: 'ana', supersedes: e[0].id, reason: 'typo' }), inSlot, null, false),
