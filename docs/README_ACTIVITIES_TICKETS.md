@@ -41,7 +41,7 @@ Si en el paso 3 o 4 algo falla, se para ahí. La rama vuelve a Lucía y producci
 - [ ] Alguien con SSH al VPS disponible para actualizar el backend **en el mismo momento** que se lleva a `main` (§3).
 - [ ] Visto bueno de Lucía por escrito.
 
-Aunque todo eso esté hecho, **`PITCH_ROUNDS_ENABLED` se queda apagado**. La migración `1790001500` existe, pero el código todavía guarda las respuestas en `ticket_settings` (§2).
+`PITCH_ROUNDS_ENABLED` (rondas de side challenge) necesita la migración `1790001500`, que va en el mismo paquete. Se enciende solo si el domingo hay rondas side, y en el orden de §0.3.
 
 ### 0.3 Los interruptores: cuáles son, quién los toca y en qué orden
 
@@ -65,7 +65,7 @@ Son 9 y todos empiezan **apagados**. Apagado = la variable no está puesta o val
 | 5 | `TICKETS_NOTIFY_ENABLED=true` con `TICKETS_NOTIFY_DRY_RUN=true` | backend | Correos de presentaciones, primero solo al log | Admin VPS | Día antes | Quitarlas + `up -d` |
 | 6 | Quitar `TICKETS_NOTIFY_DRY_RUN` | backend | Los correos salen de verdad | Admin VPS, con el visto bueno de Lucía tras mirar el log | Antes de publicar el orden el domingo | Volver a ponerla o quitar la 5 |
 | — | `MISSIONS_NOTIFY_ENABLED` (+ `MISSIONS_NOTIFY_DRY_RUN`) | backend | Recordatorios de misiones por correo | Admin VPS | **Opcional**, el mismo proceso que el 5 y el 6 | Quitarla + `up -d` |
-| — | `PITCH_ROUNDS_ENABLED` | backend | Ticket con side challenge y segundos turnos | — | **No encender** hasta que el código use la migración `1790001500` | — |
+| 7 | `PITCH_ROUNDS_ENABLED=true` | backend | El ticket pregunta por la side challenge y el jurado de sponsors; segundos turnos (aulas 4 y 5, subidas de la AED) | Admin VPS | **Solo si hay rondas side**: domingo antes de las 9:00, cuando se abre el ticket. Con la migración `1790001500` aplicada | Quitarla + `up -d`. Las respuestas ya guardadas se quedan en sus filas |
 | — | `PUBLIC_PITCH_ROUNDS_ENABLED` | web | Solo cambia los datos inventados (`mock`) | — | **Nunca en producción** | — |
 
 **Prohibido**:
@@ -144,6 +144,7 @@ Cómo comprobar que están apagados:
 
 - No borran, renombran ni cambian el tipo de nada que ya exista. La única que toca una colección ya creada es la 1500, que añade campos opcionales a `pitch_registrations` (de esta misma rama).
 - Todas las escrituras van por endpoints Go: ninguna regla deja crear filas desde el navegador.
+- Las reglas de lectura "solo su dueño" exigen además sesión iniciada. Así, una fila sin dueño nunca la ve alguien sin sesión.
 - Los **índices únicos** son los que hacen seguro tener 450 personas a la vez:
   - asiento por franja y un turno por persona;
   - posición por jurado y un turno por equipo;
@@ -172,7 +173,7 @@ Dónde se encienden:
 
 Orden: **primero el backend y después la web**. Para apagar, al revés.
 
-> `PITCH_ROUNDS_ENABLED` guarda provisionalmente las respuestas en `ticket_settings`, que puede leer cualquier persona con sesión iniciada. La migración `1790001500_pitch_rounds` ya existe y las pasa a un sitio que solo ve el staff, pero **el código todavía no la usa**. No lo enciendas en producción hasta que el código lea y escriba ahí.
+> Con `PITCH_ROUNDS_ENABLED`, las respuestas del ticket se guardan en la fila del equipo en `pitch_registrations`, y los segundos turnos en `pitch_extra_slots`. Las dos colecciones son solo para staff; ninguna persona participante puede leerlas. `ticket_settings` solo guarda configuración: la lista de side challenges, sin datos de equipos.
 
 ---
 
@@ -382,10 +383,10 @@ La cámara del navegador solo funciona en `https` o en `localhost`.
 | Go | 83 PASS |
 | Web (`bun test`) | 92 PASS |
 | `check` / `build` | 0 errores / OK |
-| `test-local.sh` | 130 PASS |
+| `test-local.sh` | 133 PASS (incluye que ninguna persona participante lee respuestas ni segundos turnos) |
 | `test-notify.sh` | 13 PASS |
 | Carga | 33 PASS |
-| Rutas sin sesión | 26/26 → 401; ninguna fila visible en las 13 colecciones |
+| Rutas sin sesión | 26/26 → 401. Ninguna fila visible sin sesión en las 14 colecciones, ni siquiera filas con el dueño vacío |
 
 Detalle de la carga:
 - **450 turnos de VR a la vez**: 160 plazas asignadas, nunca más de 16 por franja, 0 errores, p95 621 ms.
@@ -573,6 +574,7 @@ Ensáyalo antes en local (§4.3) con los mismos valores.
 | Día antes | Backup manual. `TICKETS_ENABLED=true` → `PUBLIC_MISSIONS_ENABLED=true` y `PUBLIC_TICKETS_ENABLED=true`. Cargar datos (§5.5). Ensayo con el staff y sus móviles |
 | Día antes, si hay correos | `TICKETS_NOTIFY_ENABLED=true` + `TICKETS_NOTIFY_DRY_RUN=true`. Mira en el log a quién escribiría y después quita el dry-run |
 | Sábado | 08:30 check-in. Las misiones se abren solas a su hora; VR de 16:30 a 19:00. A las 14:00 se cierra la elección de challenge |
+| Domingo antes de las 9:00 | Si hay rondas side: `PITCH_ROUNDS_ENABLED=true` (§0.3, n.º 7) |
 | Domingo 9:00–12:00 | Ticket de presentación |
 | Domingo 12:00–12:40 | Generar, revisar y **publicar el orden** (tope antes de comer) |
 | Domingo 14:00 | Demos; un staff con el escáner en cada aula |
