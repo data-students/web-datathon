@@ -61,13 +61,11 @@ const (
 type pitchTurnEmail struct {
 	mailShell
 	// "published" or "ahead1".
-	Kind        string
-	Jury        string
-	Room        string
-	Day         string
-	Time        string
-	Presenter   string
-	IsPresenter bool
+	Kind string
+	Jury string
+	Room string
+	Day  string
+	Time string
 }
 
 var catalanWeekdays = map[time.Weekday]string{
@@ -102,14 +100,12 @@ func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool)
 	}
 	at := turn.ScheduledAt.In(madrid)
 	data := pitchTurnEmail{
-		mailShell:   shellFor(app),
-		Kind:        kind,
-		Jury:        jury.Label,
-		Room:        jury.Room,
-		Day:         catalanWeekdays[at.Weekday()],
-		Time:        at.Format("15:04"),
-		Presenter:   attendeeName(app, turn.Presenter),
-		IsPresenter: turn.Presenter == uid,
+		mailShell: shellFor(app),
+		Kind:      kind,
+		Jury:      jury.Label,
+		Room:      jury.Room,
+		Day:       catalanWeekdays[at.Weekday()],
+		Time:      at.Format("15:04"),
 	}
 	if kind == notifyAhead1 {
 		data.Subject = "Només queda un grup davant vostre"

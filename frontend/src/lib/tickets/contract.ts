@@ -62,16 +62,12 @@ export interface PitchView {
 		estimatedAt: string | null;
 		onTime: boolean;
 		status: PitchStatus;
-		/** Whether the jury's scanner would take the presenter's QR right now. */
+		/** Whether the jury's scanner would start the turn right now. */
 		active: boolean;
-		presenter: PitchMemberView & { isMe: boolean };
-	} | null;
-	/** Who shows the QR, and whether the team can still change it. */
-	presenterChoice: {
-		deadline: string;
-		canChange: boolean;
-		members: PitchMemberView[];
-		chosen: string | null;
+		/** Started by staff or automatically, and no member scanned yet. */
+		unconfirmed: boolean;
+		/** This participant's QR has been scanned: they are down as having presented. */
+		meScanned: boolean;
 	} | null;
 	serverNow: string;
 }
@@ -82,7 +78,6 @@ export interface TicketsSource {
 	vr(): Promise<VrView>;
 	requestVr(): Promise<VrRequestResult>;
 	pitch(): Promise<PitchView>;
-	choosePresenter(uid: string): Promise<PitchView>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -91,7 +86,7 @@ export interface TicketsSource {
 
 export interface AuditEntry {
 	at: string;
-	/** Who did it: a staff email, or a participant's name for a presenter pick. */
+	/** Who did it: a staff email, or empty for an automatic change. */
 	actor: string;
 	action: string;
 	targetType: 'vr_ticket' | 'vr_slot' | 'pitch_slot' | 'pitch_presenter' | 'pitch_jury';
@@ -125,11 +120,11 @@ export type VrOverride = { reason: string } & (
 
 export type PitchOverride = { reason: string } & (
 	| {
-			action: 'mark_done' | 'force_on' | 'force_off' | 'auto' | 'skip' | 'requeue';
+			/** `start` is "Comença presentació": the turn stops holding the queue. */
+			action: 'start' | 'force_on' | 'force_off' | 'auto' | 'skip' | 'requeue';
 			team: string;
 	  }
 	| { action: 'move'; team: string; jury: number; position: number }
-	| { action: 'change_presenter'; team: string; uid: string }
 );
 
 export interface PitchScheduleRow {
@@ -140,10 +135,13 @@ export interface PitchScheduleRow {
 	position: number;
 	scheduledAt: string;
 	estimatedAt: string | null;
-	presenter: PitchMemberView;
-	/** Everybody in the team now, for changing the presenter. */
-	members: PitchMemberView[];
+	/** The members whose QR a jury has scanned: who presented. */
+	checkins: PitchMemberView[];
 	status: PitchStatus;
+	/** Started by a member's scan, not only by staff or automatically. */
+	confirmed: boolean;
+	/** Minutes past due while holding its jury's queue, past the alert margin. */
+	overdue: number | null;
 	manual: Manual;
 	startedAt: string | null;
 }
@@ -157,6 +155,10 @@ export interface PitchSchedule {
 	rows: PitchScheduleRow[];
 	/** Teams the last draft left out, and why. */
 	excluded: (Exclusion & { teamName: string })[];
+	/** Automatic advance: off unless staff switch it on. */
+	autoAdvance: boolean;
+	alertMinutes: number;
+	autoMinutes: number;
 }
 
 export interface PitchScanResult {
@@ -167,8 +169,6 @@ export interface PitchScanResult {
 	/** For `wrong-jury`: the jury they belong to. For `not-yet`: teams ahead. */
 	jury?: number;
 	ahead?: number;
-	/** For `not-presenter`: who should be showing the QR. */
-	presenter?: string;
 }
 
 export interface TicketsAdminSource {
@@ -196,9 +196,11 @@ export interface TicketsAdminSource {
 	 * `jury-problems`) otherwise. Answers with the teams that moved.
 	 */
 	rebalancePitch(juries: PitchJury[], reason: string): Promise<{ moved: string[] }>;
-	/** `token` is what the presenter's personal QR encodes. */
+	/** `token` is what a member's personal QR encodes. */
 	scanPitch(token: string, jury: number): Promise<PitchScanResult>;
 	pitchOverride(change: PitchOverride): Promise<void>;
+	/** Switches automatic advance; logged with the reason. */
+	setPitchAuto(on: boolean, reason: string): Promise<void>;
 
 	audit(): Promise<AuditEntry[]>;
 }

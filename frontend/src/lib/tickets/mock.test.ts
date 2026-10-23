@@ -108,31 +108,82 @@ test('the participant sees one team ahead in their own jury, and no names', asyn
 	assert.ok(!JSON.stringify(view).includes('Mar'), 'the team ahead is never named');
 });
 
-test('a scan at the right jury moves the queue; the wrong jury, person or turn does not', async () => {
+const MY_TEAM = 'mock-team';
+
+test('any member starts their turn at the right jury; teammates join it, once each', async () => {
 	const { source, admin } = scene();
 	assert.equal((await admin.scanPitch('mock-me', 1)).outcome, 'not-yet');
 	assert.equal((await admin.scanPitch('t-mar-1', 2)).outcome, 'wrong-jury');
-	assert.equal((await admin.scanPitch('t-mar-2', 1)).outcome, 'not-presenter');
 	assert.equal((await admin.scanPitch('', 1)).outcome, 'invalid');
 
-	assert.equal((await admin.scanPitch('t-mar-1', 1)).outcome, 'recorded');
+	assert.equal((await admin.scanPitch('t-mar-2', 1)).outcome, 'recorded', 'any member');
+	assert.equal((await admin.scanPitch('t-mar-1', 1)).outcome, 'joined');
 	assert.equal((await admin.scanPitch('t-mar-1', 1)).outcome, 'already');
+	const row = (await admin.pitchSchedule()).rows.find((r) => r.team === 't-mar')!;
+	assert.deepEqual(
+		row.checkins.map((c) => c.uid),
+		['t-mar-1', 't-mar-2']
+	);
+	assert.equal(row.confirmed, true);
 	const view = await source.pitch();
 	assert.equal(view.turn?.ahead, 0);
 	assert.equal(view.turn?.active, true);
-	assert.equal(view.turn?.presenter.isMe, true);
+	assert.equal(view.turn?.meScanned, false);
 });
 
-test('the team picks who shows the QR, a member only and before the deadline', async () => {
+test('"Comença presentació" stops the hold, unconfirmed until a member is scanned', async () => {
+	const { source, admin } = scene();
+	await refuses(
+		admin.pitchOverride({ action: 'start', team: 't-mar', reason: ' ' }),
+		'reason-required'
+	);
+	await admin.pitchOverride({ action: 'start', team: 't-mar', reason: 'el QR no carrega' });
+	let row = (await admin.pitchSchedule()).rows.find((r) => r.team === 't-mar')!;
+	assert.equal(row.status, 'done');
+	assert.equal(row.confirmed, false);
+	assert.equal((await source.pitch()).turn?.active, true, 'the next team is up');
+
+	await admin.pitchOverride({ action: 'start', team: MY_TEAM, reason: 'ja hi són' });
+	assert.equal((await source.pitch()).turn?.unconfirmed, true);
+	assert.equal((await admin.scanPitch('mock-anna', 1)).outcome, 'joined');
+	const view = await source.pitch();
+	assert.equal(view.turn?.unconfirmed, false);
+	assert.equal(view.turn?.meScanned, false, 'only Anna is down as having presented');
+	row = (await admin.pitchSchedule()).rows.find((r) => r.team === MY_TEAM)!;
+	assert.equal(row.confirmed, true);
+	assert.deepEqual(
+		(await admin.audit()).map((e) => e.action),
+		['start', 'start']
+	);
+});
+
+test('a turn holding its jury is flagged; automatic advance, off by default, moves it on', async () => {
 	const { source, admin, later } = scene();
-	await refuses(source.choosePresenter('t-ona-1'), 'not-a-member');
-	const view = await source.choosePresenter('mock-anna');
-	assert.equal(view.presenterChoice?.chosen, 'mock-anna');
-	assert.equal(view.turn?.presenter.name, 'Anna Serra');
-	assert.equal((await admin.audit())[0].actor, 'Tu (prova)');
-	later(61);
-	await refuses(source.choosePresenter(MOCK_ME), 'deadline-passed');
-	assert.equal((await source.pitch()).presenterChoice?.canChange, false);
+	later(6);
+	let rows = (await admin.pitchSchedule()).rows;
+	assert.equal(rows.find((r) => r.team === 't-mar')?.overdue, 6);
+	assert.equal(rows.find((r) => r.team === MY_TEAM)?.overdue, null, 'only the head of a queue');
+
+	later(5);
+	let schedule = await admin.pitchSchedule();
+	assert.equal(schedule.autoAdvance, false);
+	assert.equal(
+		schedule.rows.find((r) => r.team === 't-mar')?.status,
+		'pending',
+		'off: nothing moves'
+	);
+
+	await refuses(admin.setPitchAuto(true, ''), 'reason-required');
+	await admin.setPitchAuto(true, 'jurats sense staff');
+	schedule = await admin.pitchSchedule();
+	assert.equal(schedule.rows.find((r) => r.team === 't-mar')?.status, 'done');
+	assert.equal(schedule.rows.find((r) => r.team === 't-mar')?.confirmed, false);
+	const auto = (await admin.audit())[0];
+	assert.equal(auto.action, 'auto_start');
+	assert.equal(auto.actor, '');
+	assert.equal((await source.pitch()).turn?.active, true);
+	rows = schedule.rows;
+	assert.equal(rows.find((r) => r.team === MY_TEAM)?.overdue, null, 'just became due');
 });
 
 test('skip, requeue and move keep positions without gaps', async () => {
@@ -245,10 +296,6 @@ test('after publishing, juries change by rebalancing whole challenges that have 
 		schedule.challenges.find((c) => c.id === 'c1')?.teams,
 		4,
 		'the team plus Ona, Pau and Mar'
-	);
-	assert.deepEqual(
-		schedule.rows.find((r) => r.team === 'mock-team')?.members.map((m) => m.uid),
-		[MOCK_ME, 'mock-anna', 'mock-biel']
 	);
 	// Jury 1 has heard c1 in part: it cannot hand c1 over.
 	await refuses(

@@ -2,6 +2,8 @@ package extensions
 
 import (
 	"errors"
+	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"slices"
@@ -14,7 +16,9 @@ import (
 
 // The final presentations: staff set juries and draw an order, teams see their
 // own turn (numbers only, never another team's name), and each jury's scanner
-// takes the presenter whose turn it is.
+// takes the QR of every member who presents. The first one starts the turn;
+// each one is recorded as the `presentacions` mission, which is also the record
+// of who presented.
 
 func pitchSlotFromRecord(r *core.Record) pitchSlot {
 	manual := r.GetString("manual")
@@ -26,10 +30,10 @@ func pitchSlotFromRecord(r *core.Record) pitchSlot {
 		Jury:        r.GetInt("jury"),
 		Position:    r.GetInt("position"),
 		ScheduledAt: r.GetDateTime("scheduled_at").Time(),
-		Presenter:   r.GetString("presenter"),
 		Status:      r.GetString("status"),
 		Manual:      manual,
 		StartedAt:   r.GetDateTime("started_at").Time(),
+		Confirmed:   r.GetString("done_by") != "",
 	}
 }
 
@@ -108,7 +112,6 @@ func savePitchSlots(tx core.App, rows map[string]*core.Record, before, after []p
 		row.Set("jury", s.Jury)
 		row.Set("position", s.Position)
 		row.Set("scheduled_at", s.ScheduledAt)
-		row.Set("presenter", s.Presenter)
 		row.Set("status", s.Status)
 		row.Set("manual", s.Manual)
 		if s.StartedAt.IsZero() {
@@ -127,50 +130,32 @@ func savePitchSlots(tx core.App, rows map[string]*core.Record, before, after []p
 /*  Participant                                                        */
 /* ------------------------------------------------------------------ */
 
+// presented is whether this person is recorded as having presented: the
+// `presentacions` mission, which a jury's scan writes.
+func presented(app core.App, uid string) bool {
+	row, _ := findMissionScan(app, uid, missionPresentations)
+	return row != nil
+}
+
 func pitchView(app core.App, uid string) (map[string]any, error) {
 	now := time.Now()
 	settings := loadPitchSettings(app)
 	view := map[string]any{
-		"published":       settings.Published,
-		"turn":            nil,
-		"presenterChoice": nil,
-		"serverNow":       iso(now),
+		"published": settings.Published,
+		"turn":      nil,
+		"serverNow": iso(now),
 	}
 	team := teamOf(app, uid)
-	if team == nil {
+	if team == nil || !settings.Published {
 		return view, nil
 	}
-	members := teamMembers(team)
 
 	_, slots, err := loadPitchSlots(app)
 	if err != nil {
 		return nil, err
 	}
-	var mine *pitchSlot
-	for i := range slots {
-		if slots[i].Team == team.Id {
-			mine = &slots[i]
-		}
-	}
-
-	chosen := any(nil)
-	if pick, _ := app.FindFirstRecordByData("pitch_presenters", "team", team.Id); pick != nil {
-		chosen = pick.GetString("presenter")
-	} else if mine != nil {
-		chosen = mine.Presenter
-	}
-	people := make([]map[string]string, 0, len(members))
-	for _, m := range members {
-		people = append(people, map[string]string{"uid": m, "name": attendeeName(app, m)})
-	}
-	view["presenterChoice"] = map[string]any{
-		"deadline":  iso(pitchPresenterDeadline),
-		"canChange": now.Before(pitchPresenterDeadline),
-		"members":   people,
-		"chosen":    chosen,
-	}
-
-	if !settings.Published || mine == nil {
+	mine, ok := findPitchSlot(slots, team.Id)
+	if !ok {
 		return view, nil
 	}
 	juries, err := loadJuries(app)
@@ -184,8 +169,9 @@ func pitchView(app core.App, uid string) (map[string]any, error) {
 		}
 	}
 	estimate := pitchEstimate(slots, team.Id, now, settings.MinutesPerTeam)
-	active := decidePitchScan(pitchScanInput{
-		Published: true, Slots: slots, Team: team.Id, Members: members, UID: mine.Presenter, Jury: mine.Jury,
+	// Whether the jury's scanner would start the turn right now.
+	active := mine.Status == pitchPending && decidePitchScan(pitchScanInput{
+		Published: true, Slots: slots, Team: team.Id, Jury: mine.Jury,
 	}) == "recorded"
 	view["turn"] = map[string]any{
 		"jury":        mine.Jury,
@@ -195,19 +181,17 @@ func pitchView(app core.App, uid string) (map[string]any, error) {
 		"ahead":       pitchAhead(slots, team.Id),
 		"scheduledAt": iso(mine.ScheduledAt),
 		"estimatedAt": isoOrNil(estimate),
-		"onTime":      pitchOnTime(*mine, estimate, pitchOnTimeTolerance),
+		"onTime":      pitchOnTime(mine, estimate, pitchOnTimeTolerance),
 		"status":      mine.Status,
 		"active":      active,
-		"presenter": map[string]any{
-			"uid":  mine.Presenter,
-			"name": attendeeName(app, mine.Presenter),
-			"isMe": mine.Presenter == uid,
-		},
+		"unconfirmed": mine.Status == pitchDone && !mine.Confirmed,
+		"meScanned":   presented(app, uid),
 	}
 	return view, nil
 }
 
 func pitchMe(re *core.RequestEvent) error {
+	applyPitchAutoAdvance(re.App, time.Now())
 	view, err := pitchView(re.App, re.Auth.Id)
 	if err != nil {
 		return re.InternalServerError("Could not load the presentation", err)
@@ -215,65 +199,53 @@ func pitchMe(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, view)
 }
 
-func pitchChoosePresenter(re *core.RequestEvent) error {
-	var body struct {
-		UID string `json:"uid"`
+// applyPitchAutoAdvance moves on every turn that has held its jury's queue
+// for pitchAutoAfter, when staff have switched automatic advance on (it starts
+// off). Nobody runs a timer: every look at the presentations — a team's card,
+// the staff panel, a scan — catches up. Each one is logged with no actor and
+// the action "auto_start", and the team reads "pendent de confirmació" until a
+// member is scanned.
+func applyPitchAutoAdvance(app core.App, now time.Time) {
+	settings := loadPitchSettings(app)
+	if !settings.Published || !settings.AutoAdvance {
+		return
 	}
-	if err := re.BindBody(&body); err != nil {
-		return re.BadRequestError("Invalid body", err)
-	}
-	uid := re.Auth.Id
-	team := teamOf(re.App, uid)
-	if team == nil {
-		return refuse(re, "no-team")
-	}
-	if !time.Now().Before(pitchPresenterDeadline) {
-		return refuse(re, "deadline-passed")
-	}
-	if !slices.Contains(teamMembers(team), body.UID) {
-		return refuse(re, "not-a-member")
-	}
-	// Only a request that would write counts towards the cooldown.
-	if tooSoon(uid) {
-		return re.JSON(http.StatusTooManyRequests, map[string]string{"code": "too-fast"})
-	}
-
-	err := re.App.RunInTransaction(func(tx core.App) error {
-		row, _ := tx.FindFirstRecordByData("pitch_presenters", "team", team.Id)
-		before := ""
-		if row == nil {
-			collection, err := tx.FindCollectionByNameOrId("pitch_presenters")
-			if err != nil {
-				return err
-			}
-			row = core.NewRecord(collection)
-			row.Set("team", team.Id)
-		} else {
-			before = row.GetString("presenter")
-		}
-		row.Set("presenter", body.UID)
-		row.Set("chosen_by", uid)
-		if err := tx.Save(row); err != nil {
+	var before []pitchSlot
+	moved := false
+	err := app.RunInTransaction(func(tx core.App) error {
+		rows, slots, err := loadPitchSlots(tx)
+		if err != nil {
 			return err
 		}
-		// A turn still to come follows the team's pick.
-		if slot, _ := tx.FindFirstRecordByData("pitch_slots", "team", team.Id); slot != nil &&
-			slot.GetString("status") == pitchPending {
-			slot.Set("presenter", body.UID)
-			if err := tx.Save(slot); err != nil {
+		before = slots
+		for _, late := range pitchOverdue(slots, now, settings.MinutesPerTeam, pitchAutoAfter) {
+			row := rows[late.Team]
+			row.Set("status", pitchDone)
+			row.Set("started_at", now)
+			if err := tx.Save(row); err != nil {
 				return err
 			}
+			label := late.Team
+			if team, err := tx.FindRecordById("teams", late.Team); err == nil {
+				label = teamName(team)
+			}
+			if err := writeAudit(tx, auditEntry{
+				Action: "auto_start", TargetType: "pitch_slot", TargetID: late.Team, TargetLabel: label,
+				Reason: fmt.Sprintf("automatic: %d min past due", int(late.By.Minutes())),
+			}); err != nil {
+				return err
+			}
+			moved = true
 		}
-		return writeAudit(tx, auditEntry{
-			User: uid, Action: "choose_presenter", TargetType: "pitch_presenter", TargetID: team.Id,
-			TargetLabel: teamName(team), Reason: "chosen by the team",
-			Before: before, After: body.UID,
-		})
+		return nil
 	})
 	if err != nil {
-		return re.InternalServerError("Could not save the presenter", err)
+		log.Printf("tickets: automatic advance failed: %v", err)
+		return
 	}
-	return pitchMe(re)
+	if moved {
+		notifyPitchQueueChange(app, before)
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -282,6 +254,7 @@ func pitchChoosePresenter(re *core.RequestEvent) error {
 
 func pitchSchedule(app core.App) (map[string]any, error) {
 	now := time.Now()
+	late := map[string]int{}
 	settings := loadPitchSettings(app)
 	juries, err := loadJuries(app)
 	if err != nil {
@@ -314,15 +287,28 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 		})
 	}
 
+	if settings.Published {
+		for _, l := range pitchOverdue(slots, now, settings.MinutesPerTeam, pitchAlertAfter) {
+			late[l.Team] = int(l.By.Minutes())
+		}
+	}
+
 	rows := make([]map[string]any, 0, len(slots))
 	for _, s := range slots {
 		team := teams[s.Team]
-		name, challenge, members := s.Team, "", []map[string]string{}
+		name, challenge, checkins := s.Team, "", []map[string]string{}
 		if team != nil {
 			name, challenge = teamName(team), challengeName[team.GetString("challenge")]
+			// Who has presented: the members whose QR a jury scanned.
 			for _, m := range teamMembers(team) {
-				members = append(members, map[string]string{"uid": m, "name": attendeeName(app, m)})
+				if presented(app, m) {
+					checkins = append(checkins, map[string]string{"uid": m, "name": attendeeName(app, m)})
+				}
 			}
+		}
+		overdue := any(nil)
+		if by, ok := late[s.Team]; ok {
+			overdue = by
 		}
 		rows = append(rows, map[string]any{
 			"team":        s.Team,
@@ -332,9 +318,10 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 			"position":    s.Position,
 			"scheduledAt": iso(s.ScheduledAt),
 			"estimatedAt": isoOrNil(pitchEstimate(slots, s.Team, now, settings.MinutesPerTeam)),
-			"presenter":   map[string]string{"uid": s.Presenter, "name": attendeeName(app, s.Presenter)},
-			"members":     members,
+			"checkins":    checkins,
 			"status":      s.Status,
+			"confirmed":   s.Confirmed,
+			"overdue":     overdue,
 			"manual":      s.Manual,
 			"startedAt":   isoOrNil(s.StartedAt),
 		})
@@ -358,10 +345,14 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 		"minutesPerTeam": settings.MinutesPerTeam,
 		"rows":           rows,
 		"excluded":       excluded,
+		"autoAdvance":    settings.AutoAdvance,
+		"alertMinutes":   int(pitchAlertAfter.Minutes()),
+		"autoMinutes":    int(pitchAutoAfter.Minutes()),
 	}, nil
 }
 
 func pitchScheduleRoute(re *core.RequestEvent) error {
+	applyPitchAutoAdvance(re.App, time.Now())
 	schedule, err := pitchSchedule(re.App)
 	if err != nil {
 		return re.InternalServerError("Could not load the schedule", err)
@@ -488,14 +479,7 @@ func pitchGenerate(re *core.RequestEvent) error {
 		}
 		teams = append(teams, pitchTeam{ID: t.Id, Challenge: t.GetString("challenge"), Members: members})
 	}
-	picks := map[string]string{}
-	if rows, err := re.App.FindAllRecords("pitch_presenters"); err == nil {
-		for _, r := range rows {
-			picks[r.GetString("team")] = r.GetString("presenter")
-		}
-	}
-
-	slots, excluded := generatePitchSchedule(teams, juries, picks, startAt, body.MinutesPerTeam, cryptoIntN)
+	slots, excluded := generatePitchSchedule(teams, juries, startAt, body.MinutesPerTeam, cryptoIntN)
 
 	err = re.App.RunInTransaction(func(tx core.App) error {
 		old, err := tx.FindAllRecords("pitch_slots")
@@ -517,7 +501,6 @@ func pitchGenerate(re *core.RequestEvent) error {
 			row.Set("jury", s.Jury)
 			row.Set("position", s.Position)
 			row.Set("scheduled_at", s.ScheduledAt)
-			row.Set("presenter", s.Presenter)
 			row.Set("status", s.Status)
 			row.Set("manual", s.Manual)
 			if err := tx.Save(row); err != nil {
@@ -643,6 +626,7 @@ func pitchScan(re *core.RequestEvent) error {
 	if uid == "" {
 		return re.JSON(http.StatusOK, map[string]string{"outcome": "invalid", "who": "", "teamName": ""})
 	}
+	applyPitchAutoAdvance(re.App, time.Now())
 
 	reply := map[string]any{"who": attendeeName(re.App, uid), "teamName": ""}
 	var before []pitchSlot
@@ -653,14 +637,14 @@ func pitchScan(re *core.RequestEvent) error {
 		}
 		before = slots
 		team := teamOf(tx, uid)
-		teamID, members := "", []string{}
+		teamID := ""
 		if team != nil {
-			teamID, members = team.Id, teamMembers(team)
+			teamID = team.Id
 			reply["teamName"] = teamName(team)
 		}
 		outcome := decidePitchScan(pitchScanInput{
 			Published: loadPitchSettings(tx).Published, Slots: slots, Team: teamID,
-			Members: members, UID: uid, Jury: body.Jury,
+			Jury: body.Jury, Scanned: presented(tx, uid),
 		})
 		reply["outcome"] = outcome
 		mine, _ := findPitchSlot(slots, teamID)
@@ -669,14 +653,24 @@ func pitchScan(re *core.RequestEvent) error {
 			reply["jury"] = mine.Jury
 		case "not-yet":
 			reply["ahead"] = pitchAhead(slots, teamID)
-		case "not-presenter":
-			reply["presenter"] = attendeeName(tx, mine.Presenter)
-		case "recorded":
+		case "recorded", "joined":
 			row := rows[teamID]
-			row.Set("status", pitchDone)
-			row.Set("started_at", types.NowDateTime())
-			row.Set("done_by", re.Auth.Id)
-			return tx.Save(row)
+			if outcome == "recorded" {
+				row.Set("status", pitchDone)
+				row.Set("started_at", types.NowDateTime())
+			}
+			// A member scanned: the turn is confirmed, whoever started it.
+			if row.GetString("done_by") == "" {
+				row.Set("done_by", re.Auth.Id)
+			}
+			if err := tx.Save(row); err != nil {
+				return err
+			}
+			// Who presented, and their mission 09. Already there (scanned at the
+			// mission's own scanner) is fine.
+			if existing, _ := findMissionScan(tx, uid, missionPresentations); existing == nil {
+				return saveMissionScan(tx, uid, missionPresentations, re.Auth.Id)
+			}
 		}
 		return nil
 	})
@@ -689,13 +683,46 @@ func pitchScan(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, reply)
 }
 
+// pitchAutoRoute switches automatic advance on or off. It starts off.
+func pitchAutoRoute(re *core.RequestEvent) error {
+	var body struct {
+		On     bool   `json:"on"`
+		Reason string `json:"reason"`
+	}
+	if err := re.BindBody(&body); err != nil {
+		return re.BadRequestError("Invalid body", err)
+	}
+	if reasonOf(body.Reason) == "" {
+		return refuse(re, "reason-required")
+	}
+	err := re.App.RunInTransaction(func(tx core.App) error {
+		settings := loadPitchSettings(tx)
+		before := settings.AutoAdvance
+		settings.AutoAdvance = body.On
+		if err := saveSetting(tx, "pitch", settings); err != nil {
+			return err
+		}
+		action := "auto_advance_off"
+		if body.On {
+			action = "auto_advance_on"
+		}
+		return writeAudit(tx, auditEntry{
+			Admin: re.Auth.Id, Action: action, TargetType: "pitch_slot", TargetID: "*",
+			Reason: body.Reason, Before: before, After: body.On,
+		})
+	})
+	if err != nil {
+		return re.InternalServerError("Could not save", err)
+	}
+	return re.JSON(http.StatusOK, map[string]bool{"ok": true})
+}
+
 func pitchOverrideRoute(re *core.RequestEvent) error {
 	var body struct {
 		Action   string `json:"action"`
 		Team     string `json:"team"`
 		Jury     int    `json:"jury"`
 		Position int    `json:"position"`
-		UID      string `json:"uid"`
 		Reason   string `json:"reason"`
 	}
 	if err := re.BindBody(&body); err != nil {
@@ -722,7 +749,9 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		after := slices.Clone(slots)
 		s := &after[i]
 		switch body.Action {
-		case "mark_done":
+		case "start":
+			// "Comença presentació": the turn stops holding the queue. It stays
+			// unconfirmed until a member's QR is scanned.
 			s.Status = pitchDone
 			if s.StartedAt.IsZero() {
 				s.StartedAt = time.Now()
@@ -749,13 +778,6 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 				return nil
 			}
 			after = movePitchSlot(after, body.Team, body.Jury, body.Position, settings.MinutesPerTeam, startAt)
-		case "change_presenter":
-			team, err := tx.FindRecordById("teams", body.Team)
-			if err != nil || !slices.Contains(teamMembers(team), body.UID) {
-				refusal = "not-a-member"
-				return nil
-			}
-			s.Presenter = body.UID
 		default:
 			return errNotFound
 		}

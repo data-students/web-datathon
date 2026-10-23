@@ -695,20 +695,8 @@ export const en: Dictionary = {
 			},
 			pitch: {
 				title: 'Final presentation',
-				presenter: {
-					heading: 'Who shows the QR',
-					lead: 'Only one person in the team scans their QR in front of the jury. You choose who.',
-					until: (day: string, time: string) => `You can change it until ${day} at ${time}.`,
-					closed: "It can't be changed any more. If something's wrong, talk to the organisers.",
-					none: "You haven't chosen yet. If you don't, we'll pick someone at random from those who checked in.",
-					save: 'Save',
-					saved: 'Saved.',
-					errors: {
-						'deadline-passed': 'The deadline has passed.',
-						'not-a-member': "That person isn't in the team any more.",
-						generic: "Couldn't save. Try again."
-					} as Record<string, string>
-				},
+				everyone:
+					'Everyone in the team who presents shows their own QR to the jury: that records who presented and counts for mission 09.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
 				noTurn:
 					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",
@@ -720,11 +708,12 @@ export const en: Dictionary = {
 				ahead: (n: number) => `${n} teams to go before you.`,
 				one: 'Only 1 team to go before you: head to the room.',
 				now: "You're up!",
-				showYou: 'Show your QR to the jury.',
-				show: (name: string) => `${name} shows their QR to the jury.`,
-				who: (name: string) => `Showing the QR: ${name}`,
-				whoYou: "You're showing the QR.",
+				show: 'Show the jury your QR codes, one each.',
 				done: 'You have presented. Well done!',
+				unconfirmed:
+					'Awaiting confirmation: the organisers let your turn go ahead, but nobody in the team has had their QR scanned yet.',
+				meScanned: 'Your QR is recorded: you have presented.',
+				meMissing: "Your QR isn't recorded yet. If you presented, show it to the jury.",
 				skipped: 'The jury skipped your turn. Talk to the organisers.',
 				qr: 'Open my QR',
 				mock: 'Test data: this schedule is made up and not saved anywhere.'

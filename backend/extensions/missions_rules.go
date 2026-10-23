@@ -16,6 +16,10 @@ import "time"
 // the mission_settings row that opens and closes the prize stand.
 const missionPrize = "prize"
 
+// missionPresentations is completed by a jury's scan as well as its own
+// scanner (tickets_pitch.go).
+const missionPresentations = "presentacions"
+
 const (
 	scanVisit = "visit"
 	scanPrize = "prize"

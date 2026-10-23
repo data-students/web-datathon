@@ -35,8 +35,7 @@ export const liveSource: TicketsSource = {
 	mock: false,
 	vr: () => call<VrView>('/api/tickets/vr/me'),
 	requestVr: () => call<VrRequestResult>('/api/tickets/vr/request', 'POST', {}),
-	pitch: () => call<PitchView>('/api/tickets/pitch/me'),
-	choosePresenter: (uid) => call<PitchView>('/api/tickets/pitch/presenter', 'POST', { uid })
+	pitch: () => call<PitchView>('/api/tickets/pitch/me')
 };
 
 export const liveAdminSource: TicketsAdminSource = {
@@ -66,6 +65,9 @@ export const liveAdminSource: TicketsAdminSource = {
 		call<PitchScanResult>(`/api/tickets/pitch/scan/${encodeURIComponent(token)}`, 'POST', { jury }),
 	pitchOverride: async (change) => {
 		await call('/api/tickets/pitch/override', 'POST', change);
+	},
+	setPitchAuto: async (on, reason) => {
+		await call('/api/tickets/pitch/auto', 'POST', { on, reason });
 	},
 	audit: () => call<AuditEntry[]>('/api/tickets/audit')
 };

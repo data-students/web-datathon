@@ -43,8 +43,9 @@ func TestVrWindowOpensWithTheMission(t *testing.T) {
 	if vrWindowStart.Before(vr.ScheduledAt) || !vrWindowEnd.After(vrWindowStart) {
 		t.Errorf("VR window %v-%v against the mission at %v", vrWindowStart, vrWindowEnd, vr.ScheduledAt)
 	}
-	if !pitchPresenterDeadline.Before(pitchStart) && !pitchPresenterDeadline.Equal(pitchStart) {
-		t.Error("the presenter deadline is after the presentations start")
+	// The presentations mission opens when the presentations start.
+	if p := stateOf(withMissionSettings(nil), missionPresentations); !p.ScheduledAt.Equal(pitchStart) {
+		t.Errorf("presentacions at %v, presentations at %v", p.ScheduledAt, pitchStart)
 	}
 }
 
@@ -302,7 +303,6 @@ func testPitch(team string, jury, position int) pitchSlot {
 		Jury:        jury,
 		Position:    position,
 		ScheduledAt: mustTime("2026-11-15T09:00:00+01:00").Add(time.Duration(position-1) * 8 * time.Minute),
-		Presenter:   team + "-a",
 		Status:      pitchPending,
 		Manual:      manualAuto,
 	}
@@ -336,26 +336,13 @@ func TestPitchJuryProblems(t *testing.T) {
 	}
 }
 
-func TestPickPresenter(t *testing.T) {
-	team := testTeam("t1", "c1", true)
-	for chosen, want := range map[string]string{"t1-b": "t1-b", "gone": "t1-a", "": "t1-a"} {
-		if got := pickPresenter(team, chosen, draw(0)); got != want {
-			t.Errorf("chosen %q: got %q", chosen, got)
-		}
-	}
-	if got := pickPresenter(testTeam("t2", "c1", false), "", draw(0)); got != "" {
-		t.Errorf("nobody checked in: %q", got)
-	}
-}
-
 func TestPitchSchedule(t *testing.T) {
 	teams := []pitchTeam{
 		testTeam("t4", "c2", true), testTeam("t1", "c1", true), testTeam("t3", "c3", true),
 		testTeam("t2", "c1", true), testTeam("t5", "", true), testTeam("t6", "c9", true),
 		testTeam("t7", "c1", false),
 	}
-	slots, excluded := generatePitchSchedule(teams, testJuries, map[string]string{"t2": "t2-b"},
-		mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0))
+	slots, excluded := generatePitchSchedule(teams, testJuries, mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0))
 
 	wantExcluded := []pitchExclusion{{"t5", "no-challenge"}, {"t6", "no-jury"}, {"t7", "no-checked-in"}}
 	if !slices.Equal(excluded, wantExcluded) {
@@ -367,9 +354,6 @@ func TestPitchSchedule(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"t2/1/1", "t1/1/2", "t4/2/1", "t3/2/2"}) {
 		t.Errorf("schedule %v", got)
-	}
-	if slots[0].Presenter != "t2-b" || slots[1].Presenter != "t1-a" {
-		t.Errorf("presenters %s, %s", slots[0].Presenter, slots[1].Presenter)
 	}
 	if !slots[1].ScheduledAt.Equal(mustTime("2026-11-15T09:08:00+01:00")) || !slots[2].ScheduledAt.Equal(mustTime("2026-11-15T09:00:00+01:00")) {
 		t.Error("turns are not 8 minutes apart, or juries do not run in parallel")
@@ -424,22 +408,21 @@ func TestDecidePitchScan(t *testing.T) {
 		withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2),
 		testPitch("c", 1, 3), withStatus(testPitch("s", 1, 4), pitchSkipped),
 	}
-	base := pitchScanInput{Published: true, Slots: slots, Team: "b", Members: []string{"b-a", "b-b"}, UID: "b-a", Jury: 1}
+	base := pitchScanInput{Published: true, Slots: slots, Team: "b", Jury: 1}
 	cases := []struct {
 		name string
 		edit func(*pitchScanInput)
 		want string
 	}{
-		{"next in line", func(*pitchScanInput) {}, "recorded"},
+		{"next in line: any member starts the turn", func(*pitchScanInput) {}, "recorded"},
 		{"not published", func(in *pitchScanInput) { in.Published = false }, "not-published"},
 		{"no team", func(in *pitchScanInput) { in.Team = "" }, "no-team"},
 		{"team without a turn", func(in *pitchScanInput) { in.Team = "z" }, "no-team"},
 		{"wrong jury", func(in *pitchScanInput) { in.Jury = 2 }, "wrong-jury"},
-		{"not the presenter", func(in *pitchScanInput) { in.UID = "b-b" }, "not-presenter"},
-		{"presenter left", func(in *pitchScanInput) { in.Members = []string{"b-b"} }, "not-presenter"},
-		{"already", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "a", []string{"a-a"}, "a-a" }, "already"},
-		{"skipped", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "s", []string{"s-a"}, "s-a" }, "skipped"},
-		{"not yet", func(in *pitchScanInput) { in.Team, in.Members, in.UID = "c", []string{"c-a"}, "c-a" }, "not-yet"},
+		{"another member once started", func(in *pitchScanInput) { in.Team = "a" }, "joined"},
+		{"the same member again", func(in *pitchScanInput) { in.Team, in.Scanned = "a", true }, "already"},
+		{"skipped", func(in *pitchScanInput) { in.Team = "s" }, "skipped"},
+		{"not yet", func(in *pitchScanInput) { in.Team = "c" }, "not-yet"},
 	}
 	for _, c := range cases {
 		in := base
@@ -454,25 +437,55 @@ func TestDecidePitchScanSwitches(t *testing.T) {
 	b, c := testPitch("b", 1, 2), testPitch("c", 1, 3)
 	b.Manual, c.Manual = manualOn, manualOff
 	slots := []pitchSlot{testPitch("a", 1, 1), b, c}
-	scan := func(team, uid string, jury int, slots []pitchSlot) string {
-		return decidePitchScan(pitchScanInput{Published: true, Slots: slots, Team: team, Members: []string{team + "-a"}, UID: uid, Jury: jury})
+	scan := func(team string, jury int, slots []pitchSlot) string {
+		return decidePitchScan(pitchScanInput{Published: true, Slots: slots, Team: team, Jury: jury})
 	}
-	if got := scan("b", "b-a", 1, slots); got != "recorded" {
+	if got := scan("b", 1, slots); got != "recorded" {
 		t.Errorf("on skips the wait: %s", got)
 	}
-	if got := scan("b", "b-a", 2, slots); got != "wrong-jury" {
+	if got := scan("b", 2, slots); got != "wrong-jury" {
 		t.Errorf("on keeps the jury: %s", got)
 	}
-	if got := scan("b", "stranger", 1, slots); got != "not-presenter" {
-		t.Errorf("on keeps the presenter: %s", got)
-	}
-	if got := scan("a", "a-a", 1, slots); got != "recorded" {
+	if got := scan("a", 1, slots); got != "recorded" {
 		t.Errorf("first in line: %s", got)
 	}
 	alone := c
 	alone.Position = 1
-	if got := scan("c", "c-a", 1, []pitchSlot{alone}); got != "forced-off" {
+	if got := scan("c", 1, []pitchSlot{alone}); got != "forced-off" {
 		t.Errorf("off: %s", got)
+	}
+}
+
+// A turn holding its jury is flagged after the margin and moved on after the
+// longer one; only the head of each queue, never a team on hold.
+func TestPitchOverdue(t *testing.T) {
+	a, b := withStatus(testPitch("a", 1, 1), pitchDone), testPitch("b", 1, 2)
+	a.StartedAt = mustTime("2026-11-15T09:05:00+01:00")
+	slots := []pitchSlot{a, b, testPitch("c", 1, 3), testPitch("x", 2, 1)}
+	teams := func(now string, after time.Duration, slots []pitchSlot) []string {
+		var out []string
+		for _, l := range pitchOverdue(slots, mustTime(now), 8, after) {
+			out = append(out, l.Team)
+		}
+		return out
+	}
+	// b is due at 09:13 (a ran late), x at 09:00.
+	if got := pitchDue(slots, "b", 8); !got.Equal(mustTime("2026-11-15T09:13:00+01:00")) {
+		t.Errorf("due %v", got)
+	}
+	if got := teams("2026-11-15T09:04:00+01:00", 5*time.Minute, slots); len(got) != 0 {
+		t.Errorf("within the margin: %v", got)
+	}
+	if got := teams("2026-11-15T09:19:00+01:00", 5*time.Minute, slots); !slices.Equal(got, []string{"b", "x"}) {
+		t.Errorf("past the margin: %v", got)
+	}
+	if got := teams("2026-11-15T09:19:00+01:00", 10*time.Minute, slots); !slices.Equal(got, []string{"x"}) {
+		t.Errorf("past the automatic margin: %v", got)
+	}
+	held := slices.Clone(slots)
+	held[1].Manual = manualOff
+	if got := teams("2026-11-15T09:30:00+01:00", 5*time.Minute, held); !slices.Equal(got, []string{"x"}) {
+		t.Errorf("a team on hold is waited for: %v", got)
 	}
 }
 
@@ -591,7 +604,7 @@ func TestPitchAheadOneTeams(t *testing.T) {
 func TestPitchTurnEmail(t *testing.T) {
 	base := pitchTurnEmail{
 		mailShell: mailShell{Event: "Datathon FME", AppURL: "https://datathon.cat", Contact: "x@aed.cat"},
-		Jury:      "Jurat 2", Room: "A2", Day: "diumenge", Time: "09:24", Presenter: "Mar Puig",
+		Jury:      "Jurat 2", Room: "A2", Day: "diumenge", Time: "09:24",
 	}
 	published := base
 	published.Kind = notifyPublished
@@ -599,18 +612,18 @@ func TestPitchTurnEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Mar Puig", "ha d'ensenyar"} {
+	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Cada membre que presenti"} {
 		if !bytes.Contains([]byte(html), []byte(want)) && !bytes.Contains([]byte(html), []byte(strings.ReplaceAll(want, "'", "&#39;"))) {
 			t.Errorf("published email misses %q", want)
 		}
 	}
 	ahead := base
-	ahead.Kind, ahead.IsPresenter = notifyAhead1, true
+	ahead.Kind = notifyAhead1
 	html, err = renderEmail("pitch_turn", ahead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Només queda", "1 grup", "Ets tu qui"} {
+	for _, want := range []string{"Només queda", "1 grup", "el seu QR"} {
 		if !bytes.Contains([]byte(html), []byte(want)) {
 			t.Errorf("ahead1 email misses %q", want)
 		}

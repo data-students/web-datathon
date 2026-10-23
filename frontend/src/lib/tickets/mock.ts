@@ -26,11 +26,14 @@ import type {
 	VrView
 } from './contract';
 import {
+	PITCH_ALERT_MINUTES,
+	PITCH_AUTO_MINUTES,
 	PITCH_MINUTES_PER_TEAM,
 	PITCH_ON_TIME_TOLERANCE_MINUTES,
 	ahead,
 	decidePitchScan,
 	estimatedAt,
+	overdue,
 	generateSchedule,
 	juryProblems,
 	rebalance,
@@ -168,7 +171,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 	/** What the log shows for a target: a name for a person or team, a time for a slot. */
 	function labelOf(type: AuditEntry['targetType'], id: string): string | undefined {
 		if (type === 'vr_ticket') return nameOf(id);
-		if (type === 'pitch_slot' || type === 'pitch_presenter') return teamNames.get(id);
+		if (type === 'pitch_slot') return teamNames.get(id);
 		if (type === 'vr_slot' && id !== '*') {
 			const at = new Date(id);
 			return Number.isNaN(at.getTime())
@@ -334,29 +337,34 @@ export function createTicketsMock(options: MockOptions = {}) {
 	];
 	let minutesPerTeam = PITCH_MINUTES_PER_TEAM;
 	const pitchStart = Math.floor(opened / MINUTE) * MINUTE - 20 * MINUTE;
-	const deadline = opened + 60 * MINUTE;
-	const picks = new Map<string, string>();
 	let excluded: Exclusion[] = [];
 	let published = true;
+	let autoAdvance = false;
+	/** Who has presented: the members whose QR a jury scanned (their mission 09). */
+	const presentedBy = new Set<string>();
 
 	const seedSlot = (
 		team: string,
 		jury: number,
 		position: number,
 		startedLate?: number
-	): PitchSlot => ({
-		team,
-		jury,
-		position,
-		scheduledAt: iso(pitchStart + (position - 1) * minutesPerTeam * MINUTE),
-		presenter: teamById(team)!.members.find((m) => m.checkedIn)!.uid,
-		status: startedLate === undefined ? 'pending' : 'done',
-		manual: 'auto',
-		startedAt:
-			startedLate === undefined
-				? null
-				: iso(pitchStart + ((position - 1) * minutesPerTeam + startedLate) * MINUTE)
-	});
+	): PitchSlot => {
+		const started = startedLate !== undefined;
+		// A team already on stage was started by its first checked-in member.
+		if (started) presentedBy.add(teamById(team)!.members.find((m) => m.checkedIn)!.uid);
+		return {
+			team,
+			jury,
+			position,
+			scheduledAt: iso(pitchStart + (position - 1) * minutesPerTeam * MINUTE),
+			status: started ? 'done' : 'pending',
+			manual: 'auto',
+			startedAt: started
+				? iso(pitchStart + ((position - 1) * minutesPerTeam + startedLate) * MINUTE)
+				: null,
+			confirmed: started
+		};
+	};
 	// Jury 1 runs a little late; the participant's team is next but one.
 	let pitchSlots: PitchSlot[] = [
 		seedSlot('t-ona', 1, 1, 0),
@@ -401,25 +409,46 @@ export function createTicketsMock(options: MockOptions = {}) {
 		renumber(jury, target);
 	}
 
+	/**
+	 * With automatic advance on, every turn that has held its jury for
+	 * PITCH_AUTO_MINUTES moves on, logged with no actor. Run on every look, as
+	 * the server does: there is no timer.
+	 */
+	function applyAuto() {
+		if (!published || !autoAdvance) return;
+		const at = now();
+		for (const [team, by] of overdue(pitchSlots, at, minutesPerTeam, PITCH_AUTO_MINUTES)) {
+			const slot = slotOfTeam(team)!;
+			slot.status = 'done';
+			slot.startedAt = at.toISOString();
+			record({
+				action: 'auto_start',
+				targetType: 'pitch_slot',
+				targetId: team,
+				reason: `automatic: ${by} min past due`,
+				actor: ''
+			});
+		}
+	}
+
 	function pitchView(): PitchView {
+		applyAuto();
 		const at = now();
 		const team = teamOf(MOCK_ME);
-		const members = (team?.members ?? []).map((m) => ({ uid: m.uid, name: nameOf(m.uid) }));
 		const slot = team && published ? slotOfTeam(team.id) : undefined;
-		const chosen = team ? (picks.get(team.id) ?? slot?.presenter ?? null) : null;
 
 		let turn: PitchView['turn'] = null;
 		if (team && slot) {
 			const jury = juries.find((j) => j.number === slot.jury);
 			const estimate = estimatedAt(pitchSlots, team.id, at, minutesPerTeam);
 			const active =
+				slot.status === 'pending' &&
 				decidePitchScan({
 					published,
 					slots: pitchSlots,
 					team: team.id,
-					members: membersOf(team.id),
-					uid: slot.presenter,
-					jury: slot.jury
+					jury: slot.jury,
+					scanned: false
 				}) === 'recorded';
 			turn = {
 				jury: slot.jury,
@@ -432,43 +461,19 @@ export function createTicketsMock(options: MockOptions = {}) {
 				onTime: onTime(slot, estimate, PITCH_ON_TIME_TOLERANCE_MINUTES),
 				status: slot.status,
 				active,
-				presenter: {
-					uid: slot.presenter,
-					name: nameOf(slot.presenter),
-					isMe: slot.presenter === MOCK_ME
-				}
+				unconfirmed: slot.status === 'done' && !slot.confirmed,
+				meScanned: presentedBy.has(MOCK_ME)
 			};
 		}
-		return {
-			published,
-			turn,
-			presenterChoice: team
-				? { deadline: iso(deadline), canChange: at.getTime() < deadline, members, chosen }
-				: null,
-			serverNow: at.toISOString()
-		};
-	}
-
-	function choosePresenter(uid: string): PitchView {
-		const team = teamOf(MOCK_ME);
-		if (!team) throw new TicketsError('no-team');
-		if (now().getTime() >= deadline) throw new TicketsError('deadline-passed');
-		if (!team.members.some((m) => m.uid === uid)) throw new TicketsError('not-a-member');
-		record({
-			action: 'choose_presenter',
-			targetType: 'pitch_presenter',
-			targetId: team.id,
-			reason: `tria ${nameOf(uid)}`,
-			actor: nameOf(MOCK_ME)
-		});
-		picks.set(team.id, uid);
-		const slot = slotOfTeam(team.id);
-		if (slot && slot.status === 'pending') slot.presenter = uid;
-		return pitchView();
+		return { published, turn, serverNow: at.toISOString() };
 	}
 
 	function schedule(): PitchSchedule {
+		applyAuto();
 		const at = now();
+		const late = published
+			? overdue(pitchSlots, at, minutesPerTeam, PITCH_ALERT_MINUTES)
+			: new Map<string, number>();
 		return {
 			published,
 			juries: juries.map((j) => ({ ...j, challenges: [...j.challenges] })),
@@ -490,50 +495,56 @@ export function createTicketsMock(options: MockOptions = {}) {
 						position: s.position,
 						scheduledAt: s.scheduledAt,
 						estimatedAt: estimatedAt(pitchSlots, s.team, at, minutesPerTeam)?.toISOString() ?? null,
-						presenter: { uid: s.presenter, name: nameOf(s.presenter) },
-						members: membersOf(s.team).map((uid) => ({ uid, name: nameOf(uid) })),
+						checkins: membersOf(s.team)
+							.filter((uid) => presentedBy.has(uid))
+							.map((uid) => ({ uid, name: nameOf(uid) })),
 						status: s.status,
+						confirmed: s.confirmed,
+						overdue: late.get(s.team) ?? null,
 						manual: s.manual,
 						startedAt: s.startedAt
 					};
 				}),
-			excluded: excluded.map((e) => ({ ...e, teamName: teamNames.get(e.team) ?? e.team }))
+			excluded: excluded.map((e) => ({ ...e, teamName: teamNames.get(e.team) ?? e.team })),
+			autoAdvance,
+			alertMinutes: PITCH_ALERT_MINUTES,
+			autoMinutes: PITCH_AUTO_MINUTES
 		};
 	}
 
 	function scanPitch(token: string, jury: number): PitchScanResult {
 		const uid = readUid(token);
 		if (!uid) return { outcome: 'invalid', who: '', teamName: '' };
+		applyAuto();
 		const team = teamOf(uid);
 		const outcome = decidePitchScan({
 			published,
 			slots: pitchSlots,
 			team: team?.id ?? null,
-			members: team ? membersOf(team.id) : [],
-			uid,
-			jury
+			jury,
+			scanned: presentedBy.has(uid)
 		});
 		const slot = team && slotOfTeam(team.id);
-		if (outcome === 'recorded' && slot) {
-			slot.status = 'done';
-			slot.startedAt = now().toISOString();
+		if ((outcome === 'recorded' || outcome === 'joined') && slot) {
+			if (outcome === 'recorded') {
+				slot.status = 'done';
+				slot.startedAt = now().toISOString();
+			}
+			slot.confirmed = true;
+			presentedBy.add(uid);
 		}
 		return {
 			outcome,
 			who: nameOf(uid),
 			teamName: team ? (teamNames.get(team.id) ?? team.id) : '',
 			jury: outcome === 'wrong-jury' ? slot?.jury : undefined,
-			ahead: outcome === 'not-yet' && team ? ahead(pitchSlots, team.id) : undefined,
-			presenter: outcome === 'not-presenter' && slot ? nameOf(slot.presenter) : undefined
+			ahead: outcome === 'not-yet' && team ? ahead(pitchSlots, team.id) : undefined
 		};
 	}
 
 	function pitchOverride(change: PitchOverride) {
 		const slot = slotOfTeam(change.team);
 		if (!slot) throw new TicketsError('not-found');
-		if (change.action === 'change_presenter' && !membersOf(change.team).includes(change.uid)) {
-			throw new TicketsError('not-a-member');
-		}
 		record({
 			action: change.action,
 			targetType: 'pitch_slot',
@@ -541,7 +552,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 			reason: change.reason
 		});
 		switch (change.action) {
-			case 'mark_done':
+			case 'start':
+				// "Comença presentació": stops holding the queue, unconfirmed
+				// until a member's QR is scanned.
 				slot.status = 'done';
 				slot.startedAt ??= now().toISOString();
 				break;
@@ -567,9 +580,6 @@ export function createTicketsMock(options: MockOptions = {}) {
 			case 'move':
 				moveTeam(slot.team, change.jury, change.position);
 				break;
-			case 'change_presenter':
-				slot.presenter = change.uid;
-				break;
 		}
 	}
 
@@ -585,9 +595,6 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async pitch() {
 			return pitchView();
-		},
-		async choosePresenter(uid) {
-			return choosePresenter(uid);
 		}
 	};
 
@@ -643,7 +650,6 @@ export function createTicketsMock(options: MockOptions = {}) {
 			const draft = generateSchedule({
 				teams,
 				juries,
-				presenters: picks,
 				startAt,
 				minutesPerTeam,
 				intn
@@ -682,6 +688,15 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async pitchOverride(change) {
 			pitchOverride(change);
+		},
+		async setPitchAuto(on, reason) {
+			record({
+				action: on ? 'auto_advance_on' : 'auto_advance_off',
+				targetType: 'pitch_slot',
+				targetId: '*',
+				reason
+			});
+			autoAdvance = on;
 		},
 		async audit() {
 			return [...log].reverse();

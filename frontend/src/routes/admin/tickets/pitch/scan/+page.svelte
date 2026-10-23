@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * One jury's scanner: the presenter of the team whose turn it is shows their
-	 * QR, and the next team's QR comes alive.
+	 * One jury's scanner: every member of the team whose turn it is shows their
+	 * QR. The first one starts the turn, and the next team's QR comes alive; the
+	 * others are recorded as having presented too.
 	 *
 	 * Built like the Data Missions scanner because it is used like it: standing,
 	 * one phone per jury. The jury is chosen on the presentations screen and
@@ -11,8 +12,8 @@
 	 *
 	 * The result fills the screen in one colour and sounds: teal when the team
 	 * may go ahead, amber when it already had, red when nothing happened. A
-	 * refusal says what fixes it — the right jury, the right person, how many
-	 * teams are still to go.
+	 * refusal says what fixes it — the right jury, how many teams are still to
+	 * go. The strip turns red when the team due is late past the margin.
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -54,6 +55,15 @@
 	const juryInfo = $derived(schedule?.juries.find((j) => j.number === jury));
 	const next = $derived(schedule?.rows.find((r) => r.jury === jury && r.status === 'pending'));
 
+	// The strip is the scanner's only view of the queue: it looks again now and
+	// then, so a team running late shows up without a scan.
+	onMount(() => {
+		const id = setInterval(() => {
+			if (document.visibilityState === 'visible' && !result) loadSchedule();
+		}, 30_000);
+		return () => clearInterval(id);
+	});
+
 	type Shown = PitchScanResult | { outcome: 'offline'; who: ''; teamName: '' };
 
 	let result = $state<Shown | null>(null);
@@ -61,7 +71,7 @@
 	let holding: ReturnType<typeof setTimeout> | null = null;
 	let audio: AudioContext | null = null;
 
-	const good = (o: Shown['outcome']) => o === 'recorded';
+	const good = (o: Shown['outcome']) => o === 'recorded' || o === 'joined';
 	const same = (o: Shown['outcome']) => o === 'already';
 
 	/** Two tones up for yes, one for "already", two down for no. */
@@ -127,8 +137,7 @@
 	const body = (r: Shown) =>
 		s.outcomeBody[r.outcome]
 			.replace('{n}', String('ahead' in r ? (r.ahead ?? '') : ''))
-			.replace('{jury}', String('jury' in r ? (r.jury ?? '') : ''))
-			.replace('{name}', 'presenter' in r ? (r.presenter ?? '') : '');
+			.replace('{jury}', String('jury' in r ? (r.jury ?? '') : ''));
 
 	const skin = (o: Shown['outcome']) =>
 		good(o)
@@ -143,14 +152,21 @@
 <AdminShell title={admin.tickets.title} bare>
 	<!-- Which jury this phone scans for, and who it expects next. -->
 	<div
-		class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-night-raised px-4 py-3 text-white sm:px-6"
+		class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-white sm:px-6 {next?.overdue !=
+		null
+			? 'bg-danger'
+			: 'bg-night-raised'}"
 	>
 		<p class="flex min-w-0 flex-1 flex-col text-[0.9375rem] leading-snug">
 			<span class="font-medium">
 				{juryInfo?.label ?? `${s.jury} ${jury}`}{juryInfo?.room ? ` · ${juryInfo.room}` : ''}
 			</span>
 			<span class="text-[0.8125rem] text-white/70">
-				{next ? s.next(next.teamName, next.presenter.name) : s.none}
+				{#if next?.overdue != null}
+					<span role="alert">{s.overdue(next.teamName, next.overdue)}</span>
+				{:else}
+					{next ? s.next(next.teamName) : s.none}
+				{/if}
 			</span>
 		</p>
 		<p class="text-[0.875rem] text-white/80">

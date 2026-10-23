@@ -48,7 +48,6 @@ func registerTickets(app *pocketbase.PocketBase) {
 		e.Router.POST("/api/tickets/vr/override", vrOverrideRoute).Bind(staff)
 
 		e.Router.GET("/api/tickets/pitch/me", pitchMe).Bind(participant)
-		e.Router.POST("/api/tickets/pitch/presenter", pitchChoosePresenter).Bind(participant)
 		e.Router.GET("/api/tickets/pitch/schedule", pitchScheduleRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/juries", pitchSaveJuries).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/generate", pitchGenerate).Bind(staff)
@@ -56,6 +55,7 @@ func registerTickets(app *pocketbase.PocketBase) {
 		e.Router.POST("/api/tickets/pitch/rebalance", pitchRebalanceRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/scan/{token}", pitchScan).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/override", pitchOverrideRoute).Bind(staff)
+		e.Router.POST("/api/tickets/pitch/auto", pitchAutoRoute).Bind(staff)
 
 		e.Router.GET("/api/tickets/audit", ticketsAudit).Bind(staff)
 		return e.Next()
@@ -135,6 +135,8 @@ type pitchSettings struct {
 	StartAt        string           `json:"startAt"`
 	MinutesPerTeam int              `json:"minutesPerTeam"`
 	Excluded       []pitchExclusion `json:"excluded"`
+	// Automatic advance: off unless staff switch it on.
+	AutoAdvance bool `json:"autoAdvance"`
 }
 
 // loadSetting reads one `ticket_settings` row into out, leaving out as it was
@@ -183,7 +185,8 @@ func loadPitchSettings(app core.App) pitchSettings {
 /* ------------------------------------------------------------------ */
 
 type auditEntry struct {
-	// Exactly one of these: a staff account, or a participant (a presenter pick).
+	// At most one of these: a staff account or a participant. Neither is an
+	// automatic change (auto_start).
 	Admin, User string
 	Action      string
 	TargetType  string

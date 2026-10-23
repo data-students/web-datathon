@@ -3,15 +3,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-	PITCH_PRESENTER_DEADLINE,
 	PITCH_START,
 	ahead,
 	decidePitchScan,
+	due,
 	estimatedAt,
 	generateSchedule,
 	juryProblems,
 	onTime,
-	pickPresenter,
+	overdue,
 	queueAlerts,
 	rebalance,
 	shuffle,
@@ -54,16 +54,15 @@ const slot = (
 	scheduledAt: new Date(
 		Date.parse('2026-11-15T09:00:00+01:00') + (position - 1) * 8 * 60_000
 	).toISOString(),
-	presenter: `${team}-a`,
 	status: 'pending',
 	manual: 'auto',
 	startedAt: null,
+	confirmed: false,
 	...over
 });
 
-test('placeholder times are on the event and the deadline comes first', () => {
+test('placeholder times are on the event', () => {
 	assert.ok(PITCH_START.startsWith('2026-11-15'));
-	assert.ok(Date.parse(PITCH_PRESENTER_DEADLINE) <= Date.parse(PITCH_START));
 });
 
 test('shuffle is Fisher–Yates, replayable, and keeps every item', () => {
@@ -87,14 +86,6 @@ test('a challenge may be in one jury only', () => {
 	assert.equal(juryProblems([juries[0], { ...juries[1], number: 1 }]).length, 1);
 });
 
-test('the presenter is the team pick while still a member, else somebody checked in', () => {
-	const t = team('t1', 'c1');
-	assert.equal(pickPresenter(t, 't1-b', draw(0)), 't1-b', 'their pick, checked in or not');
-	assert.equal(pickPresenter(t, 'gone', draw(0)), 't1-a', 'a pick who left falls back');
-	assert.equal(pickPresenter(t, undefined, draw(0)), 't1-a');
-	assert.equal(pickPresenter(team('t2', 'c1', false), undefined, draw(0)), null);
-});
-
 test('the schedule keeps challenges in their jury, numbers turns and leaves out who cannot come', () => {
 	const teams = [
 		team('t4', 'c2'),
@@ -108,7 +99,6 @@ test('the schedule keeps challenges in their jury, numbers turns and leaves out 
 	const { slots, excluded } = generateSchedule({
 		teams,
 		juries,
-		presenters: new Map([['t2', 't2-b']]),
 		startAt: '2026-11-15T09:00:00+01:00',
 		minutesPerTeam: 8,
 		intn: draw(0)
@@ -128,8 +118,6 @@ test('the schedule keeps challenges in their jury, numbers turns and leaves out 
 			['t3', 2, 2]
 		]
 	);
-	assert.equal(slots[0].presenter, 't2-b');
-	assert.equal(slots[1].presenter, 't1-a');
 	assert.equal(slots[1].scheduledAt, '2026-11-15T08:08:00.000Z');
 	assert.equal(slots[2].scheduledAt, '2026-11-15T08:00:00.000Z', 'juries run in parallel');
 	assert.ok(slots.every((s) => s.status === 'pending' && s.manual === 'auto'));
@@ -196,7 +184,7 @@ test('a team on stage is estimated at its start; running over pushes the next', 
 	assert.equal(estimatedAt(slots, 'nobody', at('2026-11-15T09:20:00+01:00'), 8), null);
 });
 
-test('the jury scanner takes the presenter of the next team in that jury, and nobody else', () => {
+test('the jury scanner takes any member of the next team in that jury', () => {
 	const slots = [
 		slot('a', 1, 1, { status: 'done' }),
 		slot('b', 1, 2),
@@ -204,26 +192,17 @@ test('the jury scanner takes the presenter of the next team in that jury, and no
 		slot('s', 1, 4, { status: 'skipped' })
 	];
 	const scan = (over: Partial<Parameters<typeof decidePitchScan>[0]>) =>
-		decidePitchScan({
-			published: true,
-			slots,
-			team: 'b',
-			members: ['b-a', 'b-b'],
-			uid: 'b-a',
-			jury: 1,
-			...over
-		});
+		decidePitchScan({ published: true, slots, team: 'b', jury: 1, scanned: false, ...over });
 
-	assert.equal(scan({}), 'recorded');
+	assert.equal(scan({}), 'recorded', 'the first member starts the turn');
 	assert.equal(scan({ published: false }), 'not-published');
 	assert.equal(scan({ team: null }), 'no-team');
 	assert.equal(scan({ team: 'z' }), 'no-team');
 	assert.equal(scan({ jury: 2 }), 'wrong-jury');
-	assert.equal(scan({ uid: 'b-b' }), 'not-presenter');
-	assert.equal(scan({ members: ['b-b'] }), 'not-presenter', 'a presenter who left the team');
-	assert.equal(scan({ team: 'a', members: ['a-a'], uid: 'a-a' }), 'already');
-	assert.equal(scan({ team: 's', members: ['s-a'], uid: 's-a' }), 'skipped');
-	assert.equal(scan({ team: 'c', members: ['c-a'], uid: 'c-a' }), 'not-yet');
+	assert.equal(scan({ team: 'a' }), 'joined', 'another member once it has started');
+	assert.equal(scan({ team: 'a', scanned: true }), 'already');
+	assert.equal(scan({ team: 's' }), 'skipped');
+	assert.equal(scan({ team: 'c' }), 'not-yet');
 });
 
 test('staff switches: on skips the wait only, off stops the scan', () => {
@@ -232,11 +211,10 @@ test('staff switches: on skips the wait only, off stops the scan', () => {
 		slot('b', 1, 2, { manual: 'on' }),
 		slot('c', 1, 3, { manual: 'off' })
 	];
-	const scan = (team: string, uid = `${team}-a`, jury = 1) =>
-		decidePitchScan({ published: true, slots, team, members: [`${team}-a`], uid, jury });
+	const scan = (team: string, jury = 1) =>
+		decidePitchScan({ published: true, slots, team, jury, scanned: false });
 	assert.equal(scan('b'), 'recorded');
-	assert.equal(scan('b', 'b-a', 2), 'wrong-jury');
-	assert.equal(scan('b', 'stranger'), 'not-presenter');
+	assert.equal(scan('b', 2), 'wrong-jury');
 	assert.equal(scan('a'), 'recorded');
 	assert.equal(slots[0].status, 'pending');
 	assert.equal(
@@ -244,12 +222,33 @@ test('staff switches: on skips the wait only, off stops the scan', () => {
 			published: true,
 			slots: [slot('c', 1, 1, { manual: 'off' })],
 			team: 'c',
-			members: ['c-a'],
-			uid: 'c-a',
-			jury: 1
+			jury: 1,
+			scanned: false
 		}),
 		'forced-off'
 	);
+});
+
+test('the turn holding a jury is flagged past the margin; a team on hold is waited for', () => {
+	const slots = [
+		slot('a', 1, 1, { status: 'done', startedAt: '2026-11-15T09:05:00+01:00' }),
+		slot('b', 1, 2),
+		slot('c', 1, 3),
+		slot('x', 2, 1)
+	];
+	// b is due at 09:13 (a ran late), x at 09:00.
+	assert.equal(due(slots, 'b', 8)?.getTime(), Date.parse('2026-11-15T09:13:00+01:00'));
+	assert.deepEqual([...overdue(slots, at('2026-11-15T09:04:00+01:00'), 8, 5)], []);
+	assert.deepEqual(
+		[...overdue(slots, at('2026-11-15T09:19:00+01:00'), 8, 5)],
+		[
+			['b', 6],
+			['x', 19]
+		]
+	);
+	assert.deepEqual([...overdue(slots, at('2026-11-15T09:19:00+01:00'), 8, 10).keys()], ['x']);
+	const held = slots.map((s) => (s.team === 'b' ? { ...s, manual: 'off' as const } : s));
+	assert.deepEqual([...overdue(held, at('2026-11-15T09:30:00+01:00'), 8, 5).keys()], ['x']);
 });
 
 test('alerts go out once a team reaches one or none ahead, in its jury only', () => {
