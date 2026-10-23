@@ -83,7 +83,10 @@ check('participant cannot list pitch_slots', r.status >= 400 || r.json?.items?.l
 
 // Queue closed, reasons, the door.
 r = await call('POST', '/api/tickets/vr/queue', { open: false, reason: ' ' }, staff);
-check('closing without a reason -> reason-required', r.status === 409 && r.json.code === 'reason-required', j(r));
+check('closing without a reason works (the reason is optional)', r.json?.open === false, j(r));
+let blank = (await call('GET', '/api/tickets/audit', undefined, staff)).json[0];
+check('and it is logged all the same: who, when and what, with an empty reason',
+	blank.reason === '' && blank.actor && blank.at && blank.action, j(blank));
 r = await call('POST', '/api/tickets/vr/queue', { open: false, reason: 'Totes plenes' }, staff);
 check('close queue', r.json?.open === false, j(r));
 const late = tokens[219];
@@ -171,8 +174,8 @@ check('and then it is fixed -> challenge-locked', r.json?.code === 'challenge-lo
 await new Promise((ok) => setTimeout(ok, 2100));
 r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'nope' }, teamToken(0, 1));
 check('an unknown challenge -> not-found', r.json?.code === 'not-found', j(r));
-check('a switch without reason -> reason-required',
-	(await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'off', reason: '' }, staff)).json?.code === 'reason-required');
+check('a switch without reason works',
+	(await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'off', reason: '' }, staff)).json?.ok === true);
 r = await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'off', reason: 'Tancat abans' }, staff);
 check('staff close the choice early', r.json?.ok === true, j(r));
 await new Promise((ok) => setTimeout(ok, 2100));
@@ -220,7 +223,7 @@ const juries = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
 	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002', 'chal00000000003'] }
 ];
-check('juries without reason -> reason-required', (await call('POST', '/api/tickets/pitch/juries', { juries, reason: '' }, staff)).json?.code === 'reason-required');
+check('juries without reason are saved', (await call('POST', '/api/tickets/pitch/juries', { juries, reason: '' }, staff)).json?.ok === true);
 r = await call('POST', '/api/tickets/pitch/juries', { juries: [juries[0], { ...juries[1], challenges: ['chal00000000001'] }], reason: 'x' }, staff);
 check('challenge in two juries -> jury-problems', r.json?.code === 'jury-problems', j(r));
 r = await call('POST', '/api/tickets/pitch/juries', { juries, reason: 'Dos jurats' }, staff);
@@ -286,8 +289,6 @@ check('staff see who presented, confirmed', firstRow.confirmed === true && first
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(secondTeam));
 check('second team: none ahead, active', r.json.turn?.ahead === 0 && r.json.turn?.active === true, j(r.json.turn));
 
-check('override without reason -> reason-required',
-	(await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: '' }, staff)).json?.code === 'reason-required');
 const seenRow = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.rows.find((x) => x.team === jury1[1].team);
 const seen = { jury: seenRow.jury, status: seenRow.status, manual: seenRow.manual };
 r = await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: 'No hi són', expect: seen }, staff);
@@ -312,8 +313,7 @@ check('then a member scans -> joined, confirmed', r.outcome === 'joined', j(r));
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(thirdTeam));
 check('no longer pending confirmation', r.json.turn?.unconfirmed === false, j(r.json.turn));
 
-check('auto without reason -> reason-required', (await call('POST', '/api/tickets/pitch/auto', { on: true, reason: '' }, staff)).json?.code === 'reason-required');
-r = await call('POST', '/api/tickets/pitch/auto', { on: true, reason: 'Jurats sense staff' }, staff);
+r = await call('POST', '/api/tickets/pitch/auto', { on: true, reason: '' }, staff);
 check('automatic advance on', r.json?.ok === true && (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.autoAdvance === true, j(r));
 r = await call('POST', '/api/tickets/pitch/auto', { on: false, reason: 'Ja hi som' }, staff);
 check('and off again', (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.autoAdvance === false, j(r));
@@ -353,8 +353,8 @@ check('three juries, every queue numbered without gaps',
 	sched.juries.length === 3 && [1, 2, 3].every((n) => sched.rows.filter((x) => x.jury === n).sort((a, b) => a.position - b.position).every((x, i) => x.position === i + 1)));
 
 const log = (await call('GET', '/api/tickets/audit', undefined, staff)).json;
-check('the log has every staff change with a reason and an actor',
-	log.length >= 12 && log.every((e) => e.reason && (e.actor || ['auto_start', 'challenge_follow'].includes(e.action))), j(log.slice(0, 3)));
+check('the log has every staff change with an actor, reason or not',
+	log.length >= 12 && log.some((e) => !e.reason) && log.every((e) => (e.actor || ['auto_start', 'challenge_follow'].includes(e.action))), j(log.slice(0, 3)));
 check('the log names people and teams', log.some((e) => e.targetLabel?.includes('@datathon.test')) && log.some((e) => e.targetLabel?.startsWith('Equip')));
 
 console.log(`\n${pass} passed, ${fail} failed`);

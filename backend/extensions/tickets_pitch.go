@@ -650,9 +650,6 @@ func pitchSaveJuries(re *core.RequestEvent) error {
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
 	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
-	}
 	if loadPitchSettings(re.App).Published {
 		return refuse(re, "published")
 	}
@@ -880,9 +877,6 @@ func pitchRebalanceRoute(re *core.RequestEvent) error {
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
 	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
-	}
 	settings := loadPitchSettings(re.App)
 	if !settings.Published {
 		return refuse(re, "not-published")
@@ -1035,9 +1029,6 @@ func pitchTurnRoute(re *core.RequestEvent) error {
 	if !pitchRoundsEnabled() {
 		return refuse(re, "rounds-off")
 	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
-	}
 	if body.Kind != extraSide && body.Kind != extraPromoted {
 		return re.BadRequestError("Invalid kind", nil)
 	}
@@ -1125,9 +1116,6 @@ func pitchSidesRoute(re *core.RequestEvent) error {
 	}
 	if !pitchRoundsEnabled() {
 		return refuse(re, "rounds-off")
-	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
 	}
 	seenIDs := map[string]bool{}
 	sides := make([]sideChallenge, 0, len(body.Sides))
@@ -1259,9 +1247,6 @@ func pitchAutoRoute(re *core.RequestEvent) error {
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
 	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
-	}
 	err := re.App.RunInTransaction(func(tx core.App) error {
 		settings := loadPitchSettings(tx)
 		before := settings.AutoAdvance
@@ -1301,9 +1286,6 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
-	}
-	if reasonOf(body.Reason) == "" {
-		return refuse(re, "reason-required")
 	}
 	settings := loadPitchSettings(re.App)
 	startAt, _ := time.Parse(time.RFC3339, settings.StartAt)

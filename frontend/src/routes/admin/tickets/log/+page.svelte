@@ -135,7 +135,11 @@
 									{entry.targetId === '*' ? '—' : entry.targetId}
 								</td>
 							{/if}
-							<td class="sm:py-3">{entry.reason}</td>
+							<td class="sm:py-3">
+								{#if entry.reason}{entry.reason}{:else}<span class="text-ink-muted"
+										>{l.noReason}</span
+									>{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>

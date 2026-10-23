@@ -81,8 +81,6 @@ check('juries 4 and 5, with no challenge of their own', Array.isArray(r.json?.mo
 sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 const doneRow = sched.rows.find((x) => x.jury === 1 && x.status === 'done');
 const top = Number(doneRow.team.slice(4));
-r = await call('POST', '/api/tickets/pitch/turn', { team: teamId(top), jury: 4, kind: 'side', reason: '' }, staff);
-check('a turn without reason -> reason-required', r.json?.code === 'reason-required', j(r));
 r = await call('POST', '/api/tickets/pitch/turn', { team: teamId(top), jury: 9, kind: 'side', reason: 'x' }, staff);
 check('a jury that does not exist -> no-jury', r.json?.code === 'no-jury', j(r));
 r = await call('POST', '/api/tickets/pitch/turn', { team: teamId(top), jury: 4, kind: 'side', reason: 'Top Tukey, aula 1' }, staff);

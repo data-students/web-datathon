@@ -130,16 +130,10 @@
 		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
 </script>
 
-{#snippet reasonField(id: string, required = true)}
+{#snippet reasonField(id: string)}
 	<label class="flex min-w-0 flex-1 flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
 		{a.reason}
-		<input
-			name="reason"
-			{required}
-			autocomplete="off"
-			class="{field} w-full"
-			aria-describedby="{id}-hint"
-		/>
+		<input name="reason" autocomplete="off" class="{field} w-full" aria-describedby="{id}-hint" />
 		<span id="{id}-hint" class="text-[0.75rem]">{a.reasonHint}</span>
 	</label>
 {/snippet}

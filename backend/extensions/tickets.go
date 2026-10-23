@@ -212,8 +212,10 @@ type auditEntry struct {
 }
 
 // writeAudit adds a row to `ticket_audit`. Called with the transaction's app,
-// so the change and its record are saved together or not at all. A staff
-// change without a reason never gets this far: the handlers refuse it first.
+// so the change and its record are saved together or not at all. The reason is
+// optional (Lucía, 2026-10-23): who, when and what are always there. An empty
+// one is stored as auditNoReason, because the column is required and changing
+// it would be a migration; the log reads it back as empty.
 func writeAudit(app core.App, e auditEntry) error {
 	collection, err := app.FindCollectionByNameOrId("ticket_audit")
 	if err != nil {
@@ -230,7 +232,11 @@ func writeAudit(app core.App, e auditEntry) error {
 	row.Set("target_type", e.TargetType)
 	row.Set("target_id", e.TargetID)
 	row.Set("target_label", truncate(e.TargetLabel, 200))
-	row.Set("reason", truncate(strings.TrimSpace(e.Reason), 500))
+	reason := truncate(strings.TrimSpace(e.Reason), 500)
+	if reason == "" {
+		reason = auditNoReason
+	}
+	row.Set("reason", reason)
 	if e.Before != nil {
 		row.Set("before", e.Before)
 	}
@@ -247,8 +253,9 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// reasonOf is the trimmed reason, or "" — which every staff handler refuses.
-func reasonOf(reason string) string { return strings.TrimSpace(reason) }
+// auditNoReason stands for "no reason given" in ticket_audit.reason, which
+// the schema requires (1790000800_tickets.js).
+const auditNoReason = "(sense motiu)"
 
 func ticketsAudit(re *core.RequestEvent) error {
 	rows, err := re.App.FindRecordsByFilter("ticket_audit", "", "-created", 500, 0)
@@ -281,7 +288,7 @@ func ticketsAudit(re *core.RequestEvent) error {
 			TargetType:  row.GetString("target_type"),
 			TargetID:    row.GetString("target_id"),
 			TargetLabel: row.GetString("target_label"),
-			Reason:      row.GetString("reason"),
+			Reason:      strings.TrimPrefix(row.GetString("reason"), auditNoReason),
 		})
 	}
 	return re.JSON(http.StatusOK, out)

@@ -103,7 +103,7 @@ Cómo comprobar que están apagados:
 - 16 plazas por franja de 15 min. El QR vale desde 2 min antes hasta 5 min después; si no se usa, cuenta como no-show.
 - Staff (`/admin/tickets`):
   - dibujar franjas, cerrar la cola, "Running late";
-  - cambios por persona **con motivo obligatorio**;
+  - cambios por persona, con motivo **opcional** ("Motiu (opcional però recomanat)"): quién, cuándo y qué quedan en el log siempre;
   - todo queda en el log (`/admin/tickets/log`).
 - Puntuación VR (`/admin/tickets/scores`): **solo con datos de prueba**. Su backend necesita colecciones que todavía no están aprobadas.
 
@@ -121,7 +121,7 @@ Cómo comprobar que están apagados:
   - jurados por challenge;
   - **sorteo con semilla**: primero side challenge, después "sí" a sponsors, después el resto;
   - borradores numerados y publicar;
-  - mover, saltar o reencolar, siempre con motivo;
+  - mover, saltar o reencolar (motivo opcional, siempre en el log);
   - escáner por jurado.
 - **Cola por aula**:
   - cuenta grupos y la arranca **el primer miembro escaneado**;

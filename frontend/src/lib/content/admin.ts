@@ -532,13 +532,12 @@ export const admin = {
 		loadFailed: 'Could not load the turns.',
 		retry: 'Try again',
 		refresh: 'Refresh',
-		reason: 'Reason',
-		reasonHint: 'Required. It goes in the log with your name.',
+		reason: 'Motiu (opcional però recomanat)',
+		reasonHint: 'Ajuda a entendre el canvi després. El registre guarda igualment qui, quan i què.',
 		apply: 'Apply',
 		cancel: 'Cancel',
 		change: 'Change',
 		errors: {
-			'reason-required': 'Write a reason first.',
 			'slot-full': 'That slot is full. Pick another one.',
 			'tickets-exist': 'Somebody already has a turn, so the slots cannot be redrawn. Use Shift.',
 			'not-found': 'It no longer exists. Refresh.',
@@ -563,7 +562,7 @@ export const admin = {
 			'bad-kills': 'Kills are a whole number from 0 to 999.',
 			'not-checked-in': 'Only people checked in on this slot get a score. A no-show counts as 0.',
 			'not-in-play': 'That game is not open for them. Refresh.',
-			closed: 'The result is closed. Reopen it first, with a reason.',
+			closed: 'The result is closed. Reopen it first.',
 			'cannot-close': 'It can close once every slot is over and there is a winner.',
 			'scores-unavailable':
 				'Scores are not stored yet: they need the database change in DB_CHANGES_PROPUESTOS (A2). Rehearse with mock.',
@@ -614,7 +613,7 @@ export const admin = {
 			decline: 'Declines',
 			decide: 'Give the prize',
 			close: 'Close the result',
-			closeHint: 'Closed, nobody can change a score until somebody reopens it with a reason.',
+			closeHint: 'Closed, nobody can change a score until somebody reopens it.',
 			reopen: 'Reopen',
 			closed: (by: string, when: string) => `Closed by ${by}, ${when}.`,
 			logNames: {
@@ -888,6 +887,7 @@ export const admin = {
 			what: 'What',
 			target: 'On',
 			why: 'Why',
+			noReason: 'Sense motiu',
 			empty: 'No manual changes yet.'
 		}
 	}
