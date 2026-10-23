@@ -705,49 +705,62 @@ export const ca = {
 				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
 				qr: 'Obre el meu QR'
 			},
+			// `short` is the label inside the map tile: it has to fit a ~44 px tile
+			// at 360 px, so a long name gets a shorter one.
 			items: {
 				checkin: {
 					name: 'Check-in',
+					short: 'Check-in',
 					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació."
 				},
 				github: {
 					name: 'GitHub 101',
+					short: 'GitHub',
 					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.'
 				},
 				xerrada1: {
 					name: 'Xerrada 1',
+					short: 'Xerr. 1',
 					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori."
 				},
 				xerrada2: {
 					name: 'Xerrada 2',
+					short: 'Xerr. 2',
 					desc: 'Xerrada sobre machine learning i models generatius.'
 				},
 				xerrada3: {
 					name: 'Xerrada 3',
+					short: 'Xerr. 3',
 					desc: 'Tercera xerrada. Aviat en sabràs el tema.'
 				},
 				vr: {
 					name: 'VR Experience',
+					short: 'VR',
 					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.'
 				},
 				wikirace: {
 					name: 'Wikirace',
+					short: 'Wikirace',
 					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles."
 				},
 				snack: {
 					name: 'Midnight snack',
+					short: 'Snack',
 					desc: 'Carrega piles amb el midnight snack a la zona de menjador.'
 				},
 				karaoke: {
 					name: 'Karaoke',
+					short: 'Karaoke',
 					desc: 'Canta sol o amb el teu equip per desconnectar una estona.'
 				},
 				presentacions: {
 					name: 'Presentació final',
+					short: 'Presentació',
 					desc: "Presenta el projecte del teu equip davant del jurat. Quan us toqui, ensenya el teu QR a l'organització."
 				},
 				ceremonia: {
 					name: 'Cerimònia final',
+					short: 'Cerimònia',
 					desc: 'Anunci dels equips guanyadors i entrega dels premis de la Datathon.'
 				}
 			},

@@ -625,46 +625,57 @@ export const en: Dictionary = {
 			items: {
 				checkin: {
 					name: 'Check-in',
+					short: 'Check-in',
 					desc: 'Check in when you arrive at the faculty and pick up your badge.'
 				},
 				github: {
 					name: 'GitHub 101',
+					short: 'GitHub',
 					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape."
 				},
 				xerrada1: {
 					name: 'Talk 1',
+					short: 'Talk 1',
 					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.'
 				},
 				xerrada2: {
 					name: 'Talk 2',
+					short: 'Talk 2',
 					desc: 'A talk on machine learning and generative models.'
 				},
 				xerrada3: {
 					name: 'Talk 3',
+					short: 'Talk 3',
 					desc: 'The third talk. Its topic is coming soon.'
 				},
 				vr: {
 					name: 'VR Experience',
+					short: 'VR',
 					desc: 'Try the virtual reality headsets in the interactive area.'
 				},
 				wikirace: {
 					name: 'Wikirace',
+					short: 'Wikirace',
 					desc: 'Get from one Wikipedia article to another in as few clicks as you can.'
 				},
 				snack: {
 					name: 'Midnight snack',
+					short: 'Snack',
 					desc: 'Recharge with the midnight snack in the dining area.'
 				},
 				karaoke: {
 					name: 'Karaoke',
+					short: 'Karaoke',
 					desc: 'Sing solo or with your team and switch off for a while.'
 				},
 				presentacions: {
 					name: 'Final presentation',
+					short: 'Pitch',
 					desc: "Present your team's project to the jury. When it's your turn, show your QR to the organisers."
 				},
 				ceremonia: {
 					name: 'Closing ceremony',
+					short: 'Ceremony',
 					desc: 'The winning teams are announced and the Datathon prizes handed out.'
 				}
 			},
