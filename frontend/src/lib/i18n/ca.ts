@@ -140,6 +140,18 @@ export const ca = {
 			panel: {
 				headline: 'Ho estem cuinant!',
 				body: 'Estem encaixant les últimes peces perquè no et perdis ni un minut. Quan estigui a punt, el penjarem aquí. Stay tuned!'
+			},
+			// Sunday's programme (config/program.ts), once PUBLIC_SCHEDULE_ENABLED is on.
+			sunday: {
+				day: 'Diumenge 15',
+				items: {
+					breakfast: 'Esmorzar',
+					submissions: 'Fi de les entregues',
+					lunch: 'Dinar',
+					demos: 'Demos dels challenges',
+					ceremony: 'Cerimònia de premis'
+				},
+				saturday: 'El dissabte, aviat.'
 			}
 		},
 		about: {

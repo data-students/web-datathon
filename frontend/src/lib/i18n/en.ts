@@ -131,6 +131,17 @@ export const en: Dictionary = {
 			panel: {
 				headline: "We're cooking it up!",
 				body: "We're fitting the last pieces together so you don't miss a minute. The moment it's ready, it lands right here. Stay tuned!"
+			},
+			sunday: {
+				day: 'Sunday 15',
+				items: {
+					breakfast: 'Breakfast',
+					submissions: 'Submissions close',
+					lunch: 'Lunch',
+					demos: 'Challenge demos',
+					ceremony: 'Awards ceremony'
+				},
+				saturday: 'Saturday, soon.'
 			}
 		},
 		about: {
