@@ -13,7 +13,7 @@ import sys
 
 TICKETS = {
     'ticket_settings', 'vr_slots', 'vr_tickets', 'pitch_juries', 'pitch_presenters',
-    'pitch_slots', 'ticket_audit', 'ticket_notifications', 'pitch_registrations',
+    'pitch_slots', 'ticket_audit', 'ticket_notifications', 'pitch_registrations', 'pitch_extra_slots',
 }
 
 
