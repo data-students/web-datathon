@@ -14,6 +14,7 @@
 	 *
 	 * Times run on the server's clock, as in the VR turn.
 	 */
+	import { untrack } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ticketsSource, type PitchView } from '$lib/tickets/source';
 	import Card from '$lib/components/portal/Card.svelte';
@@ -49,20 +50,38 @@
 		}
 	}
 
+	/**
+	 * The queue moves on a jury's scanner, so the card has to go and look: every
+	 * 10 s once two teams or fewer are ahead, so "you're up" is prompt, and every
+	 * minute otherwise — with 450 phones open on Sunday, that is what keeps the
+	 * server's load low (docs/PLAN_DIA_D.md §3). The email covers "one team left".
+	 */
+	function nextLook(): number {
+		const turn = view?.turn;
+		return turn && turn.status === 'pending' && turn.ahead <= 2 ? 10_000 : 60_000;
+	}
+
 	$effect(() => {
 		load();
-		// The queue moves on a jury's scanner, so the card has to go and look.
-		// Twenty seconds keeps "you're up" prompt without a hidden tab asking.
-		const poll = setInterval(() => {
-			if (document.visibilityState === 'visible') load();
-		}, 20_000);
+		let stopped = false;
+		let poll: ReturnType<typeof setTimeout>;
+		const later = () => {
+			// Untracked: the delay follows the view, but must not restart this effect.
+			poll = setTimeout(async () => {
+				// Never from a hidden tab; catching up when shown again, below.
+				if (document.visibilityState === 'visible') await load();
+				if (!stopped) later();
+			}, untrack(nextLook));
+		};
+		later();
 		const clock = setInterval(() => (nowMs = Date.now() + offset), 30_000);
 		const onVisible = () => {
 			if (document.visibilityState === 'visible') load();
 		};
 		document.addEventListener('visibilitychange', onVisible);
 		return () => {
-			clearInterval(poll);
+			stopped = true;
+			clearTimeout(poll);
 			clearInterval(clock);
 			document.removeEventListener('visibilitychange', onVisible);
 		};
