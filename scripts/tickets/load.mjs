@@ -5,6 +5,11 @@
 //
 //   A. VR: 450 ask for a turn at once (plus the table and their own turn).
 //   A2. Everybody asks again. A3. 100 race for the 16 seats of one slot.
+//   E. The presentation ticket at 12:00 (docs/PLAN_DIA_D_V2.md, side rounds
+//      on): every team withdrawn, then all 450 ask at once, each member with
+//      their own answers from the same screen — one per team wins.
+//   F. 40 staff on the draft at once: moves, moves from an older draft,
+//      5 redraws racing and publishes from an older draft.
 //   B. Presentations: 450 cards polling, 40 staff panels, 3 jury scanners, and
 //      10 staff changing the same 5 teams at once. Automatic advance off, then on.
 //   C. 40 staff scan the same 20 QR codes at once.
@@ -130,15 +135,95 @@ console.log('  outcomes:', j(raceOut));
 check('16 get the seats, 84 are told it is full', raceOut.assigned === 16 && raceOut.full === 84, j(raceOut));
 report('A3. last seats');
 
-/* ---------------- B. Presentations ---------------- */
+/* ---------------- E. The presentation ticket at 12:00 ---------------- */
+console.log('\n== E. 450 ask for their team\'s ticket at once, each with their own answers');
+r = await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'on', reason: 'Prova de càrrega' }, staff[0]);
+check('ticket window opened by staff', r.status === 200, j(r));
+// Every team starts without a ticket, as on Sunday morning. (Their first
+// members may have just asked for a VR turn: wait out the cooldown.)
+await sleep(2100);
+const withdrawn = await Promise.all(Array.from({ length: 129 }, (_, t) =>
+	call('POST', '/api/tickets/pitch/registration', { register: false }, users[teamMembers(t)[0]], 'POST registration (withdraw)')));
+check('129 teams withdrawn first', withdrawn.every((x) => x.status === 200 && x.json?.registration?.registered === false), j(count(withdrawn, (a) => a.status)));
+await sleep(2100); // the per-person cooldown
+const sideOf = (i) => (i % 5 === 0 ? 'tukey' : i % 7 === 0 ? 'tinybird' : null);
+const seenNone = { registered: false, side: null, sponsor: false };
+const tickets = await Promise.all(users.flatMap((token, i) => [
+	call('POST', '/api/tickets/pitch/registration', { register: true, request: { side: sideOf(i), sponsor: i % 3 === 0 }, expect: seenNone }, token, 'POST registration (ticket)'),
+	call('GET', '/api/tickets/pitch/me', undefined, token)
+]));
+const asked = tickets.filter((_, k) => k % 2 === 0);
+const ticketOut = count(asked, (a) => (a.status === 200 ? 'got it' : a.json?.code ?? `http ${a.status}`));
+console.log('  outcomes:', j(ticketOut));
+check('one member per team gets it, the other 321 are told somebody changed it first',
+	ticketOut['got it'] === 129 && ticketOut.changed === 321, j(ticketOut));
+check('no server error', !tickets.some((a) => a.status >= 500 || a.status < 0), j(ticketOut));
+let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff[0])).json;
+check('129 tickets, one per team', sched.registration.registered === 129, j(sched.registration));
+const winners = new Map();
+for (let t = 0; t < 129; t++) {
+	const answers = await Promise.all(teamMembers(t).map((i) => call('GET', '/api/tickets/pitch/me', undefined, users[i], 'GET pitch/me (check)')));
+	winners.set(t, answers.map((a) => j(a.json?.registration?.request)));
+}
+check('every member of a team sees the same answers, and they are one member\'s',
+	[...winners].every(([t, seen]) => new Set(seen).size === 1 &&
+		teamMembers(t).some((i) => seen[0] === j({ side: sideOf(i), sponsor: i % 3 === 0 }))), '');
+await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'off', reason: 'Tancat' }, staff[0]);
+report('E. ticket rush (450 tickets + 450 reads at once)');
+
+/* ---------------- F. 40 staff on the draft ---------------- */
+console.log('\n== F. 40 staff on the draft at once');
 const challenges = ['loadchal0000001', 'loadchal0000002', 'loadchal0000003'];
 const juries = challenges.map((c, k) => ({ number: k + 1, label: `Jurat ${k + 1}`, room: `Sala ${k + 1}`, challenges: [c] }));
 r = await call('POST', '/api/tickets/pitch/juries', { juries, reason: 'Un jurat per challenge' }, staff[0]);
 check('three juries, one per challenge', r.json?.ok === true, j(r));
-r = await call('POST', '/api/tickets/pitch/generate', { startAt: new Date(Date.now() - 60_000).toISOString(), minutesPerTeam: 6 }, staff[0]);
-check('the draw places all 129 signed-up teams', r.json?.rows?.length === 129 && r.json.excluded.length === 0, j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
-r = await call('POST', '/api/tickets/pitch/publish', {}, staff[0]);
-check('published', r.status === 200, j(r));
+const startAt = new Date(Date.now() - 60_000).toISOString();
+r = await call('POST', '/api/tickets/pitch/generate', { startAt, minutesPerTeam: 6, draft: sched.draft }, staff[0]);
+check('the draw places all 129 teams with a ticket', r.json?.rows?.length === 129 && r.json.excluded.length === 0, j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
+const blocksInOrder = (rows) => [1, 2, 3].every((n) => {
+	const rank = (x) => (x.side === 'tukey' ? 0 : x.side === 'tinybird' ? 1 : x.sponsor ? 2 : 3);
+	const ranks = rows.filter((x) => x.jury === n).sort((a, b) => a.position - b.position).map(rank);
+	return ranks.every((v, i) => i === 0 || ranks[i - 1] <= v);
+});
+check('inside each jury: Tukey, then Tinybird, then the sponsors, then the rest', blocksInOrder(r.json.rows), '');
+const draft = r.json.draft;
+const rowsF = r.json.rows;
+const edits = await Promise.all([
+	// 30 staff move a team each, from the draft they see.
+	...staff.slice(0, 30).map((token, k) => {
+		const row = rowsF[(k * 4) % 129];
+		return call('POST', '/api/tickets/pitch/override', {
+			action: 'move', team: row.team, jury: row.jury, position: 1 + ((k * 7) % 20), reason: 'Ajust a mà', draft,
+			expect: { jury: row.jury, status: row.status, manual: row.manual }
+		}, token, 'POST override (move)');
+	}),
+	// 5 from an older draft.
+	...staff.slice(30, 35).map((token, k) => call('POST', '/api/tickets/pitch/override', {
+		action: 'move', team: rowsF[k].team, jury: rowsF[k].jury, position: 2, reason: 'Pantalla vella', draft: draft - 1
+	}, token, 'POST override (move)')),
+	// 5 publish from an older draft.
+	...staff.slice(35, 40).map((token) => call('POST', '/api/tickets/pitch/publish', { draft: draft - 1 }, token))
+]);
+const editOut = count(edits, (a) => (a.status === 200 ? 'applied' : a.json?.code ?? `http ${a.status}`));
+console.log('  moves and stale publishes:', j(editOut));
+check('30 moves applied, the 10 from an older draft told it changed', editOut.applied === 30 && editOut.changed === 10, j(editOut));
+// 5 staff redraw at once from the same draft: one wins.
+const redraws = await Promise.all(staff.slice(0, 5).map((token) =>
+	call('POST', '/api/tickets/pitch/generate', { startAt, minutesPerTeam: 6, draft }, token)));
+const redrawOut = count(redraws, (a) => (a.status === 200 ? 'drawn' : a.json?.code ?? `http ${a.status}`));
+console.log('  5 redraws at once:', j(redrawOut));
+check('5 redraws at once: one draft, the other 4 told it changed', redrawOut.drawn === 1 && redrawOut.changed === 4, j(redrawOut));
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff[0])).json;
+const placesF = sched.rows.map((x) => `${x.jury}/${x.position}`);
+check('after it all: 129 turns, every queue numbered without gaps',
+	sched.rows.length === 129 && new Set(placesF).size === 129 &&
+	[1, 2, 3].every((n) => sched.rows.filter((x) => x.jury === n).map((x) => x.position).sort((a, b) => a - b).every((p, i) => p === i + 1)), j(placesF.length));
+check('no server error', !edits.concat(redraws).some((a) => a.status >= 500 || a.status < 0), '');
+r = await call('POST', '/api/tickets/pitch/publish', { draft: sched.draft }, staff[0]);
+check('published, from the draft on screen', r.status === 200, j(r));
+report('F. 40 staff on the draft');
+
+/* ---------------- B. Presentations ---------------- */
 const teamOfUser = (i) => {
 	for (let t = 0; t < 129; t++) if (teamMembers(t).includes(i)) return t;
 	return -1;

@@ -5,7 +5,8 @@
 # or written, no SMTP is configured, and the seeded accounts are @datathon.test.
 #
 #   ./scripts/tickets/test-local.sh
-#   ./scripts/tickets/test-local.sh --load    the load test instead (load.mjs)
+#   ./scripts/tickets/test-local.sh --load    the load test instead (load.mjs),
+#                                             with the side rounds on
 #
 # Needs go, bun and python3. Takes about a minute.
 #
@@ -72,10 +73,11 @@ rm "$WORK/prod/pb_migrations/1790000700_data_missions.js" "$WORK/prod/pb_migrati
 
 if [ "${1:-}" = "--load" ]; then
 	# The day's size: 450 participants, 129 teams, 40 staff (seed-load.py), and
-	# no email possible (no SMTP, notifications off). LOAD_SECONDS, LOAD_OUT.
+	# no email possible (no SMTP, notifications off). The side rounds on, as on
+	# Sunday (docs/PLAN_DIA_D_V2.md). LOAD_SECONDS, LOAD_OUT.
 	step "Load test: seed at the event's size"
 	python3 "$HERE/seed-load.py" "$WORK/pb_data/data.db"
-	serve TICKETS_ENABLED=true
+	serve TICKETS_ENABLED=true PITCH_ROUNDS_ENABLED=true
 	bun "$HERE/load.mjs"
 	stop
 	mails=$(grep -ci "Failed to send\|Mail sent" "$WORK/server.log" || true)
