@@ -199,7 +199,9 @@
 						<span class="font-mono text-[0.8125rem] text-graphite/75">{mission.code}</span>
 						<!-- Wraps rather than truncates: at 360 px "Presentació final" lost its
 						     second word to an ellipsis, and the name is the point of the row. -->
-						<span class="min-w-0 flex-1 leading-snug text-pretty text-graphite">{m.items[mission.id].name}</span>
+						<span class="min-w-0 flex-1 leading-snug text-pretty text-graphite"
+							>{m.items[mission.id].name}</span
+						>
 						<!-- graphite/75, not slate: slate is 4.0:1 on the selected row's paper-sunk. -->
 						<span
 							class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] {s === 'done'

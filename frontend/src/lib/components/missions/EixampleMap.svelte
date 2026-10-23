@@ -80,6 +80,7 @@
 					cx,
 					cy,
 					row: e.row,
+					i: e.i,
 					left: ((cx - x) / w) * 100,
 					top: ((cy - y) / h) * 100,
 					// Under the icon, from 640 px up.
@@ -274,7 +275,11 @@
 					class="label {s}"
 					class:first={t.row === 0}
 					class:selected={selectedId === t.mission.id}
-					style="left: {t.left}%; --top: {t.top}%; --below: {t.below}%"
+					class:enter={t.i >= start}
+					style="left: {t.left}%; --top: {t.top}%; --below: {t.below}%; --i: {Math.max(
+						0,
+						t.i - start
+					)}"
 				>
 					{m.items[t.mission.id].short}
 				</span>
@@ -355,7 +360,9 @@
 		translate: -50% -50%;
 		font-family: var(--font-display);
 		font-size: 0.6875rem;
-		font-weight: 500;
+		/* 600, not 500: at 11 px the thinner strokes of the green on its tint
+		   measured 3.8:1 in pixels, though the colours are 5.1:1. */
+		font-weight: 600;
 		line-height: 1;
 		white-space: nowrap;
 		pointer-events: none;
@@ -379,7 +386,6 @@
 		}
 	}
 	.label.open {
-		font-weight: 600;
 		color: var(--color-graphite);
 	}
 	.label.done {
@@ -465,7 +471,8 @@
 	}
 	.enter .dot,
 	.enter .content,
-	.enter .face {
+	.enter .face,
+	.label.enter {
 		animation: appear 0.24s ease-out both;
 		animation-delay: calc(var(--i) * var(--step) + 0.2s);
 	}
@@ -513,6 +520,7 @@
 		.enter .dot,
 		.enter .content,
 		.enter .face,
+		.label.enter,
 		.enter .tower {
 			animation: none;
 			opacity: 1;
