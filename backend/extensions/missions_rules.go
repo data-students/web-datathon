@@ -46,15 +46,17 @@ func mustTime(value string) time.Time {
 // TODO: confirm the hours against the final schedule (14-15 Nov 2026).
 var missionCatalog = []missionDef{
 	{"checkin", "Check-in", nil, mustTime("2026-11-14T09:00:00+01:00")},
-	{"challenges", "Challenges", []string{"checkin"}, mustTime("2026-11-14T09:30:00+01:00")},
-	{"github", "GitHub 101", []string{"challenges"}, mustTime("2026-11-14T11:00:00+01:00")},
-	{"xerrada1", "Xerrada 1", []string{"challenges", "github"}, mustTime("2026-11-14T12:30:00+01:00")},
+	{"github", "GitHub 101", []string{"checkin"}, mustTime("2026-11-14T11:00:00+01:00")},
+	{"xerrada1", "Xerrada 1", []string{"checkin", "github"}, mustTime("2026-11-14T12:30:00+01:00")},
 	{"xerrada2", "Xerrada 2", []string{"github", "xerrada1"}, mustTime("2026-11-14T15:00:00+01:00")},
 	{"vr", "VR Experience", []string{"xerrada1", "xerrada2"}, mustTime("2026-11-14T17:00:00+01:00")},
 	{"wikirace", "Wikirace", []string{"vr"}, mustTime("2026-11-14T18:30:00+01:00")},
 	{"snack", "Ressopó nocturn", []string{"wikirace"}, mustTime("2026-11-14T22:00:00+01:00")},
 	{"karaoke", "Karaoke", []string{"snack"}, mustTime("2026-11-14T23:30:00+01:00")},
-	{"ceremonia", "Cerimònia final", []string{"karaoke"}, mustTime("2026-11-15T10:00:00+01:00")},
+	// TODO(dia-D): the start of the presentations, as pitchStart in tickets_rules.go.
+	{"presentacions", "Presentació final", []string{"karaoke"}, mustTime("2026-11-15T09:00:00+01:00")},
+	// TODO(dia-D): after the last presentation.
+	{"ceremonia", "Cerimònia final", []string{"presentacions"}, mustTime("2026-11-15T10:00:00+01:00")},
 }
 
 func isMission(id string) bool {

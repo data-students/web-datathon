@@ -106,7 +106,7 @@ function readUnverified(token: string): string | null {
 }
 
 /**
- * Three missions done and one prize collected, the next talk opened by hand
+ * Two missions done and one prize collected, the next talk opened by hand
  * and the rest still ahead: enough to see every state the map draws.
  */
 export const mockSource: MissionsSource = {
@@ -114,12 +114,7 @@ export const mockSource: MissionsSource = {
 	async myProgress() {
 		// Rehearsing tickets too, the first talk is done as well, which unlocks
 		// the VR mission and its turn (lib/tickets/mock.ts).
-		const done = [
-			'checkin',
-			'challenges',
-			'github',
-			...(TICKETS_MODE === 'mock' ? ['xerrada1'] : [])
-		];
+		const done = ['checkin', 'github', ...(TICKETS_MODE === 'mock' ? ['xerrada1'] : [])];
 		return { done, claimed: ['checkin'] };
 	},
 	async settings() {
@@ -218,7 +213,11 @@ export const pocketbaseSource: MissionsSource = {
 			.collection('mission_scans')
 			.getFullList({ filter: pb.filter('uid = {:uid}', { uid: signedInId() }) });
 		return {
-			done: rows.map((row) => row.mission),
+			// A row for a mission since dropped from the catalogue (challenges) is
+			// kept in the database, but is no longer progress.
+			done: rows
+				.map((row) => row.mission)
+				.filter((id) => id === SPECIAL || (MISSION_IDS as readonly string[]).includes(id)),
 			claimed: rows.filter((row) => row.claimed_at).map((row) => row.mission)
 		};
 	},

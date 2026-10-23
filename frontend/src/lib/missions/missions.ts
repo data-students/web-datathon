@@ -10,7 +10,6 @@
 
 export const MISSION_IDS = [
 	'checkin',
-	'challenges',
 	'github',
 	'xerrada1',
 	'xerrada2',
@@ -18,6 +17,7 @@ export const MISSION_IDS = [
 	'wikirace',
 	'snack',
 	'karaoke',
+	'presentacions',
 	'ceremonia'
 ] as const;
 
@@ -76,29 +76,22 @@ export const MISSIONS: readonly Mission[] = [
 		scheduledAt: '2026-11-14T09:00:00+01:00'
 	},
 	{
-		id: 'challenges',
-		code: '02',
-		symbol: 'brain',
-		from: ['checkin'],
-		scheduledAt: '2026-11-14T09:30:00+01:00'
-	},
-	{
 		id: 'github',
-		code: '03',
+		code: '02',
 		symbol: 'terminal',
-		from: ['challenges'],
+		from: ['checkin'],
 		scheduledAt: '2026-11-14T11:00:00+01:00'
 	},
 	{
 		id: 'xerrada1',
-		code: '04',
+		code: '03',
 		symbol: 'talk',
-		from: ['challenges', 'github'],
+		from: ['checkin', 'github'],
 		scheduledAt: '2026-11-14T12:30:00+01:00'
 	},
 	{
 		id: 'xerrada2',
-		code: '05',
+		code: '04',
 		symbol: 'ai',
 		from: ['github', 'xerrada1'],
 		scheduledAt: '2026-11-14T15:00:00+01:00',
@@ -106,37 +99,47 @@ export const MISSIONS: readonly Mission[] = [
 	},
 	{
 		id: 'vr',
-		code: '06',
+		code: '05',
 		symbol: 'vr',
 		from: ['xerrada1', 'xerrada2'],
 		scheduledAt: '2026-11-14T17:00:00+01:00'
 	},
 	{
 		id: 'wikirace',
-		code: '07',
+		code: '06',
 		symbol: 'network',
 		from: ['vr'],
 		scheduledAt: '2026-11-14T18:30:00+01:00'
 	},
 	{
 		id: 'snack',
-		code: '08',
+		code: '07',
 		symbol: 'snack',
 		from: ['wikirace'],
 		scheduledAt: '2026-11-14T22:00:00+01:00'
 	},
 	{
 		id: 'karaoke',
-		code: '09',
+		code: '08',
 		symbol: 'mic',
 		from: ['snack'],
 		scheduledAt: '2026-11-14T23:30:00+01:00'
 	},
 	{
+		// Each team presents its project to its jury. TODO(dia-D): the start of the
+		// presentations, the same as PITCH_START in lib/tickets/pitch.ts.
+		id: 'presentacions',
+		code: '09',
+		symbol: 'brain',
+		from: ['karaoke'],
+		scheduledAt: '2026-11-15T09:00:00+01:00'
+	},
+	{
+		// The winners are announced. TODO(dia-D): after the last presentation.
 		id: 'ceremonia',
 		code: '10',
 		symbol: 'trophy',
-		from: ['karaoke'],
+		from: ['presentacions'],
 		scheduledAt: '2026-11-15T10:00:00+01:00'
 	}
 ];

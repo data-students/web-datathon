@@ -68,16 +68,20 @@ test('mission dependency graph is acyclic', () => {
 
 test('status applies completion, visibility, overrides and schedule in order', () => {
 	const [checkin, challenge, talk] = withSettings([]).filter((m) =>
-		['checkin', 'challenges', 'xerrada1'].includes(m.id)
+		['checkin', 'github', 'xerrada2'].includes(m.id)
 	);
-	const before = at('2026-11-14T09:15:00+01:00');
-	const after = at('2026-11-14T09:45:00+01:00');
+	const before = at('2026-11-14T10:45:00+01:00');
+	const after = at('2026-11-14T11:15:00+01:00');
 
 	assert.equal(status(checkin, new Set(), before), 'open');
 	assert.equal(status(challenge, new Set(), after), 'locked');
 	assert.equal(status(challenge, new Set([checkin.id]), before), 'scheduled');
 	assert.equal(status(challenge, new Set([checkin.id]), after), 'open');
-	assert.equal(status(talk, new Set(['github']), before), 'scheduled', 'any prerequisite unlocks');
+	assert.equal(
+		status(talk, new Set(['xerrada1']), before),
+		'scheduled',
+		'any prerequisite unlocks'
+	);
 	assert.equal(status(null, new Set(), after), 'locked');
 	assert.equal(
 		status({ ...challenge, activeOverride: true }, new Set(), after),
@@ -101,12 +105,12 @@ test('status applies completion, visibility, overrides and schedule in order', (
 test('settings move a mission and override it; missing settings keep the defaults', () => {
 	const moved = '2026-11-14T10:00:00+01:00';
 	const states = withSettings([
-		{ mission: 'challenges', scheduledAt: moved, activeOverride: null },
-		{ mission: 'github', scheduledAt: null, activeOverride: false }
+		{ mission: 'github', scheduledAt: moved, activeOverride: null },
+		{ mission: 'xerrada1', scheduledAt: null, activeOverride: false }
 	]);
-	assert.equal(states.find((m) => m.id === 'challenges')?.scheduledAt, moved);
-	assert.equal(states.find((m) => m.id === 'github')?.scheduledAt, byId('github').scheduledAt);
-	assert.equal(states.find((m) => m.id === 'github')?.activeOverride, false);
+	assert.equal(states.find((m) => m.id === 'github')?.scheduledAt, moved);
+	assert.equal(states.find((m) => m.id === 'xerrada1')?.scheduledAt, byId('xerrada1').scheduledAt);
+	assert.equal(states.find((m) => m.id === 'xerrada1')?.activeOverride, false);
 	assert.equal(states.find((m) => m.id === 'vr')?.activeOverride, null);
 });
 
@@ -134,20 +138,18 @@ test('a visit is recorded only when the mission is open for that participant', (
 	const missions = withSettings([]);
 	const fresh = { done: new Set<string>(), claimed: new Set<string>() };
 	const early = at('2026-11-14T08:00:00+01:00');
-	const later = at('2026-11-14T09:45:00+01:00');
+	const later = at('2026-11-14T11:15:00+01:00');
 
 	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', early), 'scheduled');
 	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', later), 'recorded');
-	assert.equal(decideScan(missions, fresh, 'challenges', 'visit', later), 'locked');
+	assert.equal(decideScan(missions, fresh, 'github', 'visit', later), 'locked');
 	assert.equal(
 		decideScan(missions, { ...fresh, done: new Set(['checkin']) }, 'checkin', 'visit', later),
 		'already'
 	);
-	const paused = withSettings([
-		{ mission: 'challenges', scheduledAt: null, activeOverride: false }
-	]);
+	const paused = withSettings([{ mission: 'github', scheduledAt: null, activeOverride: false }]);
 	assert.equal(
-		decideScan(paused, { ...fresh, done: new Set(['checkin']) }, 'challenges', 'visit', later),
+		decideScan(paused, { ...fresh, done: new Set(['checkin']) }, 'github', 'visit', later),
 		'inactive'
 	);
 });
