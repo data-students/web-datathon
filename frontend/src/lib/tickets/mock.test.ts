@@ -424,7 +424,7 @@ test('two staff on the same ticket or turn: the first wins, the second is told i
 	);
 });
 
-test('any member changes the challenge until it closes; then staff can reopen it', async () => {
+test('the challenge choice closes on time; staff can reopen it and close it again', async () => {
 	const { source, admin } = scene();
 	// The scene runs on Saturday afternoon, after the 14:00 close.
 	let view = await source.pitch();
@@ -436,21 +436,20 @@ test('any member changes the challenge until it closes; then staff can reopen it
 	await admin.setChallengePick('on', 'equips que arriben tard');
 	assert.equal((await admin.pitchSchedule()).challengePick.open, true);
 	await refuses(source.pickChallenge('nope'), 'not-found');
-	view = await source.pickChallenge('c2');
-	assert.equal(view.challenge?.current, 'c2');
+	await refuses(source.pickChallenge('c2'), 'challenge-locked');
 
 	await admin.setChallengePick('off', 'tancat');
 	await refuses(source.pickChallenge('c3'), 'challenge-closed');
 	assert.equal((await admin.audit())[0].action, 'challenge_off');
 });
 
-test("changing the challenge from A to B moves the turn to B's jury, and it is logged", async () => {
-	const { source, admin } = scene();
+test("staff change the challenge from A to B: the turn moves to B's jury, and it is logged", async () => {
+	const { source, admin, setTeamChallenge } = scene();
 	// The scene's order is out: the team is 4th in jury 1, which hears c1 (A).
 	assert.equal((await source.pitch()).turn?.jury, 1);
-	await admin.setChallengePick('on', 'arreglar un equip');
 
-	const view = await source.pickChallenge('c2');
+	setTeamChallenge('mock-team', 'c2');
+	const view = await source.pitch();
 	assert.equal(view.challenge?.current, 'c2');
 	assert.equal(view.turn?.jury, 2, 'jury 2 hears c2 (B)');
 	const rows = (await admin.pitchSchedule()).rows;
@@ -461,12 +460,11 @@ test("changing the challenge from A to B moves the turn to B's jury, and it is l
 		[1, 2, 3],
 		'jury 1 closes the gap'
 	);
-	const [follow, pick] = await admin.audit();
-	assert.equal(follow.action, 'challenge_follow');
-	assert.equal(pick.action, 'challenge_pick');
+	assert.equal((await admin.audit())[0].action, 'challenge_follow');
 
 	// Back to A: back to jury 1, at the end. A rebalance still works afterwards.
-	assert.equal((await source.pickChallenge('c1')).turn?.jury, 1);
+	setTeamChallenge('mock-team', 'c1');
+	assert.equal((await source.pitch()).turn?.jury, 1);
 	await admin.rebalancePitch(
 		[
 			{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['c1'] },
@@ -475,6 +473,29 @@ test("changing the challenge from A to B moves the turn to B's jury, and it is l
 		],
 		'un jurat més'
 	);
+});
+
+test('a chosen challenge is fixed: a member cannot choose another, nor change it through the ticket', async () => {
+	const { source, admin, setTeamChallenge } = scene();
+	await admin.setChallengePick('on', 'assaig');
+	await refuses(source.pickChallenge('c2'), 'challenge-locked');
+	assert.equal(
+		(await source.pickChallenge('c1')).challenge?.current,
+		'c1',
+		'the same one: no change'
+	);
+
+	await admin.setRegistration('on', 'assaig');
+	await refuses(source.registerPitch({ register: true, challenge: 'c2' }), 'challenge-locked');
+	assert.equal(
+		(await source.registerPitch({ register: true, challenge: 'c1' })).registration?.registered,
+		true
+	);
+
+	// Staff can still change it, and the turn follows.
+	setTeamChallenge('mock-team', 'c3');
+	const view = await source.pitch();
+	assert.deepEqual([view.challenge?.current, view.turn?.jury], ['c3', 2]);
 });
 
 test('signing up to present: closed outside its hours, staff can open it, and the draw needs it', async () => {

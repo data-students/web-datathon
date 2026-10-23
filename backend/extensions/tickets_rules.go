@@ -1065,6 +1065,13 @@ func rebalancePitch(
 	return pitchRebalance{OK: true, Slots: out, Moved: moved}
 }
 
+// challengeLocked: a team's challenge, once chosen, is not chosen again — only
+// staff change it. Choosing the one it already has is not a change. Mirrors
+// challengeLocked in pitch.ts.
+func challengeLocked(current, next string) bool {
+	return current != "" && current != next
+}
+
 // challengeFollowJury: a team's challenge changed after the draw, and its turn
 // is still in the jury of the old one, which does not hear the new one. The
 // turn follows the team to the end of the jury that does; 0 is "it stays" — no

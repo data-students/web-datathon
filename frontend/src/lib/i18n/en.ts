@@ -804,13 +804,11 @@ export const en: Dictionary = {
 				challenge: {
 					heading: 'Your challenge',
 					intro:
-						'Choose the challenge you are taking part in: it decides the jury and the room you present in. Anyone in the team can change it.',
-					until: (when: string) => `You can change it until ${when}.`,
-					yours: 'Yours',
+						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose it, and once chosen it doesn't change.",
+					until: (when: string) => `You have until ${when}.`,
 					choose: 'Choose',
-					saved: 'Saved.',
-					closed: "It can't be changed any more. If it's wrong, talk to the organisers.",
-					closedNow: "It has just closed: it can't be changed. Talk to the organisers.",
+					closedNow: 'It has just closed. Talk to the organisers.',
+					locked: 'Someone in your team has already chosen it. Now you can see which one.',
 					noneClosed:
 						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
 				},
@@ -827,13 +825,16 @@ export const en: Dictionary = {
 					closedOut:
 						"Sign-up is closed and you didn't sign up: you won't present. If that's wrong, talk to the organisers.",
 					noChallenge: 'You need a challenge first.',
+					challenge: 'Challenge',
+					challengeFixed:
+						"It can't be changed any more. If it isn't yours, talk to the organisers.",
 					closedNow: "It has just closed: it can't be changed.",
 					ticket: {
 						heading: 'Presentation ticket',
 						intro:
 							"Ask for your ticket to present: teams without one don't present. Anyone in the team can ask for it and change it until it closes.",
 						side: 'Side challenge',
-						sideHint: 'You can only enter one.',
+						sideHint: 'Optional. One at most.',
 						sideNone: 'None',
 						sponsor:
 							"Do you think the sponsors' jury should see your presentation? If so, tick it. The AED jury will see you anyway and, if they find it very good, can move you up.",

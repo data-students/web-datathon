@@ -1122,3 +1122,20 @@ func TestChallengeFollowJury(t *testing.T) {
 		}
 	}
 }
+
+func TestChallengeLockedOnceChosen(t *testing.T) {
+	cases := []struct {
+		current, next string
+		want          bool
+	}{
+		{"", "c1", false},
+		{"c1", "c1", false},
+		{"c1", "c2", true},
+		{"c1", "", true},
+	}
+	for _, c := range cases {
+		if got := challengeLocked(c.current, c.next); got != c.want {
+			t.Errorf("challengeLocked(%q, %q) = %v, want %v", c.current, c.next, got, c.want)
+		}
+	}
+}

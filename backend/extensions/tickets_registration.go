@@ -163,7 +163,10 @@ func registerPitch(re *core.RequestEvent) error {
 	var body struct {
 		Register bool         `json:"register"`
 		Request  *requestBody `json:"request"`
-		Expect   *struct {
+		// The ticket shows the challenge, fixed. A screen that sends another
+		// one is trying to change it, and is refused (challenge-locked).
+		Challenge *string `json:"challenge"`
+		Expect    *struct {
 			Registered bool `json:"registered"`
 			requestBody
 		} `json:"expect"`
@@ -181,6 +184,9 @@ func registerPitch(re *core.RequestEvent) error {
 		}
 		if !registrationOpen(tx, time.Now()) {
 			return errWindowClosed
+		}
+		if body.Challenge != nil && *body.Challenge != team.GetString("challenge") {
+			return errChallengeLocked
 		}
 		existing := findRegistration(tx, team.Id)
 		rounds := pitchRoundsEnabled()
@@ -269,6 +275,8 @@ func registerPitch(re *core.RequestEvent) error {
 		return refuse(re, "registration-closed")
 	case errors.Is(err, errNoChallenge):
 		return refuse(re, "no-challenge")
+	case errors.Is(err, errChallengeLocked):
+		return refuse(re, "challenge-locked")
 	case errors.Is(err, errUnknownSide):
 		return refuse(re, "unknown-side")
 	case errors.Is(err, errChanged):

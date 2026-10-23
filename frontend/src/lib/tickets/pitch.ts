@@ -599,6 +599,12 @@ export type RebalanceResult =
 	  };
 
 /**
+ * A team's challenge, once chosen, is not chosen again: only staff change it
+ * (Lucía, 2026-10-23). Choosing the one it already has is not a change.
+ */
+export const challengeLocked = (current: string, next: string) => !!current && current !== next;
+
+/**
  * A team's challenge changed after the draw — staff fixed it, or the choice
  * was open again. Its turn was drawn into the jury of the old challenge, which
  * does not hear the new one: the turn follows the team to the end of the queue

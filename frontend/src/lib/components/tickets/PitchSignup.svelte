@@ -4,6 +4,9 @@
 	 * without one does not present, so the closed state says plainly which side
 	 * of that the team is on.
 	 *
+	 * The team's challenge heads it as a fixed fact: it was chosen on Saturday
+	 * and only staff change it, so there is nothing to pick here.
+	 *
 	 * Any member asks for it, changes it or withdraws it; the card names who did
 	 * it last, so the rest of the team is not left guessing. With the side rounds
 	 * on (docs/PLAN_DIA_D_V2.md) it also asks for one side challenge at most and
@@ -18,9 +21,12 @@
 
 	let {
 		registration,
+		challenge,
 		onchanged
 	}: {
 		registration: NonNullable<PitchView['registration']>;
+		/** The team's challenge, by name, or null while it has none. */
+		challenge: string | null;
 		onchanged: (view: PitchView) => void;
 	} = $props();
 
@@ -67,11 +73,13 @@
 					? r.closedNow
 					: code === 'no-challenge'
 						? r.noChallenge
-						: code === 'unknown-side'
-							? k.unknownSide
-							: code === 'changed'
-								? k.changed
-								: t.portal.common.error;
+						: code === 'challenge-locked'
+							? r.challengeFixed
+							: code === 'unknown-side'
+								? k.unknownSide
+								: code === 'changed'
+									? k.changed
+									: t.portal.common.error;
 			// Another member got there first: show what they left.
 			if (code === 'changed') onchanged(await ticketsSource.pitch());
 		} finally {
@@ -134,6 +142,14 @@
 
 <section aria-labelledby="pitch-signup" class="flex flex-col gap-3">
 	<h3 id="pitch-signup" class="kicker text-slate">{rounds ? k.heading : r.heading}</h3>
+
+	{#if challenge}
+		<dl>
+			<dt class="kicker text-slate">{r.challenge}</dt>
+			<dd class="mt-1.5 text-[1.1rem] font-medium text-graphite">{challenge}</dd>
+			<dd class="measure mt-1 text-pretty text-[0.875rem] text-slate">{r.challengeFixed}</dd>
+		</dl>
+	{/if}
 
 	{#if registration.registered}
 		<p class="flex items-start gap-2 text-graphite">
