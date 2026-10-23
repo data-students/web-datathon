@@ -25,6 +25,7 @@
 	import { goto } from '$app/navigation';
 	import type { AuthMethodsList } from 'pocketbase';
 	import { pb } from '$lib/utils/pocketbase';
+	import { PopupClosedError, signInWithProvider } from '$lib/utils/oauth';
 	import { isUser } from '$lib/stores/auth';
 	import { locale } from '$lib/i18n/index.svelte';
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
@@ -66,9 +67,15 @@
 		error = '';
 		submitting = true;
 		try {
-			await pb.collection('users').authWithOAuth2({ provider });
+			await signInWithProvider(provider);
 			goto('/dashboard');
 		} catch (cause) {
+			// Closing the window is a choice, not a fault: say so and leave the
+			// buttons ready for another go.
+			if (cause instanceof PopupClosedError) {
+				error = l.closed;
+				return;
+			}
 			// A sign-in that will not complete is the one failure nobody can work
 			// around, and `catch {}` threw away the only thing that said why: the
 			// provider's own complaint — a mismatched redirect, a rejected client

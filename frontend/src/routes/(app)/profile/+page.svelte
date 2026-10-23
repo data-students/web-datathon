@@ -3,7 +3,7 @@
 	 * The registration form and the profile editor: the same questions, so the
 	 * same screen, in the two shapes the comps draw.
 	 *
-	 * DRAFT gets the wizard — four steps, a bar, one job, no sidebar. Everyone
+	 * DRAFT gets the wizard — five steps, a bar, one job, no sidebar. Everyone
 	 * else gets the editor — every section stacked, anchored from the sidebar,
 	 * one Save. The difference is presentation only: the field list, the
 	 * conditional rules and the saving all come from the same three modules, and
@@ -13,11 +13,13 @@
 	import { goto } from '$app/navigation';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
+	import { registration } from '$lib/stores/registration.svelte';
 	import {
 		emptyFileMap,
 		fieldProblems,
 		isTimeout,
 		missingFields,
+		consentLocked,
 		saveProfile,
 		submitApplication,
 		toFormValues
@@ -26,6 +28,7 @@
 		isFieldActive,
 		isFieldRequired,
 		registrationForm,
+		wizardSteps,
 		type FormSection,
 		type FormValues
 	} from '$lib/config/registration';
@@ -35,6 +38,8 @@
 	import Card from '$lib/components/portal/Card.svelte';
 	import FormField from '$lib/components/FormField.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
+	import Icon from '$lib/components/landing/Icon.svelte';
+	import TeamPanel from '$lib/components/portal/TeamPanel.svelte';
 
 	const t = $derived(locale.t);
 	const p = $derived(t.portal.profile);
@@ -42,16 +47,25 @@
 
 	const isDraft = $derived(participant.status === UsersStatusOptions.DRAFT);
 
+	// Asked here so the last step knows, before the press, where the form goes.
+	// The server decides it either way; this only makes the button say so.
+	$effect(() => {
+		if (isDraft) registration.ask();
+	});
+	const toWaitlist = $derived(isDraft && registration.waitlist === true);
+
 	/**
-	 * The comp's wizard runs in four steps. `consents` is not one of them — it is
-	 * the tail of the last step, which is where the comp puts the privacy tick.
+	 * The wizard's steps come from `wizardSteps`. `consents` is not one of them —
+	 * it is the tail of the last step, which is where the comp puts the privacy
+	 * tick — and the team step asks nothing of the form: it is the team panel.
 	 */
-	const steps = $derived(registrationForm.filter((section) => section.id !== 'consents'));
+	const steps = wizardSteps;
 	const consents = $derived(registrationForm.find((section) => section.id === 'consents'));
 
 	let values = $state<FormValues>({});
 	let files = $state(emptyFileMap());
 	let step = $state(0);
+	const current = $derived(steps[step]);
 	let busy = $state(false);
 	let notice = $state('');
 	let error = $state('');
@@ -103,7 +117,9 @@
 
 	/** Which step holds a field. Consents are appended to the last one. */
 	function stepOf(name: string): number {
-		const index = steps.findIndex((section) => section.fields.some((entry) => entry.name === name));
+		const index = steps.findIndex(({ section }) =>
+			section?.fields.some((entry) => entry.name === name)
+		);
 		return index === -1 ? steps.length - 1 : index;
 	}
 
@@ -208,7 +224,6 @@
 		try {
 			await submitApplication();
 			await participant.refresh();
-			participant.justSubmitted = true;
 			await goto('/dashboard');
 		} catch (cause) {
 			error = describeFailure(cause);
@@ -241,6 +256,37 @@
 	<title>{isDraft ? p.createTitle : p.title} | Datathon FME</title>
 </svelte:head>
 
+{#snippet stepNav()}
+	<!-- Said before the press, beside the button it renames: nobody should
+	     learn from the dashboard that the form they just sent is on a list. -->
+	{#if toWaitlist && step === steps.length - 1}
+		<p class="mt-9 flex items-start gap-2.5 text-[0.875rem] leading-[1.5] text-slate">
+			<Icon name="hourglass" size="1.05rem" class="mt-0.5 shrink-0 text-graphite" />
+			<span class="max-w-[60ch]">{p.waitlistNotice}</span>
+		</p>
+	{/if}
+	<div
+		class="flex flex-wrap items-center gap-3 {toWaitlist && step === steps.length - 1
+			? 'mt-5'
+			: 'mt-9'}"
+	>
+		{#if step > 0}
+			<Pill variant="outline" onclick={previousStep} disabled={busy}>{p.back}</Pill>
+		{/if}
+
+		{#if step < steps.length - 1}
+			<Pill variant="dark" onclick={nextStep} disabled={busy}>{p.next}</Pill>
+		{:else}
+			<Pill variant="dark" onclick={onSubmit} disabled={busy}>
+				{busy ? p.submitting : toWaitlist ? p.submitWaitlist : p.submit}
+			</Pill>
+			{#if missing.length}
+				<span class="text-[0.875rem] text-slate">{p.incomplete(missing.length)}</span>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
 {#if isDraft}
 	<PortalShell title={p.createTitle} name={participant.fullName} sidebar={false}>
 		{#snippet lead()}
@@ -265,83 +311,75 @@
 		{/snippet}
 
 		{#key step}
-			<Card
-				title={formCopy.sections[steps[step].id as keyof typeof formCopy.sections]}
-				bind:heading
-			>
-				<div class="flex flex-col gap-7">
-					{#each visibleFields(steps[step]) as field (field.name)}
-						<FormField
-							{field}
-							bind:value={values[field.name]}
-							bind:file={files[field.name]}
-							invalid={showMissing && missingNames.has(field.name)}
-							required={isFieldRequired(field, ruleValues)}
-							profile={participant.profile}
-						/>
-					{/each}
+			{#if current.section}
+				<Card title={formCopy.sections[current.id as keyof typeof formCopy.sections]} bind:heading>
+					<div class="flex flex-col gap-7">
+						{#each visibleFields(current.section) as field (field.name)}
+							<FormField
+								{field}
+								bind:value={values[field.name]}
+								bind:file={files[field.name]}
+								invalid={showMissing && missingNames.has(field.name)}
+								required={isFieldRequired(field, ruleValues)}
+								profile={participant.profile}
+							/>
+						{/each}
 
-					{#if step === steps.length - 1 && consents}
-						<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
-							{#each visibleFields(consents) as field (field.name)}
-								<FormField
-									{field}
-									bind:value={values[field.name]}
-									bind:file={files[field.name]}
-									invalid={showMissing && missingNames.has(field.name)}
-									required={isFieldRequired(field, ruleValues)}
-									profile={participant.profile}
-								/>
-							{/each}
+						{#if step === steps.length - 1 && consents}
+							<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
+								{#each visibleFields(consents) as field (field.name)}
+									<FormField
+										{field}
+										bind:value={values[field.name]}
+										bind:file={files[field.name]}
+										invalid={showMissing && missingNames.has(field.name)}
+										required={isFieldRequired(field, ruleValues)}
+										profile={participant.profile}
+									/>
+								{/each}
+							</div>
+						{/if}
+					</div>
+
+					{#if error}
+						<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
+					{/if}
+
+					{#if showMissing && missing.length && step === steps.length - 1}
+						<div
+							bind:this={missingBox}
+							tabindex="-1"
+							class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
+							role="alert"
+						>
+							<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
+							<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
+								{#each missing as field (field.name)}
+									<li>
+										<button
+											type="button"
+											onclick={() => goToField(field.name)}
+											class="text-left text-danger underline underline-offset-2"
+										>
+											{nameOf(field.name)}
+										</button>
+									</li>
+								{/each}
+							</ul>
 						</div>
 					{/if}
-				</div>
 
-				{#if error}
-					<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
-				{/if}
-
-				{#if showMissing && missing.length && step === steps.length - 1}
-					<div
-						bind:this={missingBox}
-						tabindex="-1"
-						class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
-						role="alert"
-					>
-						<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
-						<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
-							{#each missing as field (field.name)}
-								<li>
-									<button
-										type="button"
-										onclick={() => goToField(field.name)}
-										class="text-left text-danger underline underline-offset-2"
-									>
-										{nameOf(field.name)}
-									</button>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-
-				<div class="mt-9 flex flex-wrap items-center gap-3">
-					{#if step > 0}
-						<Pill variant="outline" onclick={previousStep} disabled={busy}>{p.back}</Pill>
-					{/if}
-
-					{#if step < steps.length - 1}
-						<Pill variant="dark" onclick={nextStep} disabled={busy}>{p.next}</Pill>
-					{:else}
-						<Pill variant="dark" onclick={onSubmit} disabled={busy}>
-							{busy ? p.submitting : p.submit}
-						</Pill>
-						{#if missing.length}
-							<span class="text-[0.875rem] text-slate">{p.incomplete(missing.length)}</span>
-						{/if}
-					{/if}
-				</div>
-			</Card>
+					{@render stepNav()}
+				</Card>
+			{:else}
+				<!-- The team step: the same panel as the team screen, so a group can
+				     form while applying. Optional — the application sends without it. -->
+				<Card title={formCopy.sections[current.id as keyof typeof formCopy.sections]} bind:heading>
+					<p class="measure text-slate">{p.teamIntro}</p>
+				</Card>
+				<TeamPanel />
+				{@render stepNav()}
+			{/if}
 		{/key}
 	</PortalShell>
 {:else}
@@ -356,6 +394,7 @@
 							bind:file={files[field.name]}
 							required={isFieldRequired(field, ruleValues)}
 							profile={participant.profile}
+							locked={consentLocked(field, participant.profile, participant.status)}
 						/>
 					{/each}
 				</div>

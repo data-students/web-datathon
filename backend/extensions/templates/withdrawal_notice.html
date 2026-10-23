@@ -1,0 +1,14 @@
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	<span style="color: #101828; font-weight: 700;">{{.Name}}</span>
+	(<a href="mailto:{{.Email}}" style="color: #1a6f6a; text-decoration: underline;">{{.Email}}</a>)
+	ha renunciat a la plaça des del portal.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	La seva sol·licitud estava <span style="color: #101828; font-weight: 700;">{{.Held}}</span>.
+	Ja no és a cap equip i no podrà generar el QR d'entrada.
+</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Si hi ha gent a la llista d'espera, ja podeu donar entrada a la següent persona.
+</p>
+{{end}}

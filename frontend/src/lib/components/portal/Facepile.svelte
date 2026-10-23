@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * The team as the comp draws it: overlapping avatars, and one line that names
-	 * a person and counts the rest — "Pipupi i 2 persones mes".
+	 * The team as the comp draws it: overlapping avatars and the seats still
+	 * free. The names and whether each person has a place are the list under it
+	 * on the team screen, so this draws faces and seats only.
 	 *
 	 * The names and photos come from `GET /api/teams/mine/members`, which is the
 	 * only way a member ever sees them; `users` and `profiles` stay readable by
@@ -30,8 +31,6 @@
 	const label = (member: TeamMember) => (member.isYou ? tm.you : member.name || tm.unnamed);
 
 	const free = $derived(seatsLeft(members.length + invites));
-	/** The comp names the first avatar — the leader — and counts the others. */
-	const summary = $derived(members.length ? tm.roster(label(members[0]), members.length - 1) : '');
 </script>
 
 <div>
@@ -75,6 +74,4 @@
 			</li>
 		{/each}
 	</ul>
-
-	<p class="mt-3 text-[0.9375rem] text-slate">{summary}</p>
 </div>

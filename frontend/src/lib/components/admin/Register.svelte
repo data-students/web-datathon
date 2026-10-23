@@ -1,269 +1,374 @@
 <script lang="ts">
 	/**
-	 * Everyone who ever signed up, filterable.
+	 * Everyone who ever signed up: searchable, filterable, sortable.
 	 *
-	 * Lifted out of the dashboard so the review screen can carry it without a
-	 * second copy: staff deciding an application constantly need to look
-	 * somebody up — "did we already turn her down?", "how many from the UPC?" —
-	 * and sending them to another tab to find out loses their place in the queue.
+	 * It answers the lookups that interrupt reviewing ("did we already turn her
+	 * down?", "how many from the UPC?") and hands the person over: pressing a
+	 * row opens them in the review view, with their team beside them. It shows
+	 * no record of its own, so there is one reader of an application, not two.
 	 *
-	 * The counts are the filter. A row of numbers that only reports would be
-	 * decoration on a working screen; pressing one narrows the table, so the
-	 * count and the control are the same object.
-	 *
-	 * `onReview` is optional. Where it is given, a row that is still undecided
-	 * offers a way straight into the queue at that person.
+	 * The status counts are the filter: pressing one narrows the table, so the
+	 * number and the control are the same object. The degree is shown as typed,
+	 * with the field the server read off it underneath, because the reading is
+	 * an estimate and staff should be able to see what it was made from.
 	 */
-	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
+	import { locale } from '$lib/i18n/index.svelte';
 	import { admin } from '$lib/content/admin';
-	import { isUndecided, type Person } from '$lib/config/review';
-	import Applicant from './Applicant.svelte';
-	import StatusPill from './StatusPill.svelte';
+	import { AMBIGUOUS, nameOf, standingOf, submittedOn, type Person } from '$lib/config/review';
+	import {
+		ProfilesDegreeFieldOptions,
+		ProfilesParticipationOptions,
+		UsersStatusOptions
+	} from '$lib/utils/pocketbase-types';
+	import { exportApplications } from '$lib/export';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import StatusPill from './StatusPill.svelte';
+	import VoteTally from './VoteTally.svelte';
 
-	let {
-		people,
-		loading = false,
-		onReview
-	}: {
-		people: Person[];
-		loading?: boolean;
-		/** Given a user id, open the queue at that application. */
-		onReview?: (userId: string) => void;
-	} = $props();
+	let { people, onopen }: { people: Person[]; onopen: (userId: string) => void } = $props();
 
-	let status = $state<string>('');
-	let university = $state('');
+	/** Every standing a person can be in, in the order an application moves. */
+	const STANDINGS = [
+		UsersStatusOptions.PENDING,
+		UsersStatusOptions.ACCEPTED,
+		AMBIGUOUS,
+		UsersStatusOptions.DECLINED,
+		UsersStatusOptions.VERIFIED,
+		UsersStatusOptions.REJECTED,
+		UsersStatusOptions.WAITLIST,
+		UsersStatusOptions.WITHDRAWN,
+		UsersStatusOptions.DRAFT
+	];
+
+	type SortKey =
+		| 'name'
+		| 'university'
+		| 'degree'
+		| 'year'
+		| 'team'
+		| 'status'
+		| 'votes'
+		| 'submitted';
+	type TeamFilter = '' | 'TEAM' | 'SOLO' | 'NONE';
+
+	let standing = $state('');
 	let search = $state('');
-	let selectedId = $state('');
+	let field = $state('');
+	let university = $state('');
+	let team = $state<TeamFilter>('');
+	let sortKey = $state<SortKey>('submitted');
+	let descending = $state(true);
 
-	const byId = $derived(new Map(people.map((person) => [person.user.id, person])));
-	const selected = $derived(selectedId ? (byId.get(selectedId) ?? null) : null);
+	const universities = locale.t.portal.form.options.university as Record<string, string>;
 
-	const counts = $derived(
-		Object.values(UsersStatusOptions).map((value) => ({
-			value: value as string,
-			n: people.filter((person) => person.user.status === value).length
-		}))
-	);
+	/** Where somebody studies: a listed university, or the place they typed. */
+	const placeOf = (person: Person): string => {
+		const picked = person.profile?.university;
+		if (picked && picked !== 'OTHER') return picked;
+		return person.profile?.university_other?.trim() ?? '';
+	};
 
-	const universities = $derived(
-		Array.from(
-			new Set(
-				people
-					.map((person) => person.profile?.university)
-					.filter((value): value is NonNullable<typeof value> => !!value)
-			)
-		).sort()
-	);
+	const situation = (person: Person): TeamFilter =>
+		person.team
+			? 'TEAM'
+			: person.profile?.participation === ProfilesParticipationOptions.SOLO
+				? 'SOLO'
+				: 'NONE';
 
-	const shown = $derived(
-		people.filter(({ user, profile }) => {
-			if (status && user.status !== status) return false;
-			if (university && profile?.university !== university) return false;
-			if (search) {
-				const needle = search.toLowerCase();
-				if (!`${profile?.name ?? ''} ${user.email}`.toLowerCase().includes(needle)) return false;
-			}
-			return true;
-		})
-	);
+	/** What each column sorts on. An empty string is "no answer" and sinks. */
+	const sortValue: Record<SortKey, (person: Person) => string | number> = {
+		name: (person) => nameOf(person).toLowerCase(),
+		university: (person) => placeOf(person).toLowerCase(),
+		degree: (person) => (person.profile?.degree_raw ?? '').toLowerCase(),
+		year: (person) => person.profile?.study_year ?? '',
+		team: (person) => (person.team?.name ?? '').toLowerCase(),
+		status: (person) => STANDINGS.indexOf(standingOf(person)),
+		votes: (person) => person.votes.for - person.votes.against,
+		submitted: (person) => person.user.submitted_at
+	};
 
-	const filtered = $derived(!!(status || university || search));
-
-	function clear() {
-		status = '';
-		university = '';
-		search = '';
+	function sortBy(key: SortKey) {
+		if (sortKey === key) descending = !descending;
+		else {
+			sortKey = key;
+			// Dates and vote balances read largest first; words from A.
+			descending = key === 'submitted' || key === 'votes';
+		}
 	}
 
-	const cell = 'px-4 py-2.5 text-[0.875rem]';
+	const counts = $derived(
+		new Map(STANDINGS.map((s) => [s, people.filter((person) => standingOf(person) === s).length]))
+	);
 
-	/**
-	 * Where somebody studies, from whichever of the two fields holds it. A
-	 * sixth-former or an FP student is not asked to pick a university at all, so
-	 * `university` is empty and the name they typed is the only answer there is.
-	 */
-	const studyPlace = (profile: Person['profile']) => {
-		const picked = profile?.university;
-		if (picked && picked !== 'OTHER') return picked;
-		return profile?.university_other || admin.applicant.fallbackMissing;
-	};
+	const places = $derived(
+		[...new Set(people.map(placeOf).filter(Boolean))].sort((a, b) =>
+			(universities[a] ?? a).localeCompare(universities[b] ?? b)
+		)
+	);
+
+	const shown = $derived.by(() => {
+		const needle = search.trim().toLowerCase();
+		const rows = people.filter(
+			(person) =>
+				(!standing || standingOf(person) === standing) &&
+				(!field || person.profile?.degree_field === field) &&
+				(!university || placeOf(person) === university) &&
+				(!team || situation(person) === team) &&
+				(!needle ||
+					`${nameOf(person)} ${person.user.email} ${person.profile?.degree_raw ?? ''} ${person.team?.name ?? ''}`
+						.toLowerCase()
+						.includes(needle))
+		);
+		const value = sortValue[sortKey];
+		return rows.sort((a, b) => {
+			const [left, right] = [value(a), value(b)];
+			if (left === '' || right === '') return (left === '' ? 1 : 0) - (right === '' ? 1 : 0);
+			const order = left < right ? -1 : left > right ? 1 : 0;
+			return descending ? -order : order;
+		});
+	});
+
+	const filtered = $derived(!!(standing || search || field || university || team));
+
+	let exportError = $state('');
+
+	function save() {
+		exportError = '';
+		try {
+			exportApplications(people, locale.t.portal.form);
+		} catch {
+			exportError = admin.exporting.failed;
+		}
+	}
+
+	function clear() {
+		standing = search = field = university = '';
+		team = '';
+	}
+
+	const ariaSort = (key: SortKey) =>
+		sortKey === key ? (descending ? 'descending' : 'ascending') : undefined;
+
+	const chip =
+		'rounded-full border border-border-subtle bg-surface-raised px-3 py-1 text-[0.8125rem] text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white';
+	const select =
+		'max-w-full rounded-md border border-border-subtle bg-surface-raised py-1.5 pr-8 pl-2.5 text-[0.84375rem]';
+	const th = 'h-10 px-3.5 font-medium whitespace-nowrap';
+	const cell = 'px-3.5 py-2.5';
 </script>
 
-{#if loading}
-	<div class="rounded-lg border border-border-subtle bg-surface-raised" aria-busy="true">
-		<span class="sr-only">{admin.register.loading}</span>
-		{#each Array(8), i (i)}
-			<div class="flex items-center gap-4 border-b border-border-subtle px-4 py-3 last:border-0">
-				<div class="h-4 w-40 animate-pulse rounded bg-border-subtle"></div>
-				<div class="h-4 w-56 animate-pulse rounded bg-border-subtle"></div>
-				<div class="ml-auto h-5 w-20 animate-pulse rounded-full bg-border-subtle"></div>
-			</div>
-		{/each}
-	</div>
-{:else}
-	<!-- Counts as filters: pressing a number is how you narrow the table. -->
-	<div class="flex flex-wrap gap-2">
+{#snippet sortable(key: SortKey, label: string)}
+	<button
+		type="button"
+		onclick={() => sortBy(key)}
+		aria-label={admin.register.sortBy.replace('{column}', label)}
+		class="inline-flex items-center gap-1 tracking-[0.05em] uppercase transition-colors duration-150 hover:text-ink {sortKey ===
+		key
+			? 'text-ink'
+			: ''}"
+	>
+		{label}
+		<Icon
+			name="chevron-down"
+			size="0.75rem"
+			class="transition-transform duration-150 {sortKey === key
+				? descending
+					? ''
+					: 'rotate-180'
+				: 'opacity-0'}"
+		/>
+	</button>
+{/snippet}
+
+<div class="flex flex-col gap-3.5">
+	<div class="flex flex-wrap gap-1" role="group" aria-label={admin.register.columns.status}>
 		<button
 			type="button"
-			onclick={() => (status = '')}
-			aria-current={status === '' ? 'true' : undefined}
-			class="rounded-md border border-border-subtle px-3 py-2 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 aria-[current]:border-ink aria-[current]:bg-ink aria-[current]:text-white"
+			class={chip}
+			aria-pressed={standing === ''}
+			onclick={() => (standing = '')}
 		>
-			{admin.register.all}
-			<span class="ml-1 tabular-nums opacity-70">{people.length}</span>
+			{admin.register.all}<span class="ml-1.5 tabular-nums opacity-70">{people.length}</span>
 		</button>
-		{#each counts as count (count.value)}
+		{#each STANDINGS as s (s)}
 			<button
 				type="button"
-				onclick={() => (status = status === count.value ? '' : count.value)}
-				aria-current={status === count.value ? 'true' : undefined}
-				class="rounded-md border border-border-subtle px-3 py-2 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 aria-[current]:border-ink aria-[current]:bg-ink aria-[current]:text-white"
+				class={chip}
+				aria-pressed={standing === s}
+				onclick={() => (standing = standing === s ? '' : s)}
 			>
-				{admin.status[count.value as keyof typeof admin.status]}
-				<span class="ml-1 tabular-nums opacity-70">{count.n}</span>
+				{admin.register.standings[s as keyof typeof admin.register.standings]}<span
+					class="ml-1.5 tabular-nums opacity-70">{counts.get(s)}</span
+				>
 			</button>
 		{/each}
 	</div>
 
-	<div class="mt-4 flex flex-wrap items-center gap-3">
-		<label class="relative">
+	<div class="flex flex-wrap items-center gap-2.5">
+		<label class="relative min-w-0 flex-[1_1_16rem] sm:max-w-[22rem]">
 			<span class="sr-only">{admin.register.searchLabel}</span>
 			<Icon
 				name="search"
-				size="1rem"
-				class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+				size="0.95rem"
+				class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-muted"
 			/>
 			<input
 				type="search"
-				placeholder={admin.register.search}
 				bind:value={search}
-				class="w-64 max-w-full rounded-md border border-border-subtle bg-surface-raised py-2 pr-3 pl-9 text-[0.875rem] placeholder:text-ink-muted"
+				placeholder={admin.register.search}
+				class="w-full rounded-md border border-border-subtle bg-surface-raised py-1.5 pr-2.5 pl-8 text-[0.875rem] placeholder:text-ink-muted"
 			/>
 		</label>
-
 		<label>
-			<span class="sr-only">{admin.register.university}</span>
-			<select
-				bind:value={university}
-				class="rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.875rem]"
-			>
-				<option value="">{admin.register.allUniversities}</option>
-				{#each universities as name (name)}
-					<option value={name}>{name}</option>
+			<span class="sr-only">{admin.register.fieldLabel}</span>
+			<select bind:value={field} class={select}>
+				<option value="">{admin.register.anyField}</option>
+				{#each Object.values(ProfilesDegreeFieldOptions) as option (option)}
+					<option value={option}>{admin.fields[option]}</option>
 				{/each}
 			</select>
 		</label>
-
-		<p class="ml-auto text-[0.875rem] text-ink-muted tabular-nums">
-			{admin.register.counts
-				.replace('{shown}', String(shown.length))
-				.replace('{total}', String(people.length))}
+		<label>
+			<span class="sr-only">{admin.register.universityLabel}</span>
+			<select bind:value={university} class={select}>
+				<option value="">{admin.register.anyUniversity}</option>
+				{#each places as place (place)}
+					<option value={place}>{universities[place] ?? place}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
+			<span class="sr-only">{admin.register.teamLabel}</span>
+			<select bind:value={team} class={select}>
+				<option value="">{admin.register.anyTeam}</option>
+				<option value="TEAM">{admin.register.inTeam}</option>
+				<option value="SOLO">{admin.register.solo}</option>
+				<option value="NONE">{admin.register.undecided}</option>
+			</select>
+		</label>
+		<p class="ml-auto text-[0.8125rem] text-ink-muted tabular-nums">
+			{admin.register.counts(shown.length, people.length)}
 		</p>
+		<!-- Everybody, whatever the filters say: the spreadsheet is for working
+		     the data elsewhere, where filtering is the spreadsheet's job. -->
+		<button
+			type="button"
+			onclick={save}
+			disabled={!people.length}
+			title={admin.exporting.hint}
+			class="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-surface-raised px-3 py-1.5 text-[0.84375rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+		>
+			<Icon name="download" size="0.95rem" />
+			{admin.exporting.button}
+		</button>
 	</div>
+	{#if exportError}
+		<p class="text-[0.8125rem] text-danger" role="alert">{exportError}</p>
+	{/if}
 
-	<!-- The detail only takes a column when there is a detail: an empty pane
-	     beside a half-width table is a worse table and an empty box. -->
-	<div class="mt-4 grid items-start gap-6 {selected ? 'xl:grid-cols-[minmax(0,1fr)_26rem]' : ''}">
-		<!-- The table hides on narrow screens once somebody is selected: a phone
-		     has room for the list or the record, and switching beats squeezing. -->
-		<div class={selected ? 'hidden xl:block' : ''}>
-			<div class="overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
-				<table class="w-full text-left">
-					<thead
-						class="border-b border-border-subtle text-[0.75rem] tracking-[0.04em] text-ink-muted uppercase"
+	<div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface-raised">
+		<table class="w-full text-left text-[0.875rem]">
+			<thead class="border-b border-border-subtle text-[0.75rem] text-ink-muted">
+				<tr>
+					<th class={th} aria-sort={ariaSort('name')}>
+						{@render sortable('name', admin.register.columns.name)}
+					</th>
+					<th class="{th} hidden md:table-cell" aria-sort={ariaSort('university')}>
+						{@render sortable('university', admin.register.columns.university)}
+					</th>
+					<th class="{th} hidden lg:table-cell" aria-sort={ariaSort('degree')}>
+						{@render sortable('degree', admin.register.columns.degree)}
+					</th>
+					<th class="{th} hidden lg:table-cell" aria-sort={ariaSort('year')}>
+						{@render sortable('year', admin.register.columns.year)}
+					</th>
+					<th class="{th} hidden md:table-cell" aria-sort={ariaSort('team')}>
+						{@render sortable('team', admin.register.columns.team)}
+					</th>
+					<th class={th} aria-sort={ariaSort('status')}>
+						{@render sortable('status', admin.register.columns.status)}
+					</th>
+					<th class={th} aria-sort={ariaSort('votes')}>
+						{@render sortable('votes', admin.register.columns.votes)}
+					</th>
+					<th class="{th} hidden xl:table-cell" aria-sort={ariaSort('submitted')}>
+						{@render sortable('submitted', admin.register.columns.submitted)}
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each shown as person (person.user.id)}
+					{@const profile = person.profile}
+					<tr
+						class="cursor-pointer border-b border-paper-sunk transition-colors duration-150 last:border-0 hover:bg-surface"
+						onclick={() => onopen(person.user.id)}
 					>
-						<tr>
-							<th class="px-4 py-2.5 font-medium">{admin.register.columns.name}</th>
-							<!-- The address is the widest column and the least useful at a
-							     glance, so a phone drops it and keeps name and status. -->
-							<th class="hidden px-4 py-2.5 font-medium sm:table-cell">
-								{admin.register.columns.email}
-							</th>
-							<th class="px-4 py-2.5 font-medium">{admin.register.columns.status}</th>
-							<th class="hidden px-4 py-2.5 font-medium lg:table-cell">
-								{admin.register.columns.university}
-							</th>
-							<th class="hidden px-4 py-2.5 font-medium lg:table-cell">
-								{admin.register.columns.degree}
-							</th>
-							{#if onReview}
-								<th class="px-4 py-2.5 font-medium"
-									><span class="sr-only">{admin.queue.title}</span></th
-								>
-							{/if}
-						</tr>
-					</thead>
-					<tbody>
-						{#each shown as person (person.user.id)}
-							<tr
-								class="cursor-pointer border-b border-border-subtle transition-colors duration-150 last:border-0 hover:bg-surface aria-[selected]:bg-teal-700/[0.07]"
-								aria-selected={selectedId === person.user.id ? 'true' : undefined}
-								onclick={() => (selectedId = selectedId === person.user.id ? '' : person.user.id)}
+						<td class={cell}>
+							<!-- The name is the row's real control, for keyboard and screen reader;
+							     the row-wide click is a convenience for the mouse. -->
+							<button
+								type="button"
+								onclick={(event) => {
+									event.stopPropagation();
+									onopen(person.user.id);
+								}}
+								class="text-left font-medium hover:underline hover:underline-offset-[3px]"
 							>
-								<td class="{cell} font-medium">
-									{person.profile?.name || admin.applicant.noName}
-								</td>
-								<td class="{cell} hidden text-ink-muted sm:table-cell">{person.user.email}</td>
-								<td class={cell}><StatusPill status={person.user.status} size="sm" /></td>
-								<td class="{cell} hidden lg:table-cell">
-									{studyPlace(person.profile)}
-								</td>
-								<td class="{cell} hidden lg:table-cell">
-									{person.profile?.degree_raw || admin.applicant.fallbackMissing}
-								</td>
-								{#if onReview}
-									<td class="{cell} text-right">
-										{#if isUndecided(person.user.status)}
-											<button
-												type="button"
-												onclick={(event) => {
-													event.stopPropagation();
-													onReview?.(person.user.id);
-												}}
-												class="rounded-md border border-border-subtle px-2.5 py-1 text-[0.8125rem] whitespace-nowrap transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
-											>
-												{admin.register.review}
-											</button>
-										{/if}
-									</td>
-								{/if}
-							</tr>
-						{:else}
-							<tr>
-								<td colspan={onReview ? 6 : 5} class="px-4 py-12 text-center">
-									<p class="text-[0.9375rem] font-medium">{admin.register.empty}</p>
-									<p class="mt-1 text-[0.875rem] text-ink-muted">{admin.register.emptyBody}</p>
-									{#if filtered}
-										<button
-											type="button"
-											onclick={clear}
-											class="mt-4 rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
-										>
-											{admin.register.clear}
-										</button>
-									{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</div>
-
-		{#if selected}
-			<aside class="xl:sticky xl:top-20">
-				<button
-					type="button"
-					onclick={() => (selectedId = '')}
-					class="mb-3 flex items-center gap-1.5 text-[0.875rem] text-ink-muted transition-colors duration-150 hover:text-ink"
-				>
-					<Icon name="close" size="0.9rem" />
-					{admin.register.close}
-				</button>
-				<Applicant user={selected.user} profile={selected.profile} />
-			</aside>
-		{/if}
+								{profile?.name || admin.applicant.noName}
+							</button>
+							<span class="block text-[0.78125rem] text-ink-muted">{person.user.email}</span>
+						</td>
+						<td class="{cell} hidden md:table-cell">
+							{placeOf(person) || admin.applicant.fallbackMissing}
+						</td>
+						<td class="{cell} hidden max-w-[18rem] lg:table-cell">
+							{profile?.degree_raw || admin.applicant.fallbackMissing}
+							{#if profile?.degree_field}
+								<span
+									class="mt-0.5 block w-fit rounded-full bg-teal-700/[0.08] px-2 py-px text-[0.71875rem] text-teal-700"
+									title={admin.record.fieldHint}
+								>
+									{admin.fields[profile.degree_field]}
+								</span>
+							{/if}
+						</td>
+						<td class="{cell} hidden text-ink-muted tabular-nums lg:table-cell">
+							{profile?.study_year || admin.applicant.fallbackMissing}
+						</td>
+						<td class="{cell} hidden md:table-cell">
+							{#if person.team}
+								{person.team.name}
+							{:else}
+								<span class="text-ink-muted">
+									{situation(person) === 'SOLO'
+										? admin.register.solo
+										: admin.applicant.fallbackMissing}
+								</span>
+							{/if}
+						</td>
+						<td class={cell}><StatusPill status={standingOf(person)} size="sm" /></td>
+						<td class="{cell} whitespace-nowrap"><VoteTally votes={person.votes} /></td>
+						<td class="{cell} hidden whitespace-nowrap text-ink-muted tabular-nums xl:table-cell">
+							{submittedOn(person.user) || admin.applicant.fallbackMissing}
+						</td>
+					</tr>
+				{:else}
+					<tr>
+						<td colspan="8" class="px-4 py-12 text-center">
+							<p class="text-[0.9375rem] text-ink-muted">{admin.register.empty}</p>
+							{#if filtered}
+								<button
+									type="button"
+									onclick={clear}
+									class="mt-3 rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
+								>
+									{admin.register.clear}
+								</button>
+							{/if}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
 	</div>
-{/if}
+</div>

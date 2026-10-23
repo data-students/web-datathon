@@ -118,8 +118,8 @@ A més, si considereu que el tractament de les vostres dades personals infringei
 
 ## 9. AVÍS PER A MENORS
 
-Per participar a la Datathon FME cal tenir com a mínim 18 anys. El formulari d'inscripció comprova la data de naixement i no admet les sol·licituds de persones menors d'edat, de manera que AED no tracta dades de menors de 18 anys per a la participació a l'esdeveniment.
+Per participar a la Datathon FME cal tenir com a mínim 16 anys. El formulari d'inscripció comprova la data de naixement i no admet les sol·licituds de persones menors de 16 anys, de manera que AED no tracta dades de menors de 16 anys per a la participació a l'esdeveniment.
 
-Si sou menors de 18 anys i voleu navegar per aquest lloc web, us recomanem que informeu els vostres pares o tutors legals abans de fer-ho, perquè us expliquin les implicacions dels nostres [Termes i Condicions](/condicions) i, específicament, de la Política de Privacitat continguda en aquest document.
+Si teniu 16 o 17 anys, podeu consentir vosaltres mateixos el tractament de les vostres dades personals, d'acord amb l'article 7 de la Llei Orgànica 3/2018, de protecció de dades personals i garantia dels drets digitals. Tot i així, us recomanem que informeu els vostres pares o tutors legals abans d'inscriure-us, perquè us expliquin les implicacions dels nostres [Termes i Condicions](/condicions) i, específicament, de la Política de Privacitat continguda en aquest document.
 
-**Última revisió:** 22 de setembre de 2026.
+**Última revisió:** 23 de setembre de 2026.

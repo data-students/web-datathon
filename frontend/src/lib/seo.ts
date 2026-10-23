@@ -29,12 +29,16 @@ const PUBLIC_ROUTES = ['/', ...Object.values(POLICY_ROUTES)];
  * also a prefix — `/admin` covers `/admin/review`, `/challenges` covers
  * `/challenges/{id}`.
  */
+// A Set, because `/dashboard` is both a door of its own and a nav entry, and
+// every duplicate here is a duplicate line in robots.txt and _redirects.
 const PRIVATE_ROUTES = [
-	'/login',
-	'/admin-login',
-	'/admin',
-	'/dashboard',
-	...participantNav.map((item) => item.href)
+	...new Set([
+		'/login',
+		'/admin-login',
+		'/admin',
+		'/dashboard',
+		...participantNav.map((item) => item.href)
+	])
 ];
 
 /**

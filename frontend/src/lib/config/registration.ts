@@ -48,7 +48,7 @@ const SCHOOL_LEVELS: readonly string[] = [
  * The minimum age, mirrored from `minimumAge` in extensions/application.go for
  * the year picker alone — the server is what refuses an under-age applicant.
  */
-export const MINIMUM_AGE = 18;
+export const MINIMUM_AGE = 16;
 
 /** The value that pairs a select with its free-text "please specify" field. */
 export const OPTION_OTHER = 'OTHER';
@@ -294,6 +294,31 @@ export const registrationForm: readonly FormSection[] = [
 		]
 	}
 ];
+
+/**
+ * The registration wizard, step by step.
+ *
+ * Every step but one is a section of the form. The team step is not: friends
+ * apply together, so forming a team is part of applying, but a team is not an
+ * answer on the profile — it is the same team panel the team screen shows, and
+ * nothing on it is required to send the application. Consents are not a step
+ * of their own; they close the last one.
+ */
+export const TEAM_STEP = 'team';
+
+export interface WizardStep {
+	/** Copy key: `t.portal.form.sections[id]`. */
+	id: string;
+	/** The form section it asks, or null for the team step. */
+	section: FormSection | null;
+}
+
+const WIZARD_ORDER = ['personal', 'academic', 'experience', TEAM_STEP, 'logistics'] as const;
+
+export const wizardSteps: readonly WizardStep[] = WIZARD_ORDER.map((id) => ({
+	id,
+	section: registrationForm.find((section) => section.id === id) ?? null
+}));
 
 /** Every field in the form, flattened — handy for loading and saving. */
 export const registrationFields: readonly FormField[] = registrationForm.flatMap(

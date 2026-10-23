@@ -23,16 +23,6 @@ class ParticipantState {
 	loading = $state(true);
 	error = $state('');
 
-	/**
-	 * Set by the form the moment it sends the application, read once by the
-	 * verification screen and cleared there.
-	 *
-	 * A route change is not a confirmation. Somebody who has just spent ten
-	 * minutes on a form and pressed a button has to be told, in words, that it
-	 * arrived — and "being verified" is the state afterwards, not the news.
-	 */
-	justSubmitted = $state(false);
-
 	/** The id the current data belongs to, so a re-login cannot show stale rows. */
 	#loadedFor: string | null = null;
 
@@ -129,7 +119,6 @@ class ParticipantState {
 		this.profile = null;
 		this.team = null;
 		this.error = '';
-		this.justSubmitted = false;
 		this.loading = false;
 		this.#loadedFor = null;
 	}

@@ -9,6 +9,8 @@
 #   set -a && . ./.env && set +a && ./scripts/smoke.sh
 #
 # The seeded draft account is reset as it goes, so this can be run repeatedly.
+# Run it with REGISTRATION_WAITLIST off: the review checks need a submitted
+# form to land in the queue, not on the waitlist.
 
 set -u
 
@@ -70,10 +72,22 @@ PROFILE_ID=$(curl -s -m 15 "$PB/api/collections/profiles/records?filter=uid='$US
 # --- reset to a blank DRAFT application ------------------------------------
 PENDING_ID=$(curl -s -m 15 "$PB/api/collections/users/records?filter=email='pending@datathon.test'" \
 	-H "Authorization: $SU" | json 'd["items"][0]["id"]')
+
+# forget_votes: clear every vote cast on the two accounts this script moves.
+forget_votes() {
+	for VOTE_ID in $(curl -s -m 15 "$PB/api/collections/review_votes/records?perPage=500&filter=applicant='$USER_ID'||applicant='$PENDING_ID'" \
+		-H "Authorization: $SU" | json '" ".join(v["id"] for v in d["items"])'); do
+		curl -s -m 15 -X DELETE "$PB/api/collections/review_votes/records/$VOTE_ID" -H "Authorization: $SU" -o /dev/null
+	done
+}
 curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d '{"status":"PENDING"}' -o /dev/null
 curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d '{"status":"DRAFT"}' -o /dev/null
+# The mail checks ask "has this been sent?", which a previous run would answer.
+curl -s -m 15 -X DELETE "$MAIL/api/v1/messages" -o /dev/null
+# Votes from a previous run would still be counted against the fresh application.
+forget_votes
 curl -s -m 15 -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $SU" \
 	-H 'Content-Type: application/json' -d '{
 		"name":"","birthdate":"","gender":"","country":"","city":"","study_level":"",
@@ -107,7 +121,7 @@ check "applicant cannot PATCH their own status to PENDING either" 403 \
 	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
 		-H 'Content-Type: application/json' -d '{"status":"PENDING"}')"
 
-check "under-18 birthdate is refused" 400 \
+check "under-16 birthdate is refused" 400 \
 	"$(code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
 		-H 'Content-Type: application/json' -d '{"birthdate":"2011-05-01 00:00:00.000Z"}')"
 
@@ -166,6 +180,23 @@ check "a complete application submits" 200 \
 check "an application cannot be submitted twice" 400 \
 	"$(code -X POST "$PB/api/applications/submit" -H "Authorization: $TOKEN")"
 
+check "submitting stamps the time it happened" yes \
+	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" |
+		json '"yes" if d["submitted_at"] else "no"')"
+
+# The queue is ordered by it, so writing it would be a way to the front.
+check "a participant cannot move their own submission time" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"submitted_at":"2020-01-01 00:00:00.000Z"}')"
+
+# The form is also the profile editor, so a sent application must not be able to
+# untick the consents it was sent with (keepSubmittedConsents).
+code -X PATCH "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" \
+	-H 'Content-Type: application/json' -d '{"privacy_accepted_at":"","consent_catering":false}' >/dev/null
+check "a sent application keeps its privacy acceptance" yes \
+	"$(curl -s -m 15 "$PB/api/collections/profiles/records/$PROFILE_ID" -H "Authorization: $TOKEN" |
+		json '"yes" if d["privacy_accepted_at"] and d["privacy_version"] else "no"')"
+
 # mailed <address> <subject fragment> -> "yes" when mailpit holds such a message.
 # Both go through the environment: a subject like "You're in" would otherwise
 # end the quoted string it is spliced into.
@@ -189,53 +220,90 @@ check "staff cannot PATCH a participant directly" 404 \
 	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $STAFF" \
 		-H 'Content-Type: application/json' -d '{"status":"VERIFIED"}')"
 
-check "a participant cannot use the review endpoint" 403 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $TOKEN" \
-		-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}')"
+# vote <applicant id> <vote> [token] -> HTTP code. An empty vote takes it back.
+vote() { code -X POST "$PB/api/applications/$1/vote" -H "Authorization: ${3:-$STAFF}" \
+	-H 'Content-Type: application/json' -d "{\"vote\":\"$2\"}"; }
+status_of() { curl -s -m 15 "$PB/api/collections/users/records/$1" -H "Authorization: $SU" | json 'd["status"]'; }
 
-check "an invalid decision is refused" 400 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"NONSENSE"}')"
+check "a participant cannot vote" 403 "$(vote "$USER_ID" FOR "$TOKEN")"
+check "an invalid vote is refused" 400 "$(vote "$USER_ID" NONSENSE)"
+check "a status is not a vote" 400 "$(vote "$USER_ID" VERIFIED)"
 
-# A decision is no longer sent when it is made: it parks, and only the dispatch
-# may write a terminal status.
-check "a terminal status is not a decision" 400 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"VERIFIED"}')"
+# Votes are written by the endpoint alone, because it moves the pool with them.
+check "votes cannot be written directly, even by staff" 403 \
+	"$(code -X POST "$PB/api/collections/review_votes/records" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d "{\"applicant\":\"$USER_ID\",\"vote\":\"FOR\"}")"
 
-check "sending an application back for changes is gone" 400 \
-	"$(code -X POST "$PB/api/applications/$PENDING_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"DRAFT"}')"
+check "a participant cannot read the votes" 0 \
+	"$(curl -s -m 15 "$PB/api/collections/review_votes/records" -H "Authorization: $TOKEN" | json 'd["totalItems"]')"
 
-check "staff park an acceptance" 200 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}')"
+check "staff vote for" 200 "$(vote "$USER_ID" FOR)"
+check "the vote comes back counted" "1 0 FOR" "$(json "' '.join(str(d[k]) for k in ('for', 'against', 'vote'))" </tmp/smoke-body.json)"
+check "a lone vote for parks an acceptance" ACCEPTED "$(status_of "$USER_ID")"
+check "nothing is mailed while a decision is parked" no "$(mailed draft@datathon.test "tens plaça")"
 
-check "a parked decision is not yet verified" ACCEPTED \
-	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"
+# A vote is its caster's to change until the batch goes out.
+check "a vote can carry a note" "strong motivation" \
+	"$(code -X POST "$PB/api/applications/$USER_ID/vote" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"vote":"FOR","note":"  strong motivation "}' >/dev/null; json 'd["note"]' </tmp/smoke-body.json)"
+check "a vote can be changed" 200 "$(vote "$USER_ID" AGAINST)"
+check "changing the vote keeps its note" "strong motivation" "$(json 'd["note"]' </tmp/smoke-body.json)"
+check "a lone vote against parks a refusal" DECLINED "$(status_of "$USER_ID")"
+check "a vote can be taken back" 200 "$(vote "$USER_ID" "")"
+check "with no votes left the application is back in the queue" PENDING "$(status_of "$USER_ID")"
 
-check "nothing is mailed while a decision is parked" no "$(mailed draft@datathon.test "You're in")"
-
-# Parking is reversible. That is the whole point of the pool.
-check "a parked decision can be changed" 200 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}')"
-
-check "a parked decision can go back to the queue" 200 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"PENDING"}')"
+# The waitlist (waitlist.go). The switch itself is the environment's, so this
+# reads it rather than flipping it, and parks the applicant there by hand.
+check "anyone can ask whether registration has gone to the waitlist" 200 "$(code "$PB/api/registration")"
+check "the answer is a yes or a no, never a count" '["waitlist"] bool' \
+	"$(json '"%s %s" % (json.dumps(sorted(d)), type(d["waitlist"]).__name__)' </tmp/smoke-body.json)"
+check "only a waitlisted application can be admitted" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $STAFF")"
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"WAITLIST"}' -o /dev/null
+check "a waitlisted application cannot be voted on" 400 "$(vote "$USER_ID" FOR)"
+check "a participant cannot admit themselves" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $TOKEN")"
+check "staff admit an application from the waitlist" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/admit" -H "Authorization: $STAFF")"
+check "an admitted application joins the queue" PENDING "$(status_of "$USER_ID")"
 
 # Park one of each, then send the batch.
-code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-	-H 'Content-Type: application/json' -d '{"decision":"ACCEPTED"}' >/dev/null
-code -X POST "$PB/api/applications/$PENDING_ID/review" -H "Authorization: $STAFF" \
-	-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}' >/dev/null
+vote "$USER_ID" FOR >/dev/null
+vote "$PENDING_ID" AGAINST >/dev/null
 
 check "a participant cannot dispatch the pool" 403 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $TOKEN")"
 
-check "staff dispatch the pool" 200 \
+check "a dispatch must name its pile" 400 \
 	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF")"
+
+check "only a parked pile can be sent" 400 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"PENDING"}')"
+
+# A send runs in the background; wait_dispatch polls until it is done.
+wait_dispatch() {
+	for _ in $(seq 1 60); do
+		[ "$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json 'd and d["running"]')" = "False" ] && return
+		sleep 1
+	done
+}
+
+check "staff start sending the accepted pile" 202 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"ACCEPTED"}')"
+check "the send reports its size" 1 "$(json 'd["total"]' </tmp/smoke-body.json)"
+wait_dispatch
+
+check "sending one pile leaves the other parked" DECLINED "$(status_of "$PENDING_ID")"
+
+check "staff start sending the declined pile" 202 \
+	"$(code -X POST "$PB/api/applications/dispatch" -H "Authorization: $STAFF" \
+		-H 'Content-Type: application/json' -d '{"pile":"DECLINED"}')"
+wait_dispatch
+check "the finished send counts what went out" "1 0" \
+	"$(curl -s -m 15 "$PB/api/applications/dispatch" -H "Authorization: $STAFF" | json "f'{d[\"sent\"]} {d[\"failed\"]}'")"
 
 check "the acceptance became verified" VERIFIED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" | json 'd["status"]')"
@@ -243,15 +311,19 @@ check "the acceptance became verified" VERIFIED \
 check "the refusal became rejected" REJECTED \
 	"$(curl -s -m 15 "$PB/api/collections/users/records/$PENDING_ID" -H "Authorization: $SU" | json 'd["status"]')"
 
-check "a sent decision cannot be reviewed again" 400 \
-	"$(code -X POST "$PB/api/applications/$USER_ID/review" -H "Authorization: $STAFF" \
-		-H 'Content-Type: application/json' -d '{"decision":"DECLINED"}')"
+check "a sent decision cannot be sent again on its own" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $STAFF")"
+
+check "a participant cannot send a decision" 403 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/dispatch" -H "Authorization: $TOKEN")"
+
+check "a sent decision cannot be voted on again" 400 "$(vote "$USER_ID" AGAINST)"
 
 # The decision is only half of a review: the applicant has to hear about it, and
 # now hears exactly once, when the batch goes out.
 sleep 2
-check "an approved applicant is told they are in" yes "$(mailed draft@datathon.test "You're in")"
-check "a turned-down applicant hears too" yes "$(mailed pending@datathon.test "About your application")"
+check "an approved applicant is told they are in" yes "$(mailed draft@datathon.test "tens plaça")"
+check "a turned-down applicant hears too" yes "$(mailed pending@datathon.test "sobre la teva inscripció")"
 
 echo "ATTENDANCE"
 
@@ -337,9 +409,37 @@ curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$TEAM_ID" -H "Authori
 check "a stranger cannot rename or delete someone else's team" "Els Frikis" \
 	"$(curl -s -m 15 "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $SU" | json 'd["name"]')"
 
-check "an unverified participant cannot found a team" 400 \
-	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $OUTSIDER" \
-		-H 'Content-Type: application/json' -d "{\"name\":\"Early\",\"leader\":\"$OUTSIDER_ID\"}")"
+# Teams form alongside the application: the registration form has a team step,
+# so a draft may found one, and only somebody turned down may not. pending@ was
+# turned down above, so it is walked through the states by hand here and put back.
+set_status() { curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$OUTSIDER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d "{\"status\":\"$1\"}" -o /dev/null; }
+found_as_outsider() { code -X POST "$PB/api/collections/teams/records" -H "Authorization: $OUTSIDER" \
+	-H 'Content-Type: application/json' -d "{\"name\":\"Early\",\"leader\":\"$OUTSIDER_ID\"}"; }
+
+check "a turned-down applicant cannot found a team" 400 "$(found_as_outsider)"
+
+set_status DRAFT
+check "a draft can found a team while applying" 200 "$(found_as_outsider)"
+curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$(json 'd["id"]' < /tmp/smoke-body.json)" \
+	-H "Authorization: $SU" -o /dev/null
+
+set_status PENDING
+check "an applicant waiting on review can found a team" 200 "$(found_as_outsider)"
+EARLY_ID=$(json 'd["id"]' < /tmp/smoke-body.json)
+
+code "$PB/api/teams/mine/members" -H "Authorization: $OUTSIDER" > /dev/null
+check "the roster says a waiting applicant is pending" pending \
+	"$(json 'd["members"][0]["state"]' < /tmp/smoke-body.json)"
+
+# A parked decision must not reach the team before it reaches the applicant.
+set_status ACCEPTED
+code "$PB/api/teams/mine/members" -H "Authorization: $OUTSIDER" > /dev/null
+check "a parked acceptance still reads as pending in the roster" pending \
+	"$(json 'd["members"][0]["state"]' < /tmp/smoke-body.json)"
+
+curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$EARLY_ID" -H "Authorization: $SU" -o /dev/null
+set_status REJECTED
 
 check "a team cannot be founded with other people written in" 400 \
 	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
@@ -353,7 +453,7 @@ check "someone outside a team cannot list it or its code" 0 \
 check "staff still see every team" 1 \
 	"$(curl -s -m 15 "$PB/api/collections/teams/records" -H "Authorization: $STAFF" | json 'd["totalItems"]')"
 
-check "an unverified participant cannot join with a code" 403 \
+check "a turned-down applicant cannot join with a code" 403 \
 	"$(code -X POST "$PB/api/teams/join/$(json 'd["code"]' < /tmp/smoke-team.json)" -H "Authorization: $OUTSIDER")"
 
 check "a team cannot be founded on someone else's behalf" 400 \
@@ -407,6 +507,9 @@ check "a member reads their own team's roster" 200 \
 check "the roster holds the leader and the member" 2 \
 	"$(json 'len(d["members"])' < /tmp/smoke-body.json)"
 
+check "the roster reports each member's state" "verified verified" \
+	"$(json '" ".join(m["state"] for m in d["members"])' < /tmp/smoke-body.json)"
+
 # "none" rather than "" so the check cannot pass on a body that has no roster in
 # it at all: a 404 or a 500 answers ERR:KeyError, an empty list answers "empty",
 # and only a real roster with no email-shaped key in it answers "none".
@@ -454,10 +557,52 @@ check "the leader cannot write somebody into the team" 400 \
 	"$(code -X PATCH "$PB/api/collections/teams/records/$TEAM_ID" -H "Authorization: $VERIFIED" \
 		-H 'Content-Type: application/json' -d "{\"team_members\":[\"$USER_ID\"]}")"
 
+echo "REMINDER AND WITHDRAWAL"
+
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"status":"VERIFIED","reminded_at":""}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$VERIFIED_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"reminded_at":""}' -o /dev/null
+
+# The reminder only exists while REMINDER_ENABLED is on (reminder.go).
+if [ "$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF")" = 404 ]; then
+	echo "  SKIP  reminder checks: REMINDER_ENABLED is off"
+else
+	check "a participant cannot read the reminder counts" 403 \
+		"$(code "$PB/api/announcements/reminder" -H "Authorization: $TOKEN")"
+	check "a participant cannot send the reminder" 403 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $TOKEN")"
+	check "staff start the reminder" 202 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $STAFF")"
+	sleep 3
+	check "the reminder reaches somebody with a place" yes "$(mailed verified@datathon.test "ens veiem aviat")"
+	check "once sent, nobody with a place is left to remind" 0 \
+		"$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["pending"]' </tmp/smoke-body.json)"
+	check "sending again mails nobody twice" 0 \
+		"$(code -X POST "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["total"]' </tmp/smoke-body.json)"
+	sleep 1
+fi
+
+check "somebody with a place can give it up" 200 \
+	"$(code -X POST "$PB/api/applications/withdraw" -H "Authorization: $TOKEN")"
+check "giving it up is recorded" WITHDRAWN "$(status_of "$USER_ID")"
+check "a place cannot be given up twice" 400 \
+	"$(code -X POST "$PB/api/applications/withdraw" -H "Authorization: $TOKEN")"
+check "withdrawing is refused without an account" 401 \
+	"$(code -X POST "$PB/api/applications/withdraw")"
+check "somebody who withdrew cannot found a team" 400 \
+	"$(code -X POST "$PB/api/collections/teams/records" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d "{\"name\":\"Back again\",\"leader\":\"$USER_ID\"}")"
+sleep 2
+check "the person who withdrew is told" yes "$(mailed draft@datathon.test "has renunciat")"
+if [ -n "${CONTACT_EMAIL:-}" ]; then
+	check "the registrations inbox is told who left" yes "$(mailed "$CONTACT_EMAIL" "ha renunciat a la plaça")"
+fi
+
 # --- leave the stack as it was found ----------------------------------------
 #
 # The seeded accounts are named after the state they exist to demonstrate, and
-# this run moved two of them on: draft@ was approved, pending@ was sent back.
+# this run moved two of them on: draft@ was approved, pending@ was turned down.
 # Someone walking through the app by hand right after a smoke run should find
 # them where the docs say they are, so they go back. (Restarting the backend
 # does the same thing — see applyDevelopmentAccess in bootstrap.go.)
@@ -465,6 +610,14 @@ for pair in "$USER_ID:DRAFT" "$PENDING_ID:PENDING"; do
 	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/${pair%:*}" -H "Authorization: $SU" \
 		-H 'Content-Type: application/json' -d "{\"status\":\"${pair#*:}\"}" -o /dev/null
 done
+# A draft has not been submitted, so it has no submission time either, and
+# nobody seeded has had the reminder.
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"submitted_at":"","reminded_at":""}' -o /dev/null
+curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$VERIFIED_ID" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' -d '{"reminded_at":""}' -o /dev/null
+# Their votes go too, or pending@ would sit in the queue with a vote against.
+forget_votes
 
 for record in $(curl -s -m 15 "$PB/api/collections/teams/records?perPage=200" \
 	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do

@@ -52,7 +52,14 @@ export const ca = {
 	// leads to Instagram, where the opening will be announced.
 	registration: {
 		soon: 'Inscripcions aviat',
-		soonHint: '(obre Instagram en una pestanya nova)'
+		soonHint: '(obre Instagram en una pestanya nova)',
+		// Never the figure: the count is ours, the urgency is theirs.
+		fewLeft: 'Queden poques places',
+		fewLeftNudge: "Inscriu-te abans que s'esgotin",
+		// Once the backend has gone to the waitlist (REGISTRATION_WAITLIST).
+		waitlist: 'Places esgotades',
+		waitlistNudge: "Apunta't a la llista d'espera",
+		dismiss: "Amaga l'avís"
 	},
 
 	hero: {
@@ -79,7 +86,7 @@ export const ca = {
 	// The comp shows the 2025 logo wall with no label. The 2026 roster is not
 	// closed, so the label says which edition these companies backed.
 	sponsors: {
-		label: 'Ens van fer costat el 2025',
+		label: 'Alguns dels nostres col·laboradors',
 		alt: (name: string) => `Logotip de ${name}`
 	},
 
@@ -264,17 +271,14 @@ export const ca = {
 		account: {
 			verified: 'COMPTE VERIFICAT', // FIXED: comp reads "CONTA VERIFICADA"
 			unverified: 'COMPTE NO VERIFICAT',
-			rejected: 'SOL·LICITUD NO ACCEPTADA'
+			rejected: 'SOL·LICITUD NO ACCEPTADA',
+			withdrawn: 'PLAÇA ALLIBERADA'
 		},
 
 		greeting: (name: string) => `Hola ${name}!`,
 		greetingAnonymous: 'Hola!',
 		teamLine: (name: string) => `EQUIP: ${name}`,
 
-		sent: {
-			title: 'Sol·licitud enviada',
-			body: "Ja la tenim. T'escriurem per correu quan l'haguem revisada."
-		},
 		/** The five steps of the competition, in order. */
 		phases: {
 			label: 'PROCÉS DE LA COMPETICIÓ',
@@ -283,6 +287,12 @@ export const ca = {
 				// The comp said "crear el teu perfil", which hid that somebody reads it.
 				statement: "Tot comença aquí: explica'ns qui ets i envia'ns la sol·licitud!",
 				step: 'Envia la teva sol·licitud'
+			},
+			// Not a step of its own: it stands where REVIEW does, with other words.
+			WAITLIST: {
+				statement:
+					"Les places s'han esgotat, però ja ets a la llista d'espera. Si se n'allibera alguna, t'escriurem.",
+				step: "A la llista d'espera"
 			},
 			REVIEW: {
 				statement: "L'equip està revisant la teva sol·licitud. Vols editar el perfil mentrestant?", // FIXED: "esta revisant … mentres tant"
@@ -301,6 +311,19 @@ export const ca = {
 				statement: 'Preparats... Llestos... Ja!',
 				step: 'Comença el repte'
 			}
+		},
+
+		/** Giving up a place. Final, so it asks once before it goes. */
+		withdraw: {
+			ask: 'Ja no pots venir?',
+			link: 'Renuncia a la plaça',
+			title: 'Segur que vols renunciar a la plaça?',
+			body: "No hi ha marxa enrere: sortiràs del teu equip i la plaça passarà a algú de la llista d'espera. Gràcies per avisar-nos!",
+			confirm: 'Sí, renuncio a la plaça',
+			cancel: 'Millor no',
+			busy: 'Renunciant…',
+			failed: 'No hem pogut registrar la renúncia. Torna-ho a provar o escriu-nos a {email}.',
+			done: "Has renunciat a la plaça. Gràcies per avisar-nos: algú de la llista d'espera la podrà aprofitar."
 		},
 
 		actions: {
@@ -340,9 +363,14 @@ export const ca = {
 			title: 'Perfil',
 			createTitle: "Sol·licitud d'inscripció",
 			stepOf: (n: number, total: number) => `Pas ${n} de ${total}`,
+			teamIntro:
+				"Veniu en grup? Crea l'equip i passa el codi als teus companys, o uneix-te al seu amb el codi que et donin. És opcional: també ho pots fer més endavant des de la pàgina Equip.",
 			back: 'Enrere',
 			next: 'Següent',
 			submit: 'Enviar la sol·licitud',
+			submitWaitlist: "Apuntar-me a la llista d'espera",
+			waitlistNotice:
+				"Les places s'han esgotat. Si envies la sol·licitud ara, entraràs a la llista d'espera: si algú deixa la seva plaça, revisarem la teva com qualsevol altra.",
 			save: 'Desar els canvis',
 			saving: 'Desant…',
 			saved: 'Canvis desats',
@@ -354,6 +382,10 @@ export const ca = {
 
 		team: {
 			title: 'Equip',
+			// Veure qui ve amb qui ajuda, però no és una promesa: cada sol·licitud
+			// es decideix per separat.
+			groupsNote:
+				'Intentarem que els equips entrin sencers, però no ho podem garantir: revisem cada sol·licitud per separat.',
 			status: {
 				title: "Estat de l'equip",
 				none: 'Actualment no formes part de cap equip',
@@ -367,8 +399,11 @@ export const ca = {
 				inTeam: "Ja formes part d'un equip. Surt-ne primer si vols una altra opció.",
 				// Per a qui lidera, "sortir" vol dir desfer l'equip i treure'n tothom.
 				// El missatge ho diu, perquè el botó que ho fa és a l'altra targeta.
+				withdrawn: 'Has renunciat a la plaça, així que ja no pots formar part de cap equip.',
 				leading: "Lideres un equip. L'has de desfer abans de triar una altra opció.",
-				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció."
+				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció.",
+				rejected:
+					"Aquesta vegada no t'hem pogut oferir plaça, així que no pots formar ni unir-te a cap equip."
 			},
 			create: {
 				title: 'Crear equip',
@@ -408,14 +443,13 @@ export const ca = {
 				seats: (taken: number, total: number) => `${taken} de ${total} places ocupades`,
 				you: 'Tu',
 				free: 'Plaça lliure',
-				// El comp anomena una persona i compta la resta: "Pipupi i 2 persones
-				// mes". El nom és el de qui lidera l'equip, o "Tu" si ets tu.
-				roster: (name: string, others: number) =>
-					others === 0
-						? name
-						: others === 1
-							? `${name} i 1 persona més`
-							: `${name} i ${others} persones més`,
+				// Una sol·licitud aprovada però no enviada es llegeix com a pendent:
+				// l'equip no ho sap abans que la persona.
+				states: {
+					verified: 'Plaça confirmada',
+					pending: 'Pendent de revisió',
+					rejected: 'Sense plaça'
+				},
 				// Qui s'ha unit amb el codi però encara no ha omplert el formulari no
 				// té nom que ensenyar. No es cau al correu.
 				unnamed: 'Membre pendent de registre',
@@ -459,8 +493,13 @@ export const ca = {
 				academic: 'Perfil acadèmic',
 				experience: 'Experiència i enllaços',
 				logistics: 'Preferències i logística',
+				team: 'Equip',
 				consents: 'Consentiments'
 			},
+
+			// Under a consent that was given when the application was sent.
+			consentLocked: (email: string) =>
+				`Ho vas acceptar en enviar la sol·licitud. Si vols retirar-ho, escriu-nos a ${email}.`,
 
 			fields: {
 				name: { label: 'Nom i cognoms' },
@@ -606,6 +645,7 @@ export const ca = {
 			withProvider: (name: string) => `Entra amb ${name}`,
 			unreachable: 'No hem pogut contactar amb el servidor.',
 			failed: 'No hem pogut completar l’accés. Torna-ho a provar.',
+			closed: "Has tancat la finestra abans d'acabar. Torna-ho a provar quan vulguis.",
 			wrongPassword: 'El correu o la contrasenya no són correctes.',
 			// Password login is open only while PB_DEV_SEED is on, and the server is
 			// what says so. Labelling it keeps nobody guessing why it is here.
