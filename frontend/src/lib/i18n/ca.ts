@@ -681,6 +681,10 @@ export const ca = {
 				needsTalk: 'Et falta una xerrada: sense cap, no pots recollir premi.'
 			},
 			mapTitle: "Desbloqueja l'Eixample",
+			slogan: {
+				lead: 'Aconsegueix premis participant a les activitats!',
+				steps: 'Escaneja · Participa · Desbloqueja · Guanya.'
+			},
 			map: "Mapa de missions de l'Eixample",
 			tileLabel: (code: string, name: string, state: string) => `Missió ${code}: ${name}, ${state}`,
 			listTitle: 'Totes les missions',

@@ -184,6 +184,8 @@
 	</Card>
 
 	<Card title={m.mapTitle}>
+		<p class="measure text-pretty text-graphite">{m.slogan.lead}</p>
+		<p class="kicker mt-2 text-slate">{m.slogan.steps}</p>
 		<EixampleMap {missions} {done} {now} {selectedId} onselect={open} />
 
 		<h3 class="kicker mt-9 text-slate">{m.listTitle}</h3>
