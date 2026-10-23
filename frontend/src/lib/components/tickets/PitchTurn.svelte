@@ -169,8 +169,8 @@
 				{#if turn.estimatedAt && turn.ahead > 0}
 					<div>
 						<dt class="kicker text-slate">{p.expected}</dt>
-						<dd class="mt-1.5 text-[1.05rem] text-graphite">
-							{time(turn.estimatedAt)}
+						<dd class="mt-1.5 text-[1.05rem] text-graphite first-letter:uppercase">
+							{day(turn.estimatedAt)}, {time(turn.estimatedAt)}
 							<span class="block text-[0.875rem] {turn.onTime ? 'text-slate' : 'text-graphite'}">
 								{turn.onTime ? p.onTime : p.late(lateBy(turn))}
 							</span>

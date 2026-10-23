@@ -228,9 +228,9 @@
 	const field =
 		'rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.9375rem] text-ink focus:border-ink/40';
 	const button =
-		'h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
 	const primary =
-		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
 
 	const statusTone: Record<string, string> = {
 		booked: 'text-ink',
@@ -264,7 +264,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{a.refresh}
 		</button>
@@ -345,7 +345,13 @@
 					{@const noShows = tickets.filter((t) => t.status === 'no_show').length}
 					{@const running = Date.parse(slot.startsAt) <= now && now < Date.parse(slot.endsAt)}
 					{@const shown = tickets.filter((t) => matches(t.name))}
-					<li class="py-4">
+					<!-- The running slot is the one asked about at the door: it has to be
+					     findable in a long list at a glance, not only by its pill. -->
+					<li
+						class="py-4 {running
+							? '-mx-3 rounded-md bg-teal-700/5 px-3 ring-1 ring-teal-700/30'
+							: ''}"
+					>
 						<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 							<p class="min-w-[9rem] font-medium tabular-nums">
 								{day(slot.startsAt)}

@@ -125,9 +125,9 @@
 	const field =
 		'rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.9375rem] text-ink focus:border-ink/40';
 	const button =
-		'h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
 	const primary =
-		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
 </script>
 
 {#snippet reasonField(id: string)}
@@ -140,7 +140,7 @@
 
 {#snippet killsField(label: string, value?: number)}
 	<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-		<span class="sr-only sm:not-sr-only">{s.kills}</span>
+		<span>{s.kills}</span>
 		<input
 			name="kills"
 			type="number"
@@ -151,7 +151,7 @@
 			required
 			{value}
 			aria-label={label}
-			class="{field} h-10 w-24 tabular-nums"
+			class="{field} h-11 w-24 sm:h-10 tabular-nums"
 		/>
 	</label>
 {/snippet}
@@ -249,7 +249,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{a.refresh}
 		</button>

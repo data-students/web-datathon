@@ -375,9 +375,9 @@
 	const field =
 		'rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-[0.9375rem] text-ink focus:border-ink/40';
 	const button =
-		'h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
 	const primary =
-		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
+		'h-11 sm:h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
 
 	const sideName = (id: string | null) =>
 		schedule?.sides.find((s) => s.id === id)?.name ?? id ?? '';
@@ -439,7 +439,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{a.refresh}
 		</button>
@@ -668,7 +668,7 @@
 								</h2>
 								<a
 									href="/admin/tickets/pitch/scan?jury={jury.number}"
-									class="inline-flex h-10 items-center gap-2 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised"
+									class="inline-flex h-11 sm:h-10 items-center gap-2 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised"
 								>
 									<Icon name="camera" size="1rem" />
 									{p.queue.scanner}
@@ -831,7 +831,7 @@
 
 							{#if schedule.published && schedule.rounds}
 								<details class="mt-4 border-t border-border-subtle pt-4">
-									<summary class="cursor-pointer text-[0.875rem] font-medium">
+									<summary class="cursor-pointer py-3 text-[0.875rem] font-medium">
 										{p.queue.second.title}
 									</summary>
 									<p class="mt-2 text-[0.8125rem] text-pretty text-ink-muted">
@@ -917,7 +917,7 @@
 									type="button"
 									onclick={() => removeJury(jury.number)}
 									aria-label="{p.juries.remove}: {jury.label || `#${jury.number}`}"
-									class={button}
+									class="{button} text-danger"
 								>
 									{p.juries.remove}
 								</button>
