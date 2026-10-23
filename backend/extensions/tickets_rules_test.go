@@ -613,7 +613,7 @@ func TestPitchTurnEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Cada membre que presenti"} {
+	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Cadascú que presenti"} {
 		if !bytes.Contains([]byte(html), []byte(want)) && !bytes.Contains([]byte(html), []byte(strings.ReplaceAll(want, "'", "&#39;"))) {
 			t.Errorf("published email misses %q", want)
 		}
