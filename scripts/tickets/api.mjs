@@ -157,8 +157,18 @@ check('no presenter to pick any more', (await call('POST', '/api/tickets/pitch/p
 check('pitch/me shows the team challenge, open', r.json.challenge?.open === true && r.json.challenge.current === 'chal00000000001' && r.json.challenge.options.length === 3, j(r.json.challenge));
 await new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown since its VR turn
 r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'chal00000000002' }, teamToken(0, 1));
-check('a member who is not the leader changes it', r.json?.challenge?.current === 'chal00000000002', j(r));
+check('a chosen challenge is fixed: choosing another -> challenge-locked', r.json?.code === 'challenge-locked', j(r));
+r = await call('PATCH', '/api/collections/teams/records/team00000000000', { challenge: 'chal00000000002' }, teamToken(0));
+check('nor the leader on the team record, while open', r.status === 403, j(r));
+// A team with none (staff cleared it) chooses once, any member.
+await call('PATCH', '/api/collections/teams/records/team00000000000', { challenge: '' }, su);
 await new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown
+r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'chal00000000002' }, teamToken(0, 1));
+check('a member who is not the leader chooses it', r.json?.challenge?.current === 'chal00000000002', j(r));
+await new Promise((ok) => setTimeout(ok, 2100));
+r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'chal00000000003' }, teamToken(0, 1));
+check('and then it is fixed -> challenge-locked', r.json?.code === 'challenge-locked', j(r));
+await new Promise((ok) => setTimeout(ok, 2100));
 r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'nope' }, teamToken(0, 1));
 check('an unknown challenge -> not-found', r.json?.code === 'not-found', j(r));
 check('a switch without reason -> reason-required',
@@ -187,6 +197,9 @@ check('staff open the sign-up', r.json?.ok === true, j(r));
 await wait();
 r = await call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(0, 2));
 check('any member signs the team up, and the card names who', r.json?.registration?.registered === true && r.json.registration.by === 'u002@datathon.test', j(r.json?.registration));
+await wait();
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, challenge: 'chal00000000002' }, teamToken(0, 1));
+check('the ticket cannot change the challenge -> challenge-locked', r.json?.code === 'challenge-locked', j(r));
 r = await call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(0, 0));
 check('another member signing up again changes nothing', r.json?.registration?.registered === true, j(r.json?.registration));
 await wait();

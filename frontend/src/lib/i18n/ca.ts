@@ -902,13 +902,11 @@ export const ca = {
 				challenge: {
 					heading: 'El vostre challenge',
 					intro:
-						"Trieu el challenge en què participeu: decideix el jurat i la sala on presentareu. El pot canviar qualsevol de l'equip.",
-					until: (when: string) => `Es pot canviar fins ${when}.`,
-					yours: 'El vostre',
+						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar qualsevol de l'equip, i un cop triat ja no es canvia.",
+					until: (when: string) => `Teniu fins ${when}.`,
 					choose: 'Tria',
-					saved: 'Desat.',
-					closed: "Ja no es pot canviar. Si hi ha un error, parleu amb l'organització.",
-					closedNow: "Ja s'ha tancat: no es pot canviar. Parleu amb l'organització.",
+					closedNow: "Ja s'ha tancat. Parleu amb l'organització.",
+					locked: "Algú de l'equip ja l'ha triat. Ara veus quin és.",
 					noneClosed:
 						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
 				},
@@ -925,6 +923,8 @@ export const ca = {
 					closedOut:
 						"La inscripció s'ha tancat i no us vau inscriure: no presenteu. Si és un error, parleu amb l'organització.",
 					noChallenge: 'Primer heu de tenir un challenge.',
+					challenge: 'Challenge',
+					challengeFixed: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat: no es pot canviar.",
 					// With the side rounds on (docs/PLAN_DIA_D_V2.md): the same window, asking more.
 					ticket: {
@@ -932,7 +932,7 @@ export const ca = {
 						intro:
 							"Demaneu el tiquet per presentar: qui no en té no presenta. El pot demanar i canviar qualsevol de l'equip fins al tancament.",
 						side: 'Side challenge',
-						sideHint: 'Només us en podeu presentar a una.',
+						sideHint: 'Opcional. Com a molt, una.',
 						sideNone: 'Cap',
 						sponsor:
 							"Creieu que el jurat dels sponsors hauria de veure la vostra presentació? Si és així, marqueu-ho. El jurat de l'AED us veurà igualment i, si la troba molt bona, us pot fer pujar.",

@@ -34,6 +34,7 @@ import type {
 import {
 	CHALLENGE_CLOSE,
 	challengeFollowJury,
+	challengeLocked,
 	REGISTRATION_CLOSE,
 	REGISTRATION_OPEN,
 	PITCH_ALERT_MINUTES,
@@ -538,6 +539,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 		if (!challengeOpen(now())) throw new TicketsError('challenge-closed');
 		if (!challenges.has(challenge)) throw new TicketsError('not-found');
 		if (team.challenge === challenge) return pitchView();
+		if (challengeLocked(team.challenge, challenge)) throw new TicketsError('challenge-locked');
 		const before = team.challenge;
 		team.challenge = challenge;
 		record({
@@ -549,6 +551,16 @@ export function createTicketsMock(options: MockOptions = {}) {
 		});
 		followChallenge(team.id, before);
 		return pitchView();
+	}
+
+	/** Staff change a team's challenge (the server: the team record, in the dashboard). */
+	function setTeamChallenge(teamId: string, challenge: string) {
+		const team = teamById(teamId);
+		if (!team) throw new TicketsError('not-found');
+		if (!challenges.has(challenge)) throw new TicketsError('not-found');
+		const before = team.challenge;
+		team.challenge = challenge;
+		followChallenge(teamId, before);
 	}
 
 	/**
@@ -583,6 +595,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 		const team = teamOf(MOCK_ME);
 		if (!team) throw new TicketsError('no-team');
 		if (!registrationOpen(now())) throw new TicketsError('registration-closed');
+		if (change.challenge !== undefined && change.challenge !== team.challenge) {
+			throw new TicketsError('challenge-locked');
+		}
 		if (
 			change.expect &&
 			requestChanged(change.expect, {
@@ -1197,6 +1212,11 @@ export function createTicketsMock(options: MockOptions = {}) {
 		unpublish() {
 			published = false;
 		},
+		/**
+		 * Staff change a team's challenge on the team record (on the server, the
+		 * PocketBase dashboard): its turn follows it, as on every save of a team.
+		 */
+		setTeamChallenge,
 		/**
 		 * The VR door, for the missions mock: what the gate says about this
 		 * person's ticket, and the ticket marked used once the visit records.

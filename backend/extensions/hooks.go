@@ -293,10 +293,11 @@ func checkTeamEdit(e *core.RecordRequestEvent, original *core.Record) error {
 		return nil
 	}
 
-	// With tickets on, the challenge has a deadline (tickets_challenge.go):
-	// after it, only staff change it, the leader included.
+	// With tickets on, the challenge has a deadline and, once chosen, is fixed
+	// (tickets_challenge.go): only staff change it, the leader included.
 	if ticketsEnabled() && e.Record.GetString("challenge") != original.GetString("challenge") &&
-		!challengePickOpen(e.App, time.Now()) {
+		(!challengePickOpen(e.App, time.Now()) ||
+			challengeLocked(original.GetString("challenge"), e.Record.GetString("challenge"))) {
 		return apis.NewForbiddenError("The challenge can no longer be changed", nil)
 	}
 

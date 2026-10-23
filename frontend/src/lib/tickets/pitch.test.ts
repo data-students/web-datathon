@@ -7,6 +7,7 @@ import {
 	ahead,
 	appendToQueue,
 	challengeFollowJury,
+	challengeLocked,
 	decidePitchScan,
 	due,
 	estimatedAt,
@@ -581,4 +582,11 @@ test('a team that changes challenge after the draw: its turn follows it to the n
 	);
 	assert.equal(challengeFollowJury(slot('a', 1, 2), juries, 'c9'), null, 'no jury hears it');
 	assert.equal(challengeFollowJury(undefined, juries, 'c2'), null, 'no turn yet');
+});
+
+test('a chosen challenge is fixed; choosing the same one is not a change', () => {
+	assert.equal(challengeLocked('', 'c1'), false);
+	assert.equal(challengeLocked('c1', 'c1'), false);
+	assert.equal(challengeLocked('c1', 'c2'), true);
+	assert.equal(challengeLocked('c1', ''), true);
 });

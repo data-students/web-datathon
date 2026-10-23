@@ -107,7 +107,7 @@ export interface PitchView {
 	extra: (PitchTurnView & { kind: ExtraKind })[];
 	/** Choosing the team's challenge (Saturday morning). Null without a team. */
 	challenge: {
-		/** Any member may change it while open; after, only staff. */
+		/** Any member may choose it while open and the team has none; after, only staff. */
 		open: boolean;
 		closesAt: string;
 		/** The team's challenge id, or null. */
@@ -141,6 +141,11 @@ export interface PitchRegisterChange {
 	request?: PitchRequest;
 	/** What this member's screen showed. Left out, the change applies as it always did. */
 	expect?: PitchRequestSeen;
+	/**
+	 * The ticket shows the team's challenge, fixed; the screens never send it.
+	 * Another one than the team's is refused with `challenge-locked`.
+	 */
+	challenge?: string;
 }
 
 export interface TicketsSource {
@@ -151,11 +156,14 @@ export interface TicketsSource {
 	vrOpenSlots(): Promise<VrOpenSlots>;
 	chooseVr(slot: string): Promise<VrChooseResult>;
 	pitch(): Promise<PitchView>;
-	/** Refused with `challenge-closed`, `no-team` or `not-found`. */
+	/**
+	 * Only while the team has no challenge: once chosen it is fixed. Refused
+	 * with `challenge-closed`, `challenge-locked`, `no-team` or `not-found`.
+	 */
 	pickChallenge(challenge: string): Promise<PitchView>;
 	/**
 	 * Asks for the team's ticket, changes its answers, or withdraws it. Refused
-	 * with `registration-closed`, `no-team`, `no-challenge`, `unknown-side`, or
+	 * with `registration-closed`, `no-team`, `no-challenge`, `challenge-locked`, `unknown-side`, or
 	 * `changed` when `expect` no longer matches.
 	 */
 	registerPitch(change: PitchRegisterChange): Promise<PitchView>;

@@ -3,14 +3,13 @@
 	 * The team's challenge, chosen on Saturday morning: it decides which jury,
 	 * and which room, the team presents to.
 	 *
-	 * Any member may change it until it closes — at lunch, or earlier if staff
-	 * close it. A tap saves it straight away, as picking a VR hour does: there is
-	 * nothing to hold, and the last choice stands. Closed, it only says what the
-	 * team has.
+	 * Only while the team has none: any member chooses it, once, until it
+	 * closes at lunch (or earlier, if staff close it). Once chosen it is fixed
+	 * and shown in the ticket (PitchSignup); only staff change it. A tap saves it
+	 * straight away, as picking a VR hour does.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { TicketsError, ticketsSource, type PitchView } from '$lib/tickets/source';
-	import Icon from '$lib/components/landing/Icon.svelte';
 
 	let {
 		challenge,
@@ -30,13 +29,18 @@
 		busy = id;
 		message = '';
 		try {
+			// Chosen: the card shows it in the ticket from now on.
 			onpicked(await ticketsSource.pickChallenge(id));
-			message = c.saved;
 		} catch (e) {
+			const code = e instanceof TicketsError ? e.code : '';
 			message =
-				e instanceof TicketsError && e.code === 'challenge-closed'
+				code === 'challenge-closed'
 					? c.closedNow
-					: t.portal.common.error;
+					: code === 'challenge-locked'
+						? c.locked
+						: t.portal.common.error;
+			// Another member chose first: show theirs.
+			if (code === 'challenge-locked') onpicked(await ticketsSource.pitch());
 		} finally {
 			busy = null;
 		}
@@ -51,7 +55,6 @@
 			minute: '2-digit'
 		})
 	);
-	const current = $derived(challenge.options.find((o) => o.id === challenge.current) ?? null);
 </script>
 
 <section aria-labelledby="pitch-challenge" class="flex flex-col gap-3">
@@ -67,36 +70,25 @@
 		</div>
 		<ul class="flex flex-col divide-y divide-slate/25" aria-label={c.heading}>
 			{#each challenge.options as option (option.id)}
-				{@const mine = option.id === challenge.current}
 				<li>
 					<button
 						type="button"
 						class="flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left
 							disabled:cursor-not-allowed"
-						disabled={mine || busy !== null}
-						aria-label={mine ? `${option.name}, ${c.yours}` : `${c.choose}: ${option.name}`}
+						disabled={busy !== null}
+						aria-label="{c.choose}: {option.name}"
 						onclick={() => pick(option.id)}
 					>
 						<span class="text-[0.9375rem] text-graphite">{option.name}</span>
-						{#if mine}
-							<span class="flex items-center gap-1.5 text-[0.875rem] font-medium text-graphite">
-								<Icon name="check" size="1rem" class="shrink-0 text-teal-700" />
-								{c.yours}
-							</span>
-						{:else}
-							<span
-								class="text-[0.875rem] text-graphite underline decoration-slate/50 underline-offset-4"
-							>
-								{busy === option.id ? t.portal.common.loading : c.choose}
-							</span>
-						{/if}
+						<span
+							class="text-[0.875rem] text-graphite underline decoration-slate/50 underline-offset-4"
+						>
+							{busy === option.id ? t.portal.common.loading : c.choose}
+						</span>
 					</button>
 				</li>
 			{/each}
 		</ul>
-	{:else if current}
-		<p class="text-[1.1rem] font-medium text-graphite">{current.name}</p>
-		<p class="measure text-pretty text-[0.875rem] text-slate">{c.closed}</p>
 	{:else}
 		<p class="measure text-pretty text-graphite">{c.noneClosed}</p>
 	{/if}

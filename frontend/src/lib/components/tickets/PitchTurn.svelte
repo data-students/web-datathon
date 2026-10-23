@@ -106,6 +106,9 @@
 		new Date(iso).toLocaleDateString(lang, { timeZone: 'Europe/Madrid', weekday: 'long' });
 
 	const turn = $derived(view?.turn ?? null);
+	const challengeName = $derived(
+		view?.challenge?.options.find((o) => o.id === view?.challenge?.current)?.name ?? null
+	);
 	const lateBy = (turn: PitchTurnView) =>
 		turn.estimatedAt
 			? Math.round((Date.parse(turn.estimatedAt) - Date.parse(turn.scheduledAt)) / 60_000)
@@ -201,11 +204,16 @@
 			<!-- The turn first: once it exists it is what the team opens this for. -->
 			{#if !view.published}
 				<!-- Before the order is out, the steps that decide it. -->
-				{#if view.challenge}
+				<!-- Chosen once; after that it is fixed, and the ticket shows it. -->
+				{#if view.challenge && !view.challenge.current}
 					<ChallengePick challenge={view.challenge} onpicked={take} />
 				{/if}
 				{#if view.registration}
-					<PitchSignup registration={view.registration} onchanged={take} />
+					<PitchSignup
+						registration={view.registration}
+						challenge={challengeName}
+						onchanged={take}
+					/>
 				{/if}
 				<p class="measure text-pretty text-graphite">{p.unpublished}</p>
 				<p class="measure text-pretty text-graphite">{p.everyone}</p>
