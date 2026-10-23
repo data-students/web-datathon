@@ -56,6 +56,14 @@ step() { printf '\n== %s\n' "$1"; }
 step "1. Build and migrate an empty database in $WORK"
 cd "$ROOT/backend"
 go build -o "$WORK/pb" .
+# Production already has every other migration, including ones numbered after
+# ours (900-1300 came from main). Apply those first, from a copy without ours,
+# so ours go in last as they will there: this checks that PocketBase still runs
+# lower-numbered files, and makes "down 1" in step 5 revert tickets.
+mkdir -p "$WORK/prod"
+cp -r pb_migrations "$WORK/prod/"
+rm "$WORK/prod/pb_migrations/1790000700_data_missions.js" "$WORK/prod/pb_migrations/1790000800_tickets.js"
+(cd "$WORK/prod" && "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data") >"$WORK/migrate-prod.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data" >"$WORK/migrate.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" superuser upsert su@datathon.test superprueba123 --dir "$WORK/pb_data" >/dev/null 2>&1
 
