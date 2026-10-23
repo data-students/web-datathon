@@ -542,6 +542,8 @@ export const admin = {
 			'slot-full': 'That slot is full. Pick another one.',
 			'tickets-exist': 'Somebody already has a turn, so the slots cannot be redrawn. Use Shift.',
 			'not-found': 'It no longer exists. Refresh.',
+			changed:
+				'Somebody else changed this a moment ago. This is how it is now: check it and try again.',
 			published: 'The order is published: change juries with Rebalance instead.',
 			'not-published': 'Publish the order first.',
 			'jury-problems': 'A challenge is in two juries, or a jury number repeats.',

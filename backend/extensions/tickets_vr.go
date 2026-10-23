@@ -376,21 +376,21 @@ func vrDoorRefusal(app core.App, uid string) string {
 	return ""
 }
 
-// vrDoorCheckIn marks the turn used once the VR visit is recorded.
-func vrDoorCheckIn(app core.App, uid, recorder string) {
+// vrDoorCheckIn marks the turn used. The scan calls it in the same transaction
+// that records the VR visit, so the two are saved together or not at all: a
+// visit never ends up recorded on a ticket still reading "booked".
+func vrDoorCheckIn(app core.App, uid, recorder string) error {
 	if !ticketsEnabled() {
-		return
+		return nil
 	}
 	row, _ := app.FindFirstRecordByData("vr_tickets", "uid", uid)
 	if row == nil || row.GetString("status") == vrCheckedIn {
-		return
+		return nil
 	}
 	row.Set("status", vrCheckedIn)
 	row.Set("checked_in_at", types.NowDateTime())
 	row.Set("checked_in_by", recorder)
-	// The visit is already recorded; a ticket left "booked" is shown as such
-	// to staff, who can mark it by hand. Not worth failing the scan over.
-	_ = app.Save(row)
+	return app.Save(row)
 }
 
 /* ------------------------------------------------------------------ */
@@ -535,6 +535,8 @@ var (
 	errTicketsExist = errors.New("tickets exist")
 	errNotFound     = errors.New("not found")
 	errSlotFull     = errors.New("slot full")
+	// Another staff member changed the target since the screen loaded it.
+	errChanged = errors.New("changed meanwhile")
 )
 
 func vrOverrideRoute(re *core.RequestEvent) error {
@@ -545,6 +547,8 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 		From    string `json:"from"`
 		Minutes int    `json:"minutes"`
 		Reason  string `json:"reason"`
+		// What the panel showed; without it the change applies as it always did.
+		Expect *seen `json:"expect"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
@@ -591,6 +595,9 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 			if err != nil {
 				return errNotFound
 			}
+			if body.Expect != nil && vrSlotChanged(*body.Expect, slotFromRecord(row)) {
+				return errChanged
+			}
 			before := row.GetString("manual")
 			after := map[string]string{"slot_on": manualOn, "slot_off": manualOff, "slot_auto": manualAuto}[body.Action]
 			row.Set("manual", after)
@@ -609,6 +616,16 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 			return errNotFound
 		}
 		before := ticketFromRecord(row)
+		if body.Expect != nil {
+			var slot *vrSlot
+			if s, err := tx.FindRecordById("vr_slots", before.Slot); err == nil {
+				v := slotFromRecord(s)
+				slot = &v
+			}
+			if vrTicketChanged(*body.Expect, before, slot, time.Now()) {
+				return errChanged
+			}
+		}
 		switch body.Action {
 		case "force_on":
 			row.Set("manual", manualOn)
@@ -660,6 +677,8 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 		return refuse(re, "not-found")
 	case errors.Is(err, errSlotFull):
 		return refuse(re, "slot-full")
+	case errors.Is(err, errChanged):
+		return refuse(re, "changed")
 	case err != nil:
 		return re.InternalServerError("Could not apply the change", err)
 	}

@@ -237,6 +237,22 @@ export function overdue(
 	return late;
 }
 
+/** What a staff screen showed of a turn when somebody asked to change it. */
+export interface PitchSlotSeen {
+	jury: number;
+	status: PitchStatus;
+	manual: Manual;
+}
+
+/**
+ * Whether another staff member changed the turn since the screen loaded it:
+ * then the change is refused (`changed`) rather than written over theirs.
+ * Positions are left out on purpose — they shift whenever any team of the
+ * jury moves, and that does not make a skip or a start any less meant.
+ */
+export const pitchSlotChanged = (seen: PitchSlotSeen, slot: PitchSlot) =>
+	seen.jury !== slot.jury || seen.status !== slot.status || seen.manual !== slot.manual;
+
 export type PitchScanOutcome =
 	| 'recorded'
 	| 'joined'

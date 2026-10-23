@@ -391,3 +391,34 @@ test('VR scores: a tied slot, a final across slots, a decline, and closing', asy
 		['scores_reopen', 'scores_close']
 	);
 });
+
+test('two staff on the same ticket or turn: the first wins, the second is told it changed', async () => {
+	const { source, admin } = scene();
+	await source.requestVr();
+	const mine = (await admin.vrSlots()).find((s) => s.tickets.some((t) => t.uid === MOCK_ME))!;
+	const shown = mine.tickets.find((t) => t.uid === MOCK_ME)!;
+	const expect = { slot: mine.slot.id, status: shown.status, manual: shown.manual };
+
+	await admin.vrOverride({ action: 'force_on', uid: MOCK_ME, reason: 'deixa-la passar', expect });
+	await refuses(
+		admin.vrOverride({ action: 'cancel', uid: MOCK_ME, reason: 'ja no ve', expect }),
+		'changed'
+	);
+	assert.equal(
+		(await admin.audit()).filter((e) => e.targetId === MOCK_ME).length,
+		1,
+		'the refused change is not logged'
+	);
+
+	const row = (await admin.pitchSchedule()).rows.find((r) => r.team === 't-mar')!;
+	const seen = { jury: row.jury, status: row.status, manual: row.manual };
+	await admin.pitchOverride({ action: 'skip', team: 't-mar', reason: 'no hi són', expect: seen });
+	await refuses(
+		admin.pitchOverride({ action: 'start', team: 't-mar', reason: 'ja hi són', expect: seen }),
+		'changed'
+	);
+	assert.equal(
+		(await admin.pitchSchedule()).rows.find((r) => r.team === 't-mar')?.status,
+		'skipped'
+	);
+});

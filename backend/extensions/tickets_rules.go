@@ -279,6 +279,32 @@ func vrEffectiveStatus(t vrTicket, slot vrSlot, now time.Time) string {
 	return vrBooked
 }
 
+// seen is what a staff screen showed of a ticket, a slot or a turn when somebody
+// asked to change it. Only the fields that thing has are filled in.
+type seen struct {
+	Slot   string `json:"slot"`
+	Status string `json:"status"`
+	Manual string `json:"manual"`
+	Jury   int    `json:"jury"`
+}
+
+// vrTicketChanged: another staff member changed the ticket since the screen
+// loaded it, so the change is refused ("changed") rather than written over
+// theirs. The status compared is the effective one, as the screen shows it.
+// Mirrors vrTicketChanged in vr.ts.
+func vrTicketChanged(s seen, t vrTicket, slot *vrSlot, now time.Time) bool {
+	status := t.Status
+	if slot != nil {
+		status = vrEffectiveStatus(t, *slot, now)
+	}
+	return s.Slot != t.Slot || s.Status != status || s.Manual != t.Manual
+}
+
+// vrSlotChanged is the same for a slot's switch.
+func vrSlotChanged(s seen, slot vrSlot) bool {
+	return s.Manual != slot.Manual
+}
+
 // vrGate decides whether a VR *visit* scan may go on to decideScan. Only ever
 // called for mode visit on mission vr. A ticket already used passes, so the
 // mission rules answer "already" as for any repeated scan. Staff's switches
@@ -556,6 +582,14 @@ func pitchOverdue(slots []pitchSlot, now time.Time, minutesPerTeam int, after ti
 		}
 	}
 	return late
+}
+
+// pitchSlotChanged: another staff member changed the turn since the screen
+// loaded it. Positions are left out on purpose: they shift whenever any team of
+// the jury moves, and that does not make a skip or a start any less meant.
+// Mirrors pitchSlotChanged in pitch.ts.
+func pitchSlotChanged(s seen, slot pitchSlot) bool {
+	return s.Jury != slot.Jury || s.Status != slot.Status || s.Manual != slot.Manual
 }
 
 type pitchScanInput struct {

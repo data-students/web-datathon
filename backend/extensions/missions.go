@@ -201,16 +201,28 @@ func scanMission(re *core.RequestEvent) error {
 
 	outcome := decideScan(states, p.Done, body.Mission, now)
 	if outcome == "recorded" {
-		if err := saveMissionScan(re.App, uid, body.Mission, re.Auth.Id); err != nil {
+		err := re.App.RunInTransaction(func(tx core.App) error {
+			if body.Mission != "vr" {
+				return saveMissionScan(tx, uid, body.Mission, re.Auth.Id)
+			}
+			// Staff may have moved the turn since the check above: the door looks
+			// again where the visit and the check-in are written together.
+			if refusal := vrDoorRefusal(tx, uid); refusal != "" {
+				outcome = refusal
+				return nil
+			}
+			if err := saveMissionScan(tx, uid, body.Mission, re.Auth.Id); err != nil {
+				return err
+			}
+			return vrDoorCheckIn(tx, uid, re.Auth.Id)
+		})
+		if err != nil {
 			// The unique index refused a second scanner that got here first.
 			if existing, _ := findMissionScan(re.App, uid, body.Mission); existing != nil {
 				outcome = "already"
 			} else {
 				return re.InternalServerError("Could not record the mission", err)
 			}
-		}
-		if body.Mission == "vr" && outcome == "recorded" {
-			vrDoorCheckIn(re.App, uid, re.Auth.Id)
 		}
 	}
 

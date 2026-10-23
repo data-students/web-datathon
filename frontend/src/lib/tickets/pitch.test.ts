@@ -12,6 +12,7 @@ import {
 	juryProblems,
 	onTime,
 	overdue,
+	pitchSlotChanged,
 	queueAlerts,
 	rebalance,
 	shuffle,
@@ -357,4 +358,14 @@ test('rebalancing moves whole challenges that have not started, and nothing else
 		]
 	});
 	assert.deepEqual(twice, { ok: false, reason: 'jury-problems' });
+});
+
+test('a staff change is refused when the turn is no longer what the screen showed', () => {
+	const shown = { jury: 1, status: 'pending' as const, manual: 'auto' as const };
+	assert.equal(pitchSlotChanged(shown, slot('a', 1, 2)), false);
+	// Moving up the queue because another team went is not a change to this one.
+	assert.equal(pitchSlotChanged(shown, slot('a', 1, 1)), false);
+	assert.equal(pitchSlotChanged(shown, slot('a', 1, 2, { status: 'skipped' })), true);
+	assert.equal(pitchSlotChanged(shown, slot('a', 1, 2, { manual: 'off' })), true);
+	assert.equal(pitchSlotChanged(shown, slot('a', 2, 1)), true);
 });

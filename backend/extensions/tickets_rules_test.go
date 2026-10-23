@@ -777,3 +777,46 @@ func TestVrConcurrentChoices(t *testing.T) {
 		t.Errorf("table says %d seats held, store has %d tickets", held, len(tickets))
 	}
 }
+
+func TestStaffChangeRefusedWhenChangedMeanwhile(t *testing.T) {
+	slots := testVrSlots()
+	shown := seen{Slot: slots[0].ID, Status: vrBooked, Manual: manualAuto}
+	during := mustTime("2026-11-14T17:02:00+01:00")
+	moved, forced, used := testTicket(slots[1].ID), testTicket(slots[0].ID), testTicket(slots[0].ID)
+	forced.Manual, used.Status = manualOn, vrCheckedIn
+	cases := []struct {
+		name string
+		got  bool
+		want bool
+	}{
+		{"as shown", vrTicketChanged(shown, testTicket(slots[0].ID), &slots[0], during), false},
+		{"moved", vrTicketChanged(shown, moved, &slots[1], during), true},
+		{"forced on", vrTicketChanged(shown, forced, &slots[0], during), true},
+		{"checked in", vrTicketChanged(shown, used, &slots[0], during), true},
+		// The screen shows the effective status: past the grace it read no-show.
+		{"late, shown booked", vrTicketChanged(shown, testTicket(slots[0].ID), &slots[0], mustTime("2026-11-14T17:06:00+01:00")), true},
+		{"late, shown no-show", vrTicketChanged(seen{Slot: slots[0].ID, Status: vrNoShow, Manual: manualAuto}, testTicket(slots[0].ID), &slots[0], mustTime("2026-11-14T17:06:00+01:00")), false},
+		{"slot as shown", vrSlotChanged(seen{Manual: manualAuto}, slots[0]), false},
+		{"slot switched", vrSlotChanged(seen{Manual: manualOff}, slots[0]), true},
+	}
+	pitch := seen{Jury: 1, Status: pitchPending, Manual: manualAuto}
+	skipped, held := testPitch("a", 1, 2), testPitch("a", 1, 2)
+	skipped.Status, held.Manual = pitchSkipped, manualOff
+	cases = append(cases, []struct {
+		name string
+		got  bool
+		want bool
+	}{
+		{"turn as shown", pitchSlotChanged(pitch, testPitch("a", 1, 2)), false},
+		// Moving up the queue because another team went is not a change to this one.
+		{"turn moved up", pitchSlotChanged(pitch, testPitch("a", 1, 1)), false},
+		{"turn skipped", pitchSlotChanged(pitch, skipped), true},
+		{"turn on hold", pitchSlotChanged(pitch, held), true},
+		{"turn in another jury", pitchSlotChanged(pitch, testPitch("a", 2, 1)), true},
+	}...)
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, c.got, c.want)
+		}
+	}
+}
