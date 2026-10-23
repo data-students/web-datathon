@@ -576,8 +576,7 @@ const (
 // pitchExtraSlot is a team's second turn: "side", presenting again in its side
 // challenge's round; "promoted", moved up by the AED jury to the end of the
 // queue of the challenge that fits it. Staff add each one by hand. Mirrors
-// PitchExtraSlot in pitch.ts; kept as JSON (ticket_settings `pitch_extra`)
-// until the collection in DB_CHANGES_PROPUESTOS.md exists.
+// PitchExtraSlot in pitch.ts; one row of pitch_extra_slots each.
 type pitchExtraSlot struct {
 	Kind        string    `json:"kind"`
 	Team        string    `json:"team"`
@@ -588,6 +587,10 @@ type pitchExtraSlot struct {
 	Manual      string    `json:"manual"`
 	StartedAt   time.Time `json:"startedAt"`
 	Confirmed   bool      `json:"confirmed"`
+	// Kept on the row, not shown: the staff whose scan confirmed it, and why
+	// staff added it.
+	DoneBy string `json:"-"`
+	Reason string `json:"-"`
 }
 
 func (e pitchExtraSlot) slot() pitchSlot {

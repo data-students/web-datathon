@@ -15,11 +15,9 @@ import (
 // in pitch_registrations; withdrawing deletes it.
 //
 // With PITCH_ROUNDS_ENABLED (off by default) the ticket also asks for one side
-// challenge at most and whether the sponsors' jury should see the team. Those
-// answers would belong in pitch_registrations, but adding fields is a schema
-// change (docs/DB_CHANGES_PROPUESTOS.md, "Cambios día D V2", not approved yet),
-// so until then they live in one ticket_settings row, `pitch_answers`, keyed by
-// team — no new field, no new collection.
+// challenge at most and whether the sponsors' jury should see the team. The
+// answers are fields of the team's own row (pb_migrations/1790001500), which
+// only staff may read, and go with it when the ticket is withdrawn.
 
 var (
 	errNoChallenge = errors.New("no challenge")
@@ -34,10 +32,31 @@ type pitchAnswer struct {
 	By string `json:"by"`
 }
 
+// loadPitchAnswers is every ticket's answers, by team. A ticket asked for with
+// the rounds off has none, and no `By`: the card then names who asked for it.
 func loadPitchAnswers(app core.App) map[string]pitchAnswer {
 	answers := map[string]pitchAnswer{}
-	loadSetting(app, "pitch_answers", &answers)
+	rows, err := app.FindAllRecords("pitch_registrations")
+	if err != nil {
+		return answers
+	}
+	for _, row := range rows {
+		answers[row.GetString("team")] = answerOf(row)
+	}
 	return answers
+}
+
+func answerOf(row *core.Record) pitchAnswer {
+	return pitchAnswer{
+		pitchRequest: pitchRequest{Side: row.GetString("side_challenge"), Sponsor: row.GetBool("sponsor_jury")},
+		By:           row.GetString("updated_by"),
+	}
+}
+
+func setAnswer(row *core.Record, r pitchRequest, by string) {
+	row.Set("side_challenge", r.Side)
+	row.Set("sponsor_jury", r.Sponsor)
+	row.Set("updated_by", by)
 }
 
 // loadSideChallenges: staff's list for the day if they saved one, else the
@@ -165,12 +184,10 @@ func registerPitch(re *core.RequestEvent) error {
 		}
 		existing := findRegistration(tx, team.Id)
 		rounds := pitchRoundsEnabled()
-		answers := map[string]pitchAnswer{}
 		var current *pitchRequest
 		if rounds {
-			answers = loadPitchAnswers(tx)
 			if existing != nil {
-				r := answers[team.Id].pitchRequest
+				r := answerOf(existing).pitchRequest
 				current = &r
 			}
 		} else if existing != nil {
@@ -192,25 +209,16 @@ func registerPitch(re *core.RequestEvent) error {
 				return errUnknownSide
 			}
 		}
-		// With the rounds on, the answers are saved with the ticket, or dropped with it.
-		saveAnswers := func() error {
-			if !rounds {
-				return nil
-			}
-			if body.Register {
-				answers[team.Id] = pitchAnswer{pitchRequest: request, By: uid}
-			} else {
-				delete(answers, team.Id)
-			}
-			return saveSetting(tx, "pitch_answers", answers)
-		}
+		// With the rounds on, the answers are saved on the ticket's row; a
+		// withdrawal deletes the row, and the answers with it.
 		action := "register"
 		switch {
 		case body.Register && existing != nil:
 			if !rounds || *current == request {
 				return nil
 			}
-			if err := saveAnswers(); err != nil {
+			setAnswer(existing, request, uid)
+			if err := tx.Save(existing); err != nil {
 				return err
 			}
 			return writeAudit(tx, auditEntry{
@@ -231,6 +239,9 @@ func registerPitch(re *core.RequestEvent) error {
 			row.Set("team", team.Id)
 			row.Set("challenge", team.GetString("challenge"))
 			row.Set("registered_by", uid)
+			if rounds {
+				setAnswer(row, request, uid)
+			}
 			// Two members at once: the unique index on team keeps one row, and
 			// the second request fails here and is answered as already done.
 			if err := tx.Save(row); err != nil {
@@ -241,9 +252,6 @@ func registerPitch(re *core.RequestEvent) error {
 			if err := tx.Delete(existing); err != nil {
 				return err
 			}
-		}
-		if err := saveAnswers(); err != nil {
-			return err
 		}
 		var after any
 		if rounds && body.Register {

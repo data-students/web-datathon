@@ -61,20 +61,108 @@ func loadPitchSlots(app core.App) (map[string]*core.Record, []pitchSlot, error) 
 }
 
 // loadPitchExtra is the second turns (a side challenge's round, or moved up by
-// the AED jury). They would belong in their own collection, but that is a
-// schema change (docs/DB_CHANGES_PROPUESTOS.md, "Cambios día D V2", not
-// approved yet), so until then they are one ticket_settings row, `pitch_extra`.
+// the AED jury), one pitch_extra_slots row each (pb_migrations/1790001500),
+// which only staff may read. In jury and position order.
 func loadPitchExtra(app core.App) []pitchExtraSlot {
 	extra := []pitchExtraSlot{}
-	loadSetting(app, "pitch_extra", &extra)
+	rows, err := app.FindAllRecords("pitch_extra_slots")
+	if err != nil {
+		return extra
+	}
+	for _, r := range rows {
+		manual := r.GetString("manual")
+		if manual == "" {
+			manual = manualAuto
+		}
+		extra = append(extra, pitchExtraSlot{
+			Kind:        r.GetString("kind"),
+			Team:        r.GetString("team"),
+			Jury:        r.GetInt("jury"),
+			Position:    r.GetInt("position"),
+			ScheduledAt: r.GetDateTime("scheduled_at").Time(),
+			Status:      r.GetString("status"),
+			Manual:      manual,
+			StartedAt:   r.GetDateTime("started_at").Time(),
+			Confirmed:   r.GetString("done_by") != "",
+			DoneBy:      r.GetString("done_by"),
+			Reason:      r.GetString("reason"),
+		})
+	}
+	sort.SliceStable(extra, func(i, j int) bool {
+		if extra[i].Jury != extra[j].Jury {
+			return extra[i].Jury < extra[j].Jury
+		}
+		return extra[i].Position < extra[j].Position
+	})
 	return extra
 }
 
+// savePitchExtra makes pitch_extra_slots what `extra` says: rows that are no
+// longer there are deleted, changed ones updated and new ones created, a turn
+// being its (jury, team). As in savePitchSlots, changed rows pass through
+// negative positions first, so the unique (jury, position) index never sees
+// two rows collide while a queue is reordered.
 func savePitchExtra(tx core.App, extra []pitchExtraSlot) error {
-	if extra == nil {
-		extra = []pitchExtraSlot{}
+	collection, err := tx.FindCollectionByNameOrId("pitch_extra_slots")
+	if err != nil {
+		return err
 	}
-	return saveSetting(tx, "pitch_extra", extra)
+	rows, err := tx.FindAllRecords(collection)
+	if err != nil {
+		return err
+	}
+	key := func(jury int, team string) string { return fmt.Sprintf("%d/%s", jury, team) }
+	want := make(map[string]bool, len(extra))
+	for _, e := range extra {
+		want[key(e.Jury, e.Team)] = true
+	}
+	byKey := make(map[string]*core.Record, len(rows))
+	for _, r := range rows {
+		k := key(r.GetInt("jury"), r.GetString("team"))
+		if !want[k] {
+			if err := tx.Delete(r); err != nil {
+				return err
+			}
+			continue
+		}
+		byKey[k] = r
+	}
+	for i, e := range extra {
+		if r := byKey[key(e.Jury, e.Team)]; r != nil && r.GetInt("position") != e.Position {
+			r.Set("position", -(i + 1))
+			if err := tx.Save(r); err != nil {
+				return err
+			}
+		}
+	}
+	for _, e := range extra {
+		r := byKey[key(e.Jury, e.Team)]
+		if r == nil {
+			r = core.NewRecord(collection)
+			r.Set("kind", e.Kind)
+			r.Set("team", e.Team)
+			r.Set("jury", e.Jury)
+		}
+		r.Set("position", e.Position)
+		r.Set("scheduled_at", e.ScheduledAt)
+		r.Set("status", e.Status)
+		r.Set("manual", e.Manual)
+		if e.StartedAt.IsZero() {
+			r.Set("started_at", "")
+		} else {
+			r.Set("started_at", e.StartedAt)
+		}
+		if !e.Confirmed {
+			r.Set("done_by", "")
+		} else if e.DoneBy != "" {
+			r.Set("done_by", e.DoneBy)
+		}
+		r.Set("reason", e.Reason)
+		if err := tx.Save(r); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // loadPitchQueues is every jury's queue as its room runs it, by jury: what a
@@ -1001,7 +1089,7 @@ func pitchTurnRoute(re *core.RequestEvent) error {
 		}
 		turn := pitchExtraSlot{
 			Kind: body.Kind, Team: body.Team, Jury: body.Jury, Position: position,
-			ScheduledAt: planned, Status: pitchPending, Manual: manualAuto,
+			ScheduledAt: planned, Status: pitchPending, Manual: manualAuto, Reason: body.Reason,
 		}
 		if err := savePitchExtra(tx, append(extra, turn)); err != nil {
 			return err
@@ -1122,6 +1210,9 @@ func pitchScan(re *core.RequestEvent) error {
 					extra[second].Status, extra[second].StartedAt = pitchDone, time.Now()
 				}
 				extra[second].Confirmed = true
+				if extra[second].DoneBy == "" {
+					extra[second].DoneBy = re.Auth.Id
+				}
 				if err := savePitchExtra(tx, extra); err != nil {
 					return err
 				}
