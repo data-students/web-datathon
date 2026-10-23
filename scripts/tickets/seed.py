@@ -53,7 +53,7 @@ for t in range(12):
     members = [f'user{3 * t + k:011d}' for k in range(3)]
     c.execute(
         'insert into teams (id,code,name,leader,team_members,challenge,created,updated) values (?,?,?,?,?,?,?,?)',
-        (f'team{t:011d}', f'C{t:04d}', f'Equip {t}', members[0], json.dumps(members[1:]), challenges[t], T, T),
+        (f'team{t:011d}', f'c{t:04d}', f'Equip {t}', members[0], json.dumps(members[1:]), challenges[t], T, T),
     )
     # Team 11 has nobody through the door: the draw must leave it out.
     if t != 11:

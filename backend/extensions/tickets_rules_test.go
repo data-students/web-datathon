@@ -820,3 +820,27 @@ func TestStaffChangeRefusedWhenChangedMeanwhile(t *testing.T) {
 		}
 	}
 }
+
+func TestPitchWindowOpen(t *testing.T) {
+	opens, closes := mustTime("2026-11-15T09:00:00+01:00"), mustTime("2026-11-15T12:00:00+01:00")
+	cases := []struct {
+		name   string
+		manual string
+		opens  time.Time
+		now    string
+		want   bool
+	}{
+		{"before it opens", manualAuto, opens, "2026-11-15T08:59:00+01:00", false},
+		{"when it opens", manualAuto, opens, "2026-11-15T09:00:00+01:00", true},
+		{"a minute before closing", manualAuto, opens, "2026-11-15T11:59:00+01:00", true},
+		{"when it closes", manualAuto, opens, "2026-11-15T12:00:00+01:00", false},
+		{"no opening: open from the start", manualAuto, time.Time{}, "2026-11-01T10:00:00+01:00", true},
+		{"staff keep it open", manualOn, opens, "2026-11-15T12:30:00+01:00", true},
+		{"staff close it early", manualOff, opens, "2026-11-15T10:00:00+01:00", false},
+	}
+	for _, c := range cases {
+		if got := pitchWindowOpen(c.manual, c.opens, closes, mustTime(c.now)); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}

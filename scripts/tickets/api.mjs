@@ -153,6 +153,28 @@ r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
 check('pitch/me before anything: unpublished, no turn', r.json.published === false && r.json.turn === null, j(r));
 check('no presenter to pick any more', (await call('POST', '/api/tickets/pitch/presenter', { uid: member(0, 1) }, teamToken(0))).status === 404);
 
+// Saturday morning: the challenge (P1). Today is before the close, so it is open.
+check('pitch/me shows the team challenge, open', r.json.challenge?.open === true && r.json.challenge.current === 'chal00000000001' && r.json.challenge.options.length === 3, j(r.json.challenge));
+await new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown since its VR turn
+r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'chal00000000002' }, teamToken(0, 1));
+check('a member who is not the leader changes it', r.json?.challenge?.current === 'chal00000000002', j(r));
+await new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown
+r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'nope' }, teamToken(0, 1));
+check('an unknown challenge -> not-found', r.json?.code === 'not-found', j(r));
+check('a switch without reason -> reason-required',
+	(await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'off', reason: '' }, staff)).json?.code === 'reason-required');
+r = await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'off', reason: 'Tancat abans' }, staff);
+check('staff close the choice early', r.json?.ok === true, j(r));
+await new Promise((ok) => setTimeout(ok, 2100));
+r = await call('POST', '/api/tickets/pitch/challenge', { challenge: 'chal00000000001' }, teamToken(0, 1));
+check('closed: a member is refused -> challenge-closed', r.json?.code === 'challenge-closed', j(r));
+r = await call('PATCH', '/api/collections/teams/records/team00000000000', { challenge: 'chal00000000001' }, teamToken(0));
+check('closed: the leader is refused too', r.status === 403, j(r));
+r = await call('PATCH', '/api/collections/teams/records/team00000000000', { challenge: 'chal00000000001' }, su);
+check('closed: staff (dashboard) still change it', r.status === 200, j(r));
+r = await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'auto', reason: 'Torna al rellotge' }, staff);
+check('back to the clock', (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.challengePick?.open === true);
+
 const juries = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
 	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002', 'chal00000000003'] }

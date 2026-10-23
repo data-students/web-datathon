@@ -537,6 +537,9 @@ var (
 	errSlotFull     = errors.New("slot full")
 	// Another staff member changed the target since the screen loaded it.
 	errChanged = errors.New("changed meanwhile")
+	// Choosing a challenge or signing up outside their hours, or without a team.
+	errWindowClosed = errors.New("window closed")
+	errNoTeam       = errors.New("no team")
 )
 
 func vrOverrideRoute(re *core.RequestEvent) error {

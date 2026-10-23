@@ -87,6 +87,15 @@ export interface PitchView {
 		/** This participant's QR has been scanned: they are down as having presented. */
 		meScanned: boolean;
 	} | null;
+	/** Choosing the team's challenge (Saturday morning). Null without a team. */
+	challenge: {
+		/** Any member may change it while open; after, only staff. */
+		open: boolean;
+		closesAt: string;
+		/** The team's challenge id, or null. */
+		current: string | null;
+		options: { id: string; name: string }[];
+	} | null;
 	serverNow: string;
 }
 
@@ -98,6 +107,8 @@ export interface TicketsSource {
 	vrOpenSlots(): Promise<VrOpenSlots>;
 	chooseVr(slot: string): Promise<VrChooseResult>;
 	pitch(): Promise<PitchView>;
+	/** Refused with `challenge-closed`, `no-team` or `not-found`. */
+	pickChallenge(challenge: string): Promise<PitchView>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -229,6 +240,8 @@ export interface PitchSchedule {
 	autoAdvance: boolean;
 	alertMinutes: number;
 	autoMinutes: number;
+	/** Whether participants may still change their team's challenge. */
+	challengePick: { manual: Manual; open: boolean; closesAt: string };
 }
 
 export interface PitchScanResult {
@@ -271,6 +284,8 @@ export interface TicketsAdminSource {
 	pitchOverride(change: PitchOverride): Promise<void>;
 	/** Switches automatic advance; logged with the reason. */
 	setPitchAuto(on: boolean, reason: string): Promise<void>;
+	/** Closes the challenge choice early, keeps it open, or back to the clock. */
+	setChallengePick(manual: Manual, reason: string): Promise<void>;
 
 	audit(): Promise<AuditEntry[]>;
 	vrScoreBoard(): Promise<VrScoreBoard>;

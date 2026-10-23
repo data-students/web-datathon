@@ -784,7 +784,20 @@ export const en: Dictionary = {
 				meMissing: "Your QR isn't recorded yet. If you presented, show it to the jury.",
 				skipped: 'The jury skipped your turn. Talk to the organisers.',
 				qr: 'Open my QR',
-				mock: 'Test data: this schedule is made up and not saved anywhere.'
+				mock: 'Test data: this schedule is made up and not saved anywhere.',
+				challenge: {
+					heading: 'Your challenge',
+					intro:
+						'Choose the challenge you are taking part in: it decides the jury and the room you present in. Anyone in the team can change it.',
+					until: (when: string) => `You can change it until ${when}.`,
+					yours: 'Yours',
+					choose: 'Choose',
+					saved: 'Saved.',
+					closed: "It can't be changed any more. If it's wrong, talk to the organisers.",
+					closedNow: "It has just closed: it can't be changed. Talk to the organisers.",
+					noneClosed:
+						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
+				}
 			}
 		}
 	},

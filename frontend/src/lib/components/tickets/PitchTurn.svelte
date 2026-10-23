@@ -20,6 +20,7 @@
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import MockNotice from '$lib/components/portal/MockNotice.svelte';
+	import ChallengePick from './ChallengePick.svelte';
 
 	let { id }: { id?: string } = $props();
 
@@ -102,6 +103,10 @@
 		{:else}
 			<!-- The turn first: once it exists it is what the team opens this for. -->
 			{#if !view.published}
+				<!-- Before the order is out, the steps that decide it. -->
+				{#if view.challenge}
+					<ChallengePick challenge={view.challenge} onpicked={take} />
+				{/if}
 				<p class="measure text-pretty text-graphite">{p.unpublished}</p>
 				<p class="measure text-pretty text-graphite">{p.everyone}</p>
 			{:else if !turn}

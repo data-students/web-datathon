@@ -30,6 +30,7 @@ import type {
 	VrView
 } from './contract';
 import {
+	CHALLENGE_CLOSE,
 	PITCH_ALERT_MINUTES,
 	PITCH_AUTO_MINUTES,
 	PITCH_MINUTES_PER_TEAM,
@@ -43,6 +44,7 @@ import {
 	rebalance,
 	onTime,
 	pitchSlotChanged,
+	windowOpen,
 	type Exclusion,
 	type IntN,
 	type PitchJury,
@@ -63,6 +65,7 @@ import {
 	vrGate,
 	vrSlotChanged,
 	vrTicketChanged,
+	type Manual,
 	type VrSlot,
 	type VrTicket
 } from './vr';
@@ -460,6 +463,19 @@ export function createTicketsMock(options: MockOptions = {}) {
 		}
 	}
 
+	/** Whether participants may still change their team's challenge. */
+	let challengeManual: Manual = 'auto';
+	const challengeOpen = (at: Date) => windowOpen(challengeManual, null, CHALLENGE_CLOSE, at);
+
+	function pickChallenge(challenge: string): PitchView {
+		const team = teamOf(MOCK_ME);
+		if (!team) throw new TicketsError('no-team');
+		if (!challengeOpen(now())) throw new TicketsError('challenge-closed');
+		if (!challenges.has(challenge)) throw new TicketsError('not-found');
+		team.challenge = challenge;
+		return pitchView();
+	}
+
 	function pitchView(): PitchView {
 		applyAuto();
 		const at = now();
@@ -494,7 +510,15 @@ export function createTicketsMock(options: MockOptions = {}) {
 				meScanned: presentedBy.has(MOCK_ME)
 			};
 		}
-		return { published, turn, serverNow: at.toISOString() };
+		const challenge: PitchView['challenge'] = team
+			? {
+					open: challengeOpen(at),
+					closesAt: new Date(CHALLENGE_CLOSE).toISOString(),
+					current: team.challenge || null,
+					options: [...challenges].map(([id, name]) => ({ id, name }))
+				}
+			: null;
+		return { published, turn, challenge, serverNow: at.toISOString() };
 	}
 
 	function schedule(): PitchSchedule {
@@ -537,7 +561,12 @@ export function createTicketsMock(options: MockOptions = {}) {
 			excluded: excluded.map((e) => ({ ...e, teamName: teamNames.get(e.team) ?? e.team })),
 			autoAdvance,
 			alertMinutes: PITCH_ALERT_MINUTES,
-			autoMinutes: PITCH_AUTO_MINUTES
+			autoMinutes: PITCH_AUTO_MINUTES,
+			challengePick: {
+				manual: challengeManual,
+				open: challengeOpen(at),
+				closesAt: new Date(CHALLENGE_CLOSE).toISOString()
+			}
 		};
 	}
 
@@ -746,6 +775,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async pitch() {
 			return pitchView();
+		},
+		async pickChallenge(challenge) {
+			return pickChallenge(challenge);
 		}
 	};
 
@@ -848,6 +880,10 @@ export function createTicketsMock(options: MockOptions = {}) {
 				reason
 			});
 			autoAdvance = on;
+		},
+		async setChallengePick(manual, reason) {
+			record({ action: `challenge_${manual}`, targetType: 'pitch_slot', targetId: '*', reason });
+			challengeManual = manual;
 		},
 		async audit() {
 			return [...log].reverse();

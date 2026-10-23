@@ -422,3 +422,23 @@ test('two staff on the same ticket or turn: the first wins, the second is told i
 		'skipped'
 	);
 });
+
+test('any member changes the challenge until it closes; then staff can reopen it', async () => {
+	const { source, admin } = scene();
+	// The scene runs on Saturday afternoon, after the 14:00 close.
+	let view = await source.pitch();
+	assert.equal(view.challenge?.open, false);
+	assert.equal(view.challenge?.current, 'c1');
+	await refuses(source.pickChallenge('c2'), 'challenge-closed');
+
+	await refuses(admin.setChallengePick('on', ''), 'reason-required');
+	await admin.setChallengePick('on', 'equips que arriben tard');
+	assert.equal((await admin.pitchSchedule()).challengePick.open, true);
+	await refuses(source.pickChallenge('nope'), 'not-found');
+	view = await source.pickChallenge('c2');
+	assert.equal(view.challenge?.current, 'c2');
+
+	await admin.setChallengePick('off', 'tancat');
+	await refuses(source.pickChallenge('c3'), 'challenge-closed');
+	assert.equal((await admin.audit())[0].action, 'challenge_off');
+});

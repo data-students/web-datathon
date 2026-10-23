@@ -752,8 +752,27 @@ export const admin = {
 				turnOn: 'Turn on',
 				turnOff: 'Turn off'
 			},
+			window: {
+				manual: { auto: 'Follows the clock', on: 'Kept open', off: 'Closed' } as Record<
+					string,
+					string
+				>,
+				state: 'State',
+				open: 'Open',
+				closed: 'Closed',
+				apply: 'Apply'
+			},
+			challengePick: {
+				title: 'Challenge choice',
+				lead: (closes: string) =>
+					`Any team member can change their team's challenge until ${closes}. Close it earlier or keep it open here; after it closes, only staff change a team's challenge.`
+			},
 			logNames: {
 				auto_start: 'Started automatically',
+				challenge_pick: 'Challenge chosen by a team member',
+				challenge_auto: 'Challenge choice back to the clock',
+				challenge_on: 'Challenge choice kept open',
+				challenge_off: 'Challenge choice closed',
 				auto_advance_on: 'Automatic advance on',
 				auto_advance_off: 'Automatic advance off',
 				mark_done: 'Marked as presented (no scan)',

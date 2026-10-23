@@ -16,6 +16,7 @@ import {
 	queueAlerts,
 	rebalance,
 	shuffle,
+	windowOpen,
 	type IntN,
 	type PitchJury,
 	type PitchSlot,
@@ -368,4 +369,16 @@ test('a staff change is refused when the turn is no longer what the screen showe
 	assert.equal(pitchSlotChanged(shown, slot('a', 1, 2, { status: 'skipped' })), true);
 	assert.equal(pitchSlotChanged(shown, slot('a', 1, 2, { manual: 'off' })), true);
 	assert.equal(pitchSlotChanged(shown, slot('a', 2, 1)), true);
+});
+
+test('a window follows the clock unless staff switch it', () => {
+	const opens = '2026-11-15T09:00:00+01:00';
+	const closes = '2026-11-15T12:00:00+01:00';
+	assert.equal(windowOpen('auto', opens, closes, at('2026-11-15T08:59:00+01:00')), false);
+	assert.equal(windowOpen('auto', opens, closes, at('2026-11-15T09:00:00+01:00')), true);
+	assert.equal(windowOpen('auto', opens, closes, at('2026-11-15T11:59:00+01:00')), true);
+	assert.equal(windowOpen('auto', opens, closes, at('2026-11-15T12:00:00+01:00')), false);
+	assert.equal(windowOpen('auto', null, closes, at('2026-11-01T10:00:00+01:00')), true);
+	assert.equal(windowOpen('on', opens, closes, at('2026-11-15T12:30:00+01:00')), true);
+	assert.equal(windowOpen('off', opens, closes, at('2026-11-15T10:00:00+01:00')), false);
 });
