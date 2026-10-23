@@ -37,6 +37,9 @@ migrate(
 		})
 		const signedIn = '@request.auth.id != ""'
 		const staff = '@request.auth.collectionName = "admins"'
+		// Signed in first: signed out, @request.auth.id is "", which would match a
+		// row whose owner were empty.
+		const signedInAnd = (rule) => `${signedIn} && (${rule})`
 
 		// Runtime state staff change on the day: whether the VR queue is open,
 		// whether the presentation order is out. One row per key.
@@ -88,8 +91,8 @@ migrate(
 			new Collection({
 				type: 'base',
 				name: 'vr_tickets',
-				listRule: `uid = @request.auth.id || ${staff}`,
-				viewRule: `uid = @request.auth.id || ${staff}`,
+				listRule: signedInAnd(`uid = @request.auth.id || ${staff}`),
+				viewRule: signedInAnd(`uid = @request.auth.id || ${staff}`),
 				createRule: null,
 				updateRule: null,
 				deleteRule: null,
@@ -150,8 +153,8 @@ migrate(
 			new Collection({
 				type: 'base',
 				name: 'pitch_presenters',
-				listRule: `${member} || ${staff}`,
-				viewRule: `${member} || ${staff}`,
+				listRule: signedInAnd(`${member} || ${staff}`),
+				viewRule: signedInAnd(`${member} || ${staff}`),
 				createRule: null,
 				updateRule: null,
 				deleteRule: null,
