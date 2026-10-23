@@ -2,10 +2,11 @@
 	/**
 	 * The VR turn, inside the `vr` mission once it is unlocked.
 	 *
-	 * Asking is one tap and cannot be undone — one turn per person, ever — so
-	 * the button says so beside it, not after. Once there is a ticket the card
-	 * answers "when do I go?": the slot, how long until it starts, and from when
-	 * to when the VR door takes the QR.
+	 * One turn per person. Either they pick an hour from the table (VrHours), so
+	 * friends can pick the same one, or one tap gives them the first free slot.
+	 * Until their slot starts they can move to another hour. Once there is a
+	 * ticket the card answers "when do I go?": the slot, how long until it
+	 * starts, and from when to when the VR door takes the QR.
 	 *
 	 * The QR link is never hidden. The slot only limits recording the VR visit;
 	 * the same QR collects prizes at any time, so the link is always there and
@@ -18,6 +19,7 @@
 	import { ticketsSource, type VrView } from '$lib/tickets/source';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import MockNotice from '$lib/components/portal/MockNotice.svelte';
+	import VrHours from './VrHours.svelte';
 
 	const t = $derived(locale.t);
 	const v = $derived(t.portal.tickets.vr);
@@ -101,6 +103,10 @@
 		ticket?.status === 'booked' && nowMs > until ? 'no_show' : (ticket?.status ?? null)
 	);
 	const inWindow = $derived(status === 'booked' && nowMs >= from && nowMs <= until);
+	// Mirrors chooseSlot: a booked ticket moves until its slot starts.
+	const movable = $derived(
+		!!ticket && status === 'booked' && nowMs < Date.parse(ticket.slot.startsAt)
+	);
 
 	const line = $derived.by(() => {
 		if (!ticket) return '';
@@ -156,6 +162,18 @@
 				{t.portal.missions.detail.qr}
 			</Pill>
 		</div>
+		{#if movable && view.queueOpen}
+			<details class="group">
+				<summary
+					class="flex min-h-11 cursor-pointer items-center text-[0.9375rem] font-medium text-teal-700 underline underline-offset-4"
+				>
+					{v.change}
+				</summary>
+				<div class="mt-2">
+					<VrHours current={ticket.slot.id} onchosen={take} />
+				</div>
+			</details>
+		{/if}
 	{:else}
 		<p class="measure text-pretty text-graphite">{v.intro}</p>
 		{#if refusal}
@@ -164,11 +182,13 @@
 			<p class="text-graphite">{v.closed}</p>
 		{/if}
 		{#if view.queueOpen && refusal !== 'full' && refusal !== 'locked'}
-			<div class="flex flex-col items-start gap-3">
-				<Pill variant="dark" onclick={request} disabled={busy}>
+			<p class="measure text-pretty text-[0.875rem] text-slate">{v.once}</p>
+			<h4 class="text-[0.9375rem] font-medium text-graphite">{v.hours}</h4>
+			<VrHours onchosen={take} />
+			<div>
+				<Pill variant="outline" onclick={request} disabled={busy}>
 					{busy ? t.portal.common.loading : v.request}
 				</Pill>
-				<p class="measure text-pretty text-[0.875rem] text-slate">{v.once}</p>
 			</div>
 		{/if}
 	{/if}

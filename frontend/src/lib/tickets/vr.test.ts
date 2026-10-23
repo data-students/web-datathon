@@ -8,9 +8,11 @@ import {
 	VR_WINDOW,
 	assignSeat,
 	canRequest,
+	chooseSlot,
 	effectiveStatus,
 	generateSlots,
 	holdsSeat,
+	openSlots,
 	shiftSlots,
 	vrGate,
 	type VrSlot,
@@ -160,4 +162,74 @@ test('a delay moves the slots from a time on, and only those', () => {
 	assert.equal(moved[0].startsAt, slots[0].startsAt);
 	assert.equal(moved[1].startsAt, '2026-11-14T16:25:00.000Z');
 	assert.equal(moved[2].endsAt, '2026-11-14T16:55:00.000Z');
+});
+
+test('the hour table lists choosable slots with their free seats, never who', () => {
+	const tickets = [
+		ticket({ uid: 'a', seat: 1 }),
+		ticket({ uid: 'b', seat: 2, status: 'cancelled' })
+	];
+	const early = at('2026-11-14T16:00:00+01:00');
+	const table = openSlots(slots, tickets, early);
+	assert.deepEqual(
+		table.map((o) => o.free),
+		[15, 16, 16],
+		'a cancelled seat is free'
+	);
+	assert.ok(table.every((o) => !('tickets' in o)));
+	const off = slots.map((s, i) => (i === 1 ? { ...s, manual: 'off' as const } : s));
+	assert.deepEqual(
+		openSlots(off, [], at('2026-11-14T17:00:00+01:00')).map((o) => o.slot.id),
+		[slots[2].id],
+		'started and switched-off slots are left out'
+	);
+});
+
+test('choosing an hour gives a ticket, or moves the one there is', () => {
+	const early = at('2026-11-14T16:00:00+01:00');
+	assert.deepEqual(chooseSlot(slots, [], 'u1', slots[1].id, early), {
+		kind: 'assigned',
+		slot: slots[1],
+		seat: 1
+	});
+	const mine = ticket({ seat: 3 });
+	assert.deepEqual(chooseSlot(slots, [mine], 'u1', slots[2].id, early), {
+		kind: 'moved',
+		slot: slots[2],
+		seat: 1,
+		from: slots[0].id
+	});
+	assert.deepEqual(chooseSlot(slots, [mine], 'u1', slots[0].id, early), { kind: 'same' });
+});
+
+test('a full slot refuses and leaves the old ticket alone', () => {
+	const early = at('2026-11-14T16:00:00+01:00');
+	const full = Array.from({ length: 16 }, (_, i) =>
+		ticket({ uid: `f${i}`, slot: slots[1].id, seat: i + 1 })
+	);
+	const mine = ticket({ seat: 5 });
+	const tickets = [...full, mine];
+	assert.deepEqual(chooseSlot(slots, tickets, 'u1', slots[1].id, early), { kind: 'full' });
+	assert.deepEqual(chooseSlot(slots, full, 'new', slots[1].id, early), { kind: 'full' });
+	assert.deepEqual(mine, ticket({ seat: 5 }), 'nothing moved');
+});
+
+test('a ticket is fixed once its slot starts or it is no longer booked', () => {
+	const early = at('2026-11-14T16:00:00+01:00');
+	for (const status of ['checked_in', 'cancelled', 'no_show'] as const) {
+		assert.deepEqual(chooseSlot(slots, [ticket({ status })], 'u1', slots[1].id, early), {
+			kind: 'fixed'
+		});
+	}
+	assert.deepEqual(
+		chooseSlot(slots, [ticket()], 'u1', slots[2].id, at('2026-11-14T17:01:00+01:00')),
+		{ kind: 'fixed' },
+		'its slot has started'
+	);
+	assert.deepEqual(
+		chooseSlot(slots, [], 'u1', slots[0].id, at('2026-11-14T17:00:00+01:00')),
+		{ kind: 'unavailable' },
+		'a slot at its start is past'
+	);
+	assert.deepEqual(chooseSlot(slots, [], 'u1', 'nope', early), { kind: 'unavailable' });
 });

@@ -753,9 +753,10 @@ export const ca = {
 			vr: {
 				heading: 'El teu torn',
 				open: 'Ja ha començat: hi entres a la teva franja.',
-				intro: 'Hi ha 16 places per torn. Demana torn i et donem una franja, així no fas cua.',
-				once: "Només tens un torn i no el pots canviar. Si després no pots venir, parla amb l'organització.",
-				request: 'Demana torn',
+				intro:
+					"Hi ha 16 places per franja. Tria la teva hora: si vols anar amb amics, poseu-vos d'acord i agafeu la mateixa.",
+				once: "Un sol torn per persona. Pots canviar d'hora fins que comenci la teva franja.",
+				request: "Dona'm la primera lliure",
 				slot: (day: string, from: string, to: string) => `${day}, de ${from} a ${to}`,
 				window: (from: string, until: string) => `El teu QR val per a la VR de ${from} a ${until}.`,
 				prizes: 'Això només afecta la VR: compta per al teu nivell com qualsevol altra missió.',
@@ -769,6 +770,16 @@ export const ca = {
 				full: "Ja no queden franges lliures. Parla amb l'organització.",
 				closed: 'Ara mateix no es poden demanar torns.',
 				locked: 'Ja has fet la VR: no cal demanar torn.',
+				hours: 'Tria hora',
+				change: "Canvia d'hora",
+				free: (n: number) =>
+					n === 0 ? 'Plena' : n === 1 ? '1 plaça lliure' : `${n} places lliures`,
+				yours: 'La teva',
+				noHours: 'Ja no queda cap franja per triar.',
+				moved: "Fet! T'hem canviat d'hora.",
+				taken: "Algú ha agafat l'última plaça abans que tu. Tria una altra hora.",
+				unavailable: "Aquesta franja ja no es pot triar. Tria'n una altra.",
+				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització.",
 				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
 			},
 			pitch: {

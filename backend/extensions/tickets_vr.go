@@ -229,6 +229,125 @@ func vrRequest(re *core.RequestEvent) error {
 	return re.JSON(http.StatusServiceUnavailable, map[string]string{"code": "busy"})
 }
 
+// vrOpen is the hour table a participant picks from: when, and how many seats
+// are free. Never names.
+func vrOpen(re *core.RequestEvent) error {
+	slots, err := loadVrSlots(re.App)
+	if err != nil {
+		return re.InternalServerError("Could not load the slots", err)
+	}
+	_, tickets, err := loadVrTickets(re.App)
+	if err != nil {
+		return re.InternalServerError("Could not load the turns", err)
+	}
+	now := time.Now()
+	out := []map[string]any{}
+	for _, o := range vrOpenSlots(slots, tickets, now) {
+		out = append(out, map[string]any{"slot": slotJSON(o.Slot), "free": o.Free})
+	}
+	return re.JSON(http.StatusOK, map[string]any{"slots": out, "serverNow": iso(now)})
+}
+
+// vrChoose gives the participant a turn in the slot they picked, or moves the
+// one they have. Same guards as vrRequest; the seat is decided inside a
+// transaction and the unique (slot, seat) index refuses a 17th, so two people
+// picking the last seat at once get one seat and one retry.
+func vrChoose(re *core.RequestEvent) error {
+	uid := re.Auth.Id
+	if re.Auth.GetString("status") != StatusVerified {
+		return re.ForbiddenError("Only verified participants can ask for a turn", nil)
+	}
+	var body struct {
+		Slot string `json:"slot"`
+	}
+	if err := re.BindBody(&body); err != nil || body.Slot == "" {
+		return re.BadRequestError("Invalid body", err)
+	}
+	answer := func(outcome string) error {
+		if outcome == "assigned" || outcome == "moved" || outcome == "same" {
+			view, err := vrView(re.App, uid)
+			if err != nil {
+				return re.InternalServerError("Could not load the turn", err)
+			}
+			return re.JSON(http.StatusOK, map[string]any{"outcome": outcome, "view": view})
+		}
+		return re.JSON(http.StatusOK, map[string]string{"outcome": outcome})
+	}
+	if tooSoon(uid) {
+		return re.JSON(http.StatusTooManyRequests, map[string]string{"code": "too-fast"})
+	}
+	// Closed means staff froze the table: no new turns and no moves.
+	if !loadVrSettings(re.App).QueueOpen {
+		return answer("closed")
+	}
+	if row, _ := re.App.FindFirstRecordByData("vr_tickets", "uid", uid); row == nil {
+		states, _, err := loadMissionStates(re.App)
+		if err != nil {
+			return re.InternalServerError("Could not load the programme", err)
+		}
+		p, err := missionProgress(re.App, uid)
+		if err != nil {
+			return re.InternalServerError("Could not load progress", err)
+		}
+		for _, m := range states {
+			if m.ID == "vr" && !vrCanRequest(missionStatus(m, p.Done, time.Now())) {
+				return answer("locked")
+			}
+		}
+	}
+
+	for attempt := 0; attempt < 3; attempt++ {
+		outcome := ""
+		err := re.App.RunInTransaction(func(tx core.App) error {
+			slots, err := loadVrSlots(tx)
+			if err != nil {
+				return err
+			}
+			rows, tickets, err := loadVrTickets(tx)
+			if err != nil {
+				return err
+			}
+			c := chooseVrSlot(slots, tickets, uid, body.Slot, time.Now())
+			outcome = c.Kind
+			var row *core.Record
+			switch c.Kind {
+			case "assigned":
+				collection, err := tx.FindCollectionByNameOrId("vr_tickets")
+				if err != nil {
+					return err
+				}
+				row = core.NewRecord(collection)
+				row.Set("uid", uid)
+				row.Set("status", vrBooked)
+				row.Set("manual", manualAuto)
+			case "moved":
+				for _, r := range rows {
+					if r.GetString("uid") == uid {
+						row = r
+					}
+				}
+			default:
+				return nil
+			}
+			// The same row moves: the old seat is freed by the very write that
+			// takes the new one.
+			row.Set("slot", c.Slot.ID)
+			row.Set("seat", c.Seat)
+			if err := tx.Save(row); err != nil {
+				return errors.Join(errSlotTaken, err)
+			}
+			return nil
+		})
+		if err == nil {
+			return answer(outcome)
+		}
+		if !errors.Is(err, errSlotTaken) {
+			return re.InternalServerError("Could not give a turn", err)
+		}
+	}
+	return re.JSON(http.StatusServiceUnavailable, map[string]string{"code": "busy"})
+}
+
 /* ------------------------------------------------------------------ */
 /*  The VR door                                                        */
 /* ------------------------------------------------------------------ */
@@ -515,19 +634,7 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 			if err != nil {
 				return err
 			}
-			taken := map[int]bool{}
-			for _, t := range tickets {
-				if t.Slot == slot.ID && vrHoldsSeat(t.Status) && t.UID != body.UID {
-					taken[t.Seat] = true
-				}
-			}
-			seat := 0
-			for s := 1; s <= min(slot.Capacity, vrSeats); s++ {
-				if !taken[s] {
-					seat = s
-					break
-				}
-			}
+			seat := vrFirstFreeSeat(slot, tickets, body.UID)
 			if seat == 0 {
 				return errSlotFull
 			}

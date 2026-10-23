@@ -172,3 +172,89 @@ export function vrGate(ticket: VrTicket | null, slot: VrSlot | null, now: Date):
 	if (now.getTime() > until) return 'too-late';
 	return 'ok';
 }
+
+/** First free seat in a slot, ignoring `except`'s own seat so a move can reuse it. */
+export function firstFreeSeat(
+	slot: VrSlot,
+	tickets: readonly VrTicket[],
+	except?: string
+): number | null {
+	const taken = new Set(
+		tickets
+			.filter((t) => t.slot === slot.id && holdsSeat(t.status) && t.uid !== except)
+			.map((t) => t.seat)
+	);
+	for (let seat = 1; seat <= Math.min(slot.capacity, VR_SEATS); seat++) {
+		if (!taken.has(seat)) return seat;
+	}
+	return null;
+}
+
+/** A slot as a participant sees it: when, and how many seats are free. Never who. */
+export interface OpenSlot {
+	slot: VrSlot;
+	free: number;
+}
+
+/** A slot can still be chosen while it has not started and staff have not switched it off. */
+const choosable = (slot: VrSlot, now: Date) =>
+	slot.manual !== 'off' && Date.parse(slot.startsAt) > now.getTime();
+
+/** The hour table: every slot still choosable, full ones included so the table does not jump. */
+export function openSlots(
+	slots: readonly VrSlot[],
+	tickets: readonly VrTicket[],
+	now: Date
+): OpenSlot[] {
+	return [...slots]
+		.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+		.filter((slot) => choosable(slot, now))
+		.map((slot) => {
+			const held = tickets.filter((t) => t.slot === slot.id && holdsSeat(t.status)).length;
+			return { slot, free: Math.max(0, Math.min(slot.capacity, VR_SEATS) - held) };
+		});
+}
+
+export type Choice =
+	| { kind: 'assigned'; slot: VrSlot; seat: number }
+	| { kind: 'moved'; slot: VrSlot; seat: number; from: string }
+	/** Already in that slot: nothing to do. */
+	| { kind: 'same' }
+	| { kind: 'full' }
+	/** The slot does not exist, has started or staff switched it off. */
+	| { kind: 'unavailable' }
+	/** Their ticket can no longer move: its slot started, or it was used, missed or cancelled. */
+	| { kind: 'fixed' };
+
+/**
+ * A participant picking their own hour, so friends can pick the same one. No
+ * seat is held for anybody: whoever asks first gets it.
+ *
+ * Without a ticket it gives one; with a booked ticket whose slot has not
+ * started it moves that same ticket — still one turn per person. The server
+ * runs this in a transaction: the new seat is taken and the old one freed in a
+ * single write, so a move never leaves somebody with two seats or none.
+ */
+export function chooseSlot(
+	slots: readonly VrSlot[],
+	tickets: readonly VrTicket[],
+	uid: string,
+	slotId: string,
+	now: Date
+): Choice {
+	const target = slots.find((s) => s.id === slotId);
+	if (!target || !choosable(target, now)) return { kind: 'unavailable' };
+
+	const mine = tickets.find((t) => t.uid === uid);
+	if (mine) {
+		if (mine.status !== 'booked') return { kind: 'fixed' };
+		const current = slots.find((s) => s.id === mine.slot);
+		if (current && Date.parse(current.startsAt) <= now.getTime()) return { kind: 'fixed' };
+		if (mine.slot === slotId) return { kind: 'same' };
+	}
+	const seat = firstFreeSeat(target, tickets, uid);
+	if (seat === null) return { kind: 'full' };
+	return mine
+		? { kind: 'moved', slot: target, seat, from: mine.slot }
+		: { kind: 'assigned', slot: target, seat };
+}

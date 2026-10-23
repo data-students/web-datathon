@@ -632,3 +632,148 @@ func TestPitchTurnEmail(t *testing.T) {
 		t.Error("the one-left email should not repeat the planned time")
 	}
 }
+
+func TestVrOpenSlotsTable(t *testing.T) {
+	slots := testVrSlots()
+	early := mustTime("2026-11-14T16:00:00+01:00")
+	cancelled := vrTicket{UID: "b", Slot: slots[0].ID, Seat: 2, Status: vrCancelled, Manual: manualAuto}
+	table := vrOpenSlots(slots, []vrTicket{testTicket(slots[0].ID), cancelled}, early)
+	if len(table) != 3 || table[0].Free != 15 || table[1].Free != 16 {
+		t.Errorf("free seats wrong: %+v", table)
+	}
+	off := slices.Clone(slots)
+	off[1].Manual = manualOff
+	if got := vrOpenSlots(off, nil, mustTime("2026-11-14T17:00:00+01:00")); len(got) != 1 || got[0].Slot.ID != slots[2].ID {
+		t.Error("started and switched-off slots should be left out")
+	}
+}
+
+func TestVrChooseSlot(t *testing.T) {
+	slots := testVrSlots()
+	early := mustTime("2026-11-14T16:00:00+01:00")
+	if c := chooseVrSlot(slots, nil, "u1", slots[1].ID, early); c.Kind != "assigned" || c.Seat != 1 || c.Slot.ID != slots[1].ID {
+		t.Errorf("new ticket: %+v", c)
+	}
+	mine := testTicket(slots[0].ID)
+	mine.Seat = 3
+	if c := chooseVrSlot(slots, []vrTicket{mine}, "u1", slots[2].ID, early); c.Kind != "moved" || c.Seat != 1 {
+		t.Errorf("move: %+v", c)
+	}
+	if c := chooseVrSlot(slots, []vrTicket{mine}, "u1", slots[0].ID, early); c.Kind != "same" {
+		t.Errorf("same slot: %s", c.Kind)
+	}
+	for _, status := range []string{vrCheckedIn, vrCancelled, vrNoShow} {
+		used := testTicket(slots[0].ID)
+		used.Status = status
+		if c := chooseVrSlot(slots, []vrTicket{used}, "u1", slots[1].ID, early); c.Kind != "fixed" {
+			t.Errorf("%s: %s", status, c.Kind)
+		}
+	}
+	if c := chooseVrSlot(slots, []vrTicket{testTicket(slots[0].ID)}, "u1", slots[2].ID, mustTime("2026-11-14T17:01:00+01:00")); c.Kind != "fixed" {
+		t.Error("a ticket whose slot started cannot move")
+	}
+	if c := chooseVrSlot(slots, nil, "u1", slots[0].ID, mustTime("2026-11-14T17:00:00+01:00")); c.Kind != "unavailable" {
+		t.Error("a slot at its start is past")
+	}
+	if c := chooseVrSlot(slots, nil, "u1", "nope", early); c.Kind != "unavailable" {
+		t.Error("unknown slot")
+	}
+}
+
+// The slot you picked is full: refused, and the ticket you had stays put.
+func TestVrChooseFullSlotKeepsTicket(t *testing.T) {
+	slots := testVrSlots()
+	early := mustTime("2026-11-14T16:00:00+01:00")
+	var tickets []vrTicket
+	for i := 1; i <= vrSeats; i++ {
+		tickets = append(tickets, vrTicket{UID: fmt.Sprintf("f%d", i), Slot: slots[1].ID, Seat: i, Status: vrBooked, Manual: manualAuto})
+	}
+	mine := testTicket(slots[0].ID)
+	if c := chooseVrSlot(slots, append(tickets, mine), "u1", slots[1].ID, early); c.Kind != "full" {
+		t.Errorf("got %s", c.Kind)
+	}
+	if c := chooseVrSlot(slots, tickets, "new", slots[1].ID, early); c.Kind != "full" {
+		t.Errorf("new person: %s", c.Kind)
+	}
+}
+
+// TestVrConcurrentChoices: 200 people pick an hour at once, most of them the
+// same popular slot, and a quarter of those already holding a seat move it at
+// the same time. Same in-memory store as TestVrConcurrentRequests: one writer
+// at a time, unique (slot, seat) and one ticket per person. A move is one
+// write, so it either lands or leaves the ticket where it was.
+func TestVrConcurrentChoices(t *testing.T) {
+	slots := testVrSlots()
+	now := mustTime("2026-11-14T16:00:00+01:00")
+
+	var mu sync.Mutex
+	var tickets []vrTicket
+	write := func(tk vrTicket) error {
+		mu.Lock()
+		defer mu.Unlock()
+		idx := -1
+		for i, existing := range tickets {
+			if existing.UID == tk.UID {
+				idx = i
+				continue
+			}
+			if existing.Slot == tk.Slot && existing.Seat == tk.Seat && vrHoldsSeat(existing.Status) {
+				return fmt.Errorf("idx_vr_tickets_seat")
+			}
+		}
+		if idx >= 0 {
+			tickets[idx] = tk
+		} else {
+			tickets = append(tickets, tk)
+		}
+		return nil
+	}
+	snapshot := func() []vrTicket {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(tickets)
+	}
+	choose := func(uid, slot string) {
+		for attempt := 0; attempt < 50; attempt++ {
+			c := chooseVrSlot(slots, snapshot(), uid, slot, now)
+			if c.Kind != "assigned" && c.Kind != "moved" {
+				return
+			}
+			if write(vrTicket{UID: uid, Slot: c.Slot.ID, Seat: c.Seat, Status: vrBooked, Manual: manualAuto}) == nil {
+				return
+			}
+		}
+	}
+
+	var wg sync.WaitGroup
+	for n := 0; n < 200; n++ {
+		uid := fmt.Sprintf("u%d", n)
+		// Most want the middle slot; the rest spread out.
+		want := slots[1].ID
+		if n%3 == 0 {
+			want = slots[n%len(slots)].ID
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			choose(uid, want)
+			if n%4 == 0 {
+				// Then changes their mind, racing everybody else.
+				choose(uid, slots[(n/4)%len(slots)].ID)
+			}
+		}()
+	}
+	wg.Wait()
+
+	assertNoOverbooking(t, slots, tickets)
+	if len(tickets) > 3*vrSeats {
+		t.Errorf("%d tickets for %d seats", len(tickets), 3*vrSeats)
+	}
+	held := 0
+	for _, s := range vrOpenSlots(slots, tickets, now) {
+		held += vrSeats - s.Free
+	}
+	if held != len(tickets) {
+		t.Errorf("table says %d seats held, store has %d tickets", held, len(tickets))
+	}
+}

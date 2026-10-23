@@ -160,6 +160,106 @@ func assignVrSeat(slots []vrSlot, tickets []vrTicket, uid string, now time.Time)
 	return vrAssignment{Kind: "full"}
 }
 
+// vrFirstFreeSeat is the first free seat in a slot, or 0. `except`'s own seat
+// counts as free, so a move or a reassign can land back on it.
+func vrFirstFreeSeat(slot vrSlot, tickets []vrTicket, except string) int {
+	taken := map[int]bool{}
+	for _, t := range tickets {
+		if t.Slot == slot.ID && vrHoldsSeat(t.Status) && t.UID != except {
+			taken[t.Seat] = true
+		}
+	}
+	for seat := 1; seat <= min(slot.Capacity, vrSeats); seat++ {
+		if !taken[seat] {
+			return seat
+		}
+	}
+	return 0
+}
+
+// vrChoosable: a slot can still be picked while it has not started and staff
+// have not switched it off.
+func vrChoosable(slot vrSlot, now time.Time) bool {
+	return slot.Manual != manualOff && slot.StartsAt.After(now)
+}
+
+type vrOpenSlot struct {
+	Slot vrSlot
+	Free int
+}
+
+// vrOpenSlots is the participants' hour table: every slot still choosable,
+// full ones included, with free seats only — never who holds them. Mirrors
+// openSlots in vr.ts.
+func vrOpenSlots(slots []vrSlot, tickets []vrTicket, now time.Time) []vrOpenSlot {
+	ordered := slices.Clone(slots)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].StartsAt.Before(ordered[j].StartsAt) })
+	out := []vrOpenSlot{}
+	for _, slot := range ordered {
+		if !vrChoosable(slot, now) {
+			continue
+		}
+		held := 0
+		for _, t := range tickets {
+			if t.Slot == slot.ID && vrHoldsSeat(t.Status) {
+				held++
+			}
+		}
+		out = append(out, vrOpenSlot{Slot: slot, Free: max(0, min(slot.Capacity, vrSeats)-held)})
+	}
+	return out
+}
+
+type vrChoice struct {
+	// "assigned", "moved", "same", "full", "unavailable" or "fixed".
+	Kind string
+	Slot vrSlot
+	Seat int
+}
+
+// chooseVrSlot is a participant picking their own hour, so friends can pick
+// the same one; no seat is held for anybody. Without a ticket it gives one;
+// with a booked ticket whose slot has not started it moves that same ticket,
+// so it is still one turn per person. Mirrors chooseSlot in vr.ts.
+func chooseVrSlot(slots []vrSlot, tickets []vrTicket, uid, slotID string, now time.Time) vrChoice {
+	var target *vrSlot
+	for i := range slots {
+		if slots[i].ID == slotID {
+			target = &slots[i]
+		}
+	}
+	if target == nil || !vrChoosable(*target, now) {
+		return vrChoice{Kind: "unavailable"}
+	}
+	var mine *vrTicket
+	for i := range tickets {
+		if tickets[i].UID == uid {
+			mine = &tickets[i]
+		}
+	}
+	if mine != nil {
+		if mine.Status != vrBooked {
+			return vrChoice{Kind: "fixed"}
+		}
+		for _, s := range slots {
+			if s.ID == mine.Slot && !s.StartsAt.After(now) {
+				return vrChoice{Kind: "fixed"}
+			}
+		}
+		if mine.Slot == slotID {
+			return vrChoice{Kind: "same"}
+		}
+	}
+	seat := vrFirstFreeSeat(*target, tickets, uid)
+	if seat == 0 {
+		return vrChoice{Kind: "full"}
+	}
+	if mine != nil {
+		return vrChoice{Kind: "moved", Slot: *target, Seat: seat}
+	}
+	return vrChoice{Kind: "assigned", Slot: *target, Seat: seat}
+}
+
 // vrScanWindow: a little early, so a queue can form, until the grace runs out.
 func vrScanWindow(slot vrSlot) (from, until time.Time) {
 	return slot.StartsAt.Add(-vrEarlyMinutes * time.Minute), slot.StartsAt.Add(vrGraceMinutes * time.Minute)

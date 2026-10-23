@@ -21,6 +21,8 @@ import type {
 	PitchView,
 	TicketsAdminSource,
 	TicketsSource,
+	VrChooseResult,
+	VrOpenSlots,
 	VrOverride,
 	VrRequestResult,
 	VrView
@@ -48,9 +50,11 @@ import {
 	VR_SEATS,
 	assignSeat,
 	canRequest,
+	chooseSlot,
 	effectiveStatus,
+	firstFreeSeat,
 	generateSlots,
-	holdsSeat,
+	openSlots,
 	scanWindow,
 	shiftSlots,
 	vrGate,
@@ -248,14 +252,24 @@ export function createTicketsMock(options: MockOptions = {}) {
 		return { outcome: 'assigned', view: vrView() };
 	}
 
-	function firstFreeSeat(slot: VrSlot): number | null {
-		const taken = new Set(
-			tickets.filter((t) => t.slot === slot.id && holdsSeat(t.status)).map((t) => t.seat)
-		);
-		for (let seat = 1; seat <= Math.min(slot.capacity, VR_SEATS); seat++) {
-			if (!taken.has(seat)) return seat;
+	function chooseVr(slotId: string): VrChooseResult {
+		if (!queueOpen) return { outcome: 'closed' };
+		if (!ticketOf(MOCK_ME) && !canRequest(vrMissionStatus())) return { outcome: 'locked' };
+		const choice = chooseSlot(slots, tickets, MOCK_ME, slotId, now());
+		if (choice.kind === 'assigned') {
+			tickets.push({
+				uid: MOCK_ME,
+				slot: choice.slot.id,
+				seat: choice.seat,
+				status: 'booked',
+				manual: 'auto'
+			});
+		} else if (choice.kind === 'moved') {
+			Object.assign(ticketOf(MOCK_ME)!, { slot: choice.slot.id, seat: choice.seat });
+		} else if (choice.kind !== 'same') {
+			return { outcome: choice.kind };
 		}
-		return null;
+		return { outcome: choice.kind, view: vrView() };
 	}
 
 	function vrOverride(change: VrOverride) {
@@ -289,7 +303,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 		if (change.action === 'reassign') {
 			const target = slotById(change.slot);
 			if (!target) throw new TicketsError('not-found');
-			const seat = firstFreeSeat(target);
+			const seat = firstFreeSeat(target, tickets, change.uid);
 			if (seat === null) throw new TicketsError('slot-full');
 			record({
 				action: change.action,
@@ -592,6 +606,16 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async requestVr() {
 			return requestVr();
+		},
+		async vrOpenSlots(): Promise<VrOpenSlots> {
+			const at = now();
+			return {
+				slots: openSlots(slots, tickets, at).map((o) => ({ slot: { ...o.slot }, free: o.free })),
+				serverNow: at.toISOString()
+			};
+		},
+		async chooseVr(slot) {
+			return chooseVr(slot);
 		},
 		async pitch() {
 			return pitchView();
