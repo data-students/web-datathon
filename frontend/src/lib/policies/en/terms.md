@@ -15,7 +15,7 @@ For the purposes of this Agreement, the parties agree that, when capitalized her
 - AED, with address at C/ Pau Gargallo 14, D.413, 08028, Barcelona (Spain) and contact email address [hola@aed.cat](mailto:hola@aed.cat).
 - FME, with address at C/ Pau Gargallo 14, 08028, Barcelona (Spain) and contact email address [deganat.fme@upc.edu](mailto:deganat.fme@upc.edu).
 
-**The “Participant”** refers to any User who decides to register by accepting these T&C and participates in the event organized by the Organizers by competing in the Datathon.
+**The “Participant”** refers to any User who decides to register by accepting these T&C and participates in the event organized by the Organizers by competing in the Datathon. To be a Participant you must be at least 16 years old on the day the application is sent.
 
 **The “Attendee”** refers to any User who decides to register by accepting these T&C and participates in the event organized by the Organizers in any role other than that of a Participant. It includes the following: Sponsor, Judge, Mentor, Organizer, Volunteer, and other attendees.
 
@@ -236,4 +236,4 @@ This Agreement may be executed in counterparts or online which, taken together, 
 
 This Agreement shall be binding upon and inure exclusively to the benefit of the parties hereto and their permitted assigns, and nothing herein, express or implied, is intended to or shall confer upon any other person any legal or equitable right, benefit, or remedy of any nature under or by reason of this Agreement.
 
-**Last review:** September 19, 2024.
+**Last review:** September 23, 2026.

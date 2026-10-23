@@ -17,6 +17,7 @@
 	import LocaleSwitch from './LocaleSwitch.svelte';
 	import Pill from './Pill.svelte';
 	import RegisterCta from './RegisterCta.svelte';
+	import PlacesBanner from './PlacesBanner.svelte';
 
 	let scrolled = $state(false);
 	let open = $state(false);
@@ -69,60 +70,61 @@
 	}
 </script>
 
-<header
-	class="on-night pointer-events-none fixed inset-x-0 top-0 z-50 px-[var(--gutter)] pt-4 sm:pt-6"
->
-	<nav
-		aria-label={t.nav.home}
-		class="pointer-events-auto mx-auto flex h-14 max-w-[calc(var(--shell)-2*var(--gutter))] items-center gap-2 rounded-full px-3 pr-2 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 sm:h-[4.375rem] sm:px-6 sm:pr-3 {scrolled
-			? 'bg-[#080d0ee6] shadow-[0_18px_50px_-28px_rgba(0,0,0,0.9)]'
-			: 'bg-[#12161699]'}"
-	>
-		<a
-			href={landingSection('top')}
-			class="mr-1 shrink-0 rounded-full px-1 text-[0.9375rem] font-semibold tracking-[-0.02em] text-white sm:mr-4 sm:text-lg xl:text-xl"
+<header class="on-night pointer-events-none fixed inset-x-0 top-0 z-50">
+	<PlacesBanner />
+	<div class="px-[var(--gutter)] pt-4 sm:pt-6">
+		<nav
+			aria-label={t.nav.home}
+			class="pointer-events-auto mx-auto flex h-14 max-w-[calc(var(--shell)-2*var(--gutter))] items-center gap-2 rounded-full px-3 pr-2 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 sm:h-[4.375rem] sm:px-6 sm:pr-3 {scrolled
+				? 'bg-[#080d0ee6] shadow-[0_18px_50px_-28px_rgba(0,0,0,0.9)]'
+				: 'bg-[#12161699]'}"
 		>
-			Datathon&nbsp;FME
-		</a>
-
-		<ul class="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
-			{#each links as link (link.href)}
-				<li>
-					<a
-						href={link.href}
-						class="rounded-full px-3 py-2 text-[0.8125rem] text-white/70 transition-colors hover:text-white xl:text-[0.875rem]"
-					>
-						{link.label}
-					</a>
-				</li>
-			{/each}
-		</ul>
-
-		<div class="ml-auto flex items-center gap-1 sm:gap-2">
-			<button
-				type="button"
-				onclick={toFaq}
-				aria-label={t.nav.searchLabel}
-				class="hidden size-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
+			<a
+				href={landingSection('top')}
+				class="mr-1 shrink-0 rounded-full px-1 text-[0.9375rem] font-semibold tracking-[-0.02em] text-white sm:mr-4 sm:text-lg xl:text-xl"
 			>
-				<Icon name="search" size="1.15rem" />
-			</button>
+				Datathon&nbsp;FME
+			</a>
 
-			<LocaleSwitch class="mr-1 hidden sm:inline-flex" />
+			<ul class="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
+				{#each links as link (link.href)}
+					<li>
+						<a
+							href={link.href}
+							class="rounded-full px-3 py-2 text-[0.8125rem] text-white/70 transition-colors hover:text-white xl:text-[0.875rem]"
+						>
+							{link.label}
+						</a>
+					</li>
+				{/each}
+			</ul>
 
-			<RegisterCta variant="light" size="sm" account />
+			<div class="ml-auto flex items-center gap-1 sm:gap-2">
+				<button
+					type="button"
+					onclick={toFaq}
+					aria-label={t.nav.searchLabel}
+					class="hidden size-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
+				>
+					<Icon name="search" size="1.15rem" />
+				</button>
 
-			<button
-				type="button"
-				onclick={() => (open = !open)}
-				aria-expanded={open}
-				aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
-				class="inline-flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 lg:hidden"
-			>
-				<Icon name={open ? 'close' : 'menu'} size="1.35rem" />
-			</button>
-		</div>
-	</nav>
+				<LocaleSwitch class="mr-1 hidden sm:inline-flex" />
+
+				<RegisterCta variant="light" size="sm" account />
+
+				<button
+					type="button"
+					onclick={() => (open = !open)}
+					aria-expanded={open}
+					aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
+					class="inline-flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 lg:hidden"
+				>
+					<Icon name={open ? 'close' : 'menu'} size="1.35rem" />
+				</button>
+			</div>
+		</nav>
+	</div>
 </header>
 
 {#if open}

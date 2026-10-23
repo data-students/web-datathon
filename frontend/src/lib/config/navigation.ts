@@ -55,7 +55,9 @@ export const participantNav: readonly NavItem[] = [
 	{
 		href: '/teams',
 		label: 'team',
-		requires: 'verified',
+		// Teams form alongside the application, so the screen is open from the
+		// first sign-in; the registration form carries the same panel as a step.
+		requires: 'user',
 		group: 'account',
 		icon: 'users',
 		topBar: true

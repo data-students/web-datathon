@@ -15,8 +15,17 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
-	import { phaseActions, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
-	import { VENUE } from '$lib/config/site';
+	import {
+		canWithdraw,
+		hasWithdrawn,
+		isWaitlisted,
+		phaseActions,
+		phaseNumber,
+		phaseProgress,
+		PHASES
+	} from '$lib/config/participant';
+	import { EMAILS, VENUE } from '$lib/config/site';
+	import { withdrawApplication } from '$lib/application';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
@@ -30,20 +39,37 @@
 	const d = $derived(t.portal);
 
 	const phase = $derived(participant.phase);
-	const copy = $derived(d.phases[phase]);
+	// The waitlist stands where review does on the bar, in its own words.
+	const copy = $derived(isWaitlisted(participant.status) ? d.phases.WAITLIST : d.phases[phase]);
 	const actions = $derived(phaseActions[phase]);
 	const name = $derived(participant.firstName);
 
-	/**
-	 * Read once, on arrival from the form. A route change is not a
-	 * confirmation: somebody who has just spent ten minutes on a questionnaire
-	 * and pressed a button has to be told, in words, that it arrived.
-	 */
-	const announced = participant.justSubmitted;
-	$effect(() => {
-		participant.justSubmitted = false;
-	});
 	const verified = $derived(participant.status === UsersStatusOptions.VERIFIED);
+	const withdrawn = $derived(hasWithdrawn(participant.status));
+
+	/* Giving up the place: one quiet link, one confirmation, then it is done. */
+	let confirming = $state(false);
+	let withdrawing = $state(false);
+	let withdrawError = $state('');
+	let confirmButton = $state<HTMLButtonElement | null>(null);
+
+	$effect(() => {
+		if (confirming) confirmButton?.focus();
+	});
+
+	async function withdraw() {
+		withdrawing = true;
+		withdrawError = '';
+		try {
+			await withdrawApplication();
+			await participant.refresh();
+			confirming = false;
+		} catch {
+			withdrawError = d.withdraw.failed.replace('{email}', EMAILS.registrations);
+		} finally {
+			withdrawing = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -77,18 +103,8 @@
 	<div
 		class="shell relative z-10 flex flex-1 flex-col items-center justify-center py-10 text-center sm:py-12"
 	>
-		{#if announced}
-			<p
-				role="status"
-				class="rounded-tile mb-7 max-w-lg border border-teal-500/35 bg-night/55 px-5 py-4 backdrop-blur-md"
-			>
-				<span class="block font-medium text-teal-500">{d.sent.title}</span>
-				<span class="mt-1 block text-[0.9375rem] text-white/80">{d.sent.body}</span>
-			</p>
-		{/if}
-
 		<Badge icon={verified ? 'shield-check' : 'shield-off'} tone="neutral">
-			{verified ? d.account.verified : d.account.unverified}
+			{verified ? d.account.verified : withdrawn ? d.account.withdrawn : d.account.unverified}
 		</Badge>
 
 		<!-- The only heading on the site whose text is data rather than copy. A
@@ -104,44 +120,99 @@
 			<p class="kicker mt-6 text-teal-500">{d.teamLine(participant.team.record.name)}</p>
 		{/if}
 
-		<p class="text-cooling type-section mt-6 max-w-3xl text-balance">
-			{copy.statement}
-		</p>
-
-		<div class="mt-10 w-full max-w-xl">
-			<p class="kicker text-white/55">{d.phases.label}</p>
-
-			<p class="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
-				<span
-					class="text-[clamp(2rem,5vw,3rem)] leading-none font-normal tracking-[-0.05em] text-teal-500 tabular-nums"
-				>
-					{String(phaseNumber(phase)).padStart(2, '0')}
-				</span>
-				<span class="text-[clamp(1.05rem,2.4vw,1.5rem)] tracking-[-0.02em]">{copy.step}</span>
+		{#if withdrawn}
+			<!-- Nothing left to do, so nothing is offered: no phase, no buttons. -->
+			<p class="text-cooling type-section mt-6 max-w-3xl text-balance">{d.withdraw.done}</p>
+		{:else}
+			<p class="text-cooling type-section mt-6 max-w-3xl text-balance">
+				{copy.statement}
 			</p>
 
-			<div
-				class="mt-6 h-[5px] w-full overflow-hidden rounded-full bg-white/15"
-				role="progressbar"
-				aria-valuenow={phaseNumber(phase)}
-				aria-valuemin="1"
-				aria-valuemax={PHASES.length}
-				aria-label={d.phases.label}
-			>
-				<div
-					class="h-full rounded-full bg-[linear-gradient(90deg,#b1def2_0%,#0cbcc2_100%)] transition-[width] duration-700 ease-out-expo"
-					style="width: {phaseProgress(phase) * 100}%"
-				></div>
-			</div>
-		</div>
+			<div class="mt-10 w-full max-w-xl">
+				<p class="kicker text-white/55">{d.phases.label}</p>
 
-		<div class="mt-9 flex flex-wrap justify-center gap-3">
-			{#each actions as action, index (action.href)}
-				<Pill href={action.href} variant={index === 0 ? 'light' : 'outline-light'}>
-					{d.actions[action.label]}
-				</Pill>
-			{/each}
-		</div>
+				<p class="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
+					<span
+						class="text-[clamp(2rem,5vw,3rem)] leading-none font-normal tracking-[-0.05em] text-teal-500 tabular-nums"
+					>
+						{String(phaseNumber(phase)).padStart(2, '0')}
+					</span>
+					<span class="text-[clamp(1.05rem,2.4vw,1.5rem)] tracking-[-0.02em]">{copy.step}</span>
+				</p>
+
+				<div
+					class="mt-6 h-[5px] w-full overflow-hidden rounded-full bg-white/15"
+					role="progressbar"
+					aria-valuenow={phaseNumber(phase)}
+					aria-valuemin="1"
+					aria-valuemax={PHASES.length}
+					aria-label={d.phases.label}
+				>
+					<div
+						class="h-full rounded-full bg-[linear-gradient(90deg,#b1def2_0%,#0cbcc2_100%)] transition-[width] duration-700 ease-out-expo"
+						style="width: {phaseProgress(phase) * 100}%"
+					></div>
+				</div>
+			</div>
+
+			<div class="mt-9 flex flex-wrap justify-center gap-3">
+				{#each actions as action, index (action.href)}
+					<Pill href={action.href} variant={index === 0 ? 'light' : 'outline-light'}>
+						{d.actions[action.label]}
+					</Pill>
+				{/each}
+			</div>
+
+			{#if canWithdraw(participant.status)}
+				<div class="mt-8 max-w-md text-[0.875rem]" aria-live="polite">
+					{#if confirming}
+						<div
+							class="rounded-card border border-white/15 bg-night/70 p-5 text-left backdrop-blur-md"
+							role="group"
+							aria-labelledby="withdraw-title"
+						>
+							<p id="withdraw-title" class="text-[1rem] font-medium text-white">
+								{d.withdraw.title}
+							</p>
+							<p class="mt-2 leading-[1.5] text-white/70">{d.withdraw.body}</p>
+							{#if withdrawError}
+								<p class="mt-3 text-danger-night" role="alert">{withdrawError}</p>
+							{/if}
+							<div class="mt-4 flex flex-wrap gap-2.5">
+								<button
+									bind:this={confirmButton}
+									type="button"
+									onclick={withdraw}
+									disabled={withdrawing}
+									class="inline-flex h-10 items-center rounded-full bg-danger-night px-5 font-medium text-night transition-opacity hover:opacity-90 disabled:opacity-50"
+								>
+									{withdrawing ? d.withdraw.busy : d.withdraw.confirm}
+								</button>
+								<Pill
+									variant="outline-light"
+									size="sm"
+									onclick={() => (confirming = false)}
+									disabled={withdrawing}
+								>
+									{d.withdraw.cancel}
+								</Pill>
+							</div>
+						</div>
+					{:else}
+						<p class="text-white/55">
+							{d.withdraw.ask}
+							<button
+								type="button"
+								onclick={() => (confirming = true)}
+								class="ml-1 text-white/80 underline decoration-white/35 underline-offset-[3px] transition-colors hover:text-white hover:decoration-white"
+							>
+								{d.withdraw.link}
+							</button>
+						</p>
+					{/if}
+				</div>
+			{/if}
+		{/if}
 	</div>
 </section>
 

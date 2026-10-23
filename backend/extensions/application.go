@@ -1,14 +1,17 @@
 package extensions
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/mail"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -23,9 +26,11 @@ import (
 // The rules here are the authoritative ones. The frontend mirrors them so the
 // form can grey out what does not apply, but nothing is enforced there only.
 
-// minimumAge is a legal condition of entry, not a tunable: under-18s cannot
-// take part, so it lives in the code rather than in the environment.
-const minimumAge = 18
+// minimumAge is a legal condition of entry, not a tunable: under-16s cannot
+// take part, so it lives in the code rather than in the environment. The
+// privacy policy and the terms state the same number (section 9 of the
+// policy, "Participant" in the terms); changing one means changing all three.
+const minimumAge = 16
 
 // studyLevelRecentGraduate is the one level that is not currently enrolled, so
 // it is the level that excuses the course-year and academic-email answers.
@@ -111,6 +116,9 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 		if err := validateProfile(e.Record); err != nil {
 			return err
 		}
+		if !isStaff(e) {
+			keepSubmittedConsents(app, e.Record)
+		}
 		stampConsent(app, e.Record)
 
 		// Derived from degree_raw on every save, so the two can never disagree.
@@ -126,10 +134,13 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 
 	registerReviewAPI(app)
 	registerSubmitAPI(app)
+	registerWaitlistAPI(app)
+	registerWithdrawAPI(app)
+	registerReminderAPI(app)
 }
 
 // registerSubmitAPI lets a participant move their own application from DRAFT
-// to PENDING once it satisfies checkApplicationComplete. Self-service and
+// to PENDING — or to WAITLIST, once the places are gone (waitlist.go) — once it satisfies checkApplicationComplete. Self-service and
 // scoped to the caller's own status, unlike registerReviewAPI below, which is
 // a staff decision made about someone else's.
 func registerSubmitAPI(app *pocketbase.PocketBase) {
@@ -154,17 +165,22 @@ func submitApplication(re *core.RequestEvent) error {
 		return err
 	}
 
-	user.Set("status", StatusPending)
+	status := submittedStatus()
+	user.Set("status", status)
+	user.Set("submitted_at", types.NowDateTime())
 	if err := re.App.Save(user); err != nil {
 		return re.InternalServerError("Could not submit your registration", err)
 	}
 
 	email, name := user.GetString("email"), profile.GetString("name")
 	sendInBackground("registration", func() error {
+		if status == StatusWaitlist {
+			return sendWaitlistEmail(re.App, email, name)
+		}
 		return sendRegistrationSuccessEmail(re.App, email, name)
 	})
 
-	return re.JSON(http.StatusOK, map[string]string{"status": StatusPending})
+	return re.JSON(http.StatusOK, map[string]string{"status": status})
 }
 
 // validateProfile enforces the rules that must hold on every save, as opposed
@@ -177,6 +193,47 @@ func validateProfile(profile *core.Record) error {
 			fmt.Sprintf("You must be at least %d years old to take part.", minimumAge), nil)
 	}
 	return nil
+}
+
+// consentFields are the boxes an application is sent with: the privacy policy
+// (a timestamp) and the two conditional permissions (booleans).
+var consentFields = []string{"privacy_accepted_at", "consent_catering", "consent_cv_sponsors"}
+
+// keepSubmittedConsents holds every consent a sent application carries.
+//
+// The registration form is also the profile editor, so after submitting an
+// applicant could untick a box the application was accepted on — the privacy
+// policy included — and the save went through. Once the form has left DRAFT a
+// consent given stays given: a cleared box is put back to what is stored.
+// Ticking one that was not given is still allowed, which is how somebody who
+// adds a dietary need afterwards gives the catering consent it needs.
+//
+// Withdrawing consent is still a right; it is exercised by writing to the
+// address in the privacy policy, and staff edit the record from the admin UI.
+func keepSubmittedConsents(app core.App, profile *core.Record) {
+	if profile.Id == "" {
+		return
+	}
+	user, err := app.FindRecordById("users", profile.GetString("uid"))
+	if err != nil || user.GetString("status") == StatusDraft {
+		return
+	}
+	original, err := app.FindRecordById("profiles", profile.Id)
+	if err != nil {
+		return
+	}
+	for _, field := range consentFields {
+		if consentGiven(original, field) && !consentGiven(profile, field) {
+			profile.Set(field, original.Get(field))
+		}
+	}
+}
+
+func consentGiven(profile *core.Record, field string) bool {
+	if field == "privacy_accepted_at" {
+		return !profile.GetDateTime(field).IsZero()
+	}
+	return profile.GetBool(field)
 }
 
 // stampConsent records privacy acceptance with the server's clock and the
@@ -261,7 +318,7 @@ func checkApplicationComplete(app core.App, userID string) (*core.Record, error)
 // The comparison is by calendar date, not by day of the year: those two only
 // agree when both years are leap or both are not. Somebody born on 22-09-2008 —
 // a leap year, so day 266 — was reported as 17 on 22-09-2026, day 265: refused
-// entry for being under age on the very day they turned 18.
+// entry for being under age on the very day they came of age.
 func ageOn(birth, at time.Time) int {
 	years := at.Year() - birth.Year()
 	if at.Month() < birth.Month() || (at.Month() == birth.Month() && at.Day() < birth.Day()) {
@@ -272,116 +329,171 @@ func ageOn(birth, at time.Time) int {
 
 // --- Staff review ----------------------------------------------------------
 
-// reviewDecisions are what staff may park against a submitted application.
+// reviewVotes are what a member of staff may cast on a submitted application.
+// The empty vote takes theirs back.
 //
-// Two outcomes, and neither is sent here: a decision goes to the pool and the
-// applicant hears nothing until the batch is dispatched. PENDING is in the list
-// because taking a decision back is itself a decision — it returns somebody to
-// the queue — and it is the move that makes the pool safe to work in.
-//
-// "Hand it back for changes" used to be a third outcome. It asked staff to pick
-// between four buttons where the job has two answers, and it mailed somebody to
-// say their form needed something without anywhere to say what.
-var reviewDecisions = map[string]bool{
-	StatusAccepted: true,
-	StatusDeclined: true,
-	StatusPending:  true,
+// There is no decision field any more. Every reviewer votes on every
+// application, a vote is theirs alone to change, and the pool an application
+// sits in is derived from all of them by poolFor. That is what lets a second
+// reviewer weigh in on somebody the first has already accepted without
+// overwriting them, and what keeps "who thought what" on record.
+var reviewVotes = map[string]bool{
+	VoteFor:     true,
+	VoteAgainst: true,
+	"":          true,
 }
 
-// registerReviewAPI exposes the review decision as its own endpoint rather than
-// opening users.updateRule to staff.
+// voteResult is what the panel needs back after a vote to redraw one row
+// without reloading everybody.
+type voteResult struct {
+	ID      string `json:"id"`
+	Status  string `json:"status"`
+	For     int    `json:"for"`
+	Against int    `json:"against"`
+	Vote    string `json:"vote"`
+	Note    string `json:"note"`
+}
+
+// maxVoteNote mirrors `review_votes.note.max`; checked here too so a long note
+// is refused with a sentence rather than a field error.
+const maxVoteNote = 500
+
+// registerReviewAPI exposes voting as its own endpoint rather than opening
+// users.updateRule or review_votes to staff.
 //
 // A collection-level rule is the only kind PocketBase has, so allowing staff to
 // PATCH a participant would also let them change that participant's email or
-// password. Reviewing an application needs exactly one field, so it gets
-// exactly one route.
+// password. And a vote written straight into review_votes would not move the
+// applicant's pool: the two must change together, in one transaction, here.
 func registerReviewAPI(app *pocketbase.PocketBase) {
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		e.Router.POST("/api/applications/{id}/review", func(re *core.RequestEvent) error {
+		e.Router.POST("/api/applications/{id}/vote", func(re *core.RequestEvent) error {
+			// A missing note leaves the one already on the vote; an empty one
+			// clears it. That lets a reviewer change their vote with a keystroke
+			// without losing what they wrote about it.
 			var body struct {
-				Decision string `json:"decision"`
+				Vote string  `json:"vote"`
+				Note *string `json:"note"`
 			}
 			if err := re.BindBody(&body); err != nil {
-				return re.BadRequestError("Could not read the decision", err)
+				return re.BadRequestError("Could not read the vote", err)
 			}
-
-			if !reviewDecisions[body.Decision] {
+			if !reviewVotes[body.Vote] {
 				return re.BadRequestError(
-					fmt.Sprintf("Decision must be one of %s, %s or %s",
-						StatusAccepted, StatusDeclined, StatusPending), nil)
+					fmt.Sprintf("Vote must be %s, %s or empty", VoteFor, VoteAgainst), nil)
 			}
 
-			user, err := re.App.FindRecordById("users", re.Request.PathValue("id"))
+			if body.Note != nil {
+				trimmed := strings.TrimSpace(*body.Note)
+				if utf8.RuneCountInString(trimmed) > maxVoteNote {
+					return re.BadRequestError(
+						fmt.Sprintf("A note can be at most %d characters", maxVoteNote), nil)
+				}
+				body.Note = &trimmed
+			}
+
+			result := voteResult{ID: re.Request.PathValue("id"), Vote: body.Vote}
+			err := re.App.RunInTransaction(func(tx core.App) error {
+				user, err := tx.FindRecordById("users", result.ID)
+				if err != nil {
+					return apis.NewNotFoundError("No such applicant", err)
+				}
+
+				// A sent decision is final. Everything short of sent can be
+				// voted on, and re-voted, as often as staff like.
+				if !underReview(user.GetString("status")) {
+					return apis.NewBadRequestError("Only an unsent application can be voted on", nil)
+				}
+
+				note, err := castVote(tx, result.ID, re.Auth.Id, body.Vote, body.Note)
+				if err != nil {
+					return err
+				}
+				result.Note = note
+
+				votesFor, err := countVotes(tx, result.ID, VoteFor)
+				if err != nil {
+					return err
+				}
+				votesAgainst, err := countVotes(tx, result.ID, VoteAgainst)
+				if err != nil {
+					return err
+				}
+
+				result.For, result.Against = votesFor, votesAgainst
+				result.Status = poolFor(votesFor, votesAgainst)
+				if user.GetString("status") == result.Status {
+					return nil
+				}
+				user.Set("status", result.Status)
+				return tx.Save(user)
+			})
 			if err != nil {
-				return re.NotFoundError("No such applicant", err)
-			}
-
-			// A sent decision is final. Everything short of sent can be moved
-			// between the queue and either pool as often as staff like.
-			if !underReview(user.GetString("status")) {
-				return re.BadRequestError("Only an unsent application can be reviewed", nil)
-			}
-
-			user.Set("status", body.Decision)
-			if err := re.App.Save(user); err != nil {
-				return re.InternalServerError("Could not save the decision", err)
+				return err
 			}
 
 			// No mail here, by design. The applicant hears once, when the batch
-			// is dispatched, and until then this is staff changing their own
-			// mind in private.
-			return re.JSON(http.StatusOK, map[string]string{
-				"id":     user.Id,
-				"status": body.Decision,
-			})
-		}).Bind(apis.RequireAuth("admins"))
-
-		// Sends every parked decision, and is the only thing on this server that
-		// mails an applicant about one.
-		//
-		// It is deliberately all-or-nothing over the pool rather than a list of
-		// ids: the pool *is* the batch, staff curate it until it reads right,
-		// and a second selection step at the moment of sending would be a second
-		// chance to send half of it by accident.
-		e.Router.POST("/api/applications/dispatch", func(re *core.RequestEvent) error {
-			sent := map[string]int{StatusVerified: 0, StatusRejected: 0}
-			failed := 0
-
-			for parked, outcome := range decisionOutcome {
-				users, err := re.App.FindRecordsByFilter("users", "status = {:status}", "created", 0, 0,
-					map[string]any{"status": parked})
-				if err != nil {
-					return re.InternalServerError("Could not read the decision pool", err)
-				}
-
-				for _, user := range users {
-					user.Set("status", outcome)
-					if err := re.App.Save(user); err != nil {
-						// One bad record must not strand the rest of the batch;
-						// it stays parked and the count says so.
-						log.Println("Could not dispatch decision for", user.Id, err)
-						failed++
-						continue
-					}
-					sent[outcome]++
-
-					// The decision stands even if the mail does not: it is
-					// recorded, and the applicant sees it on their next visit.
-					if err := sendReviewEmail(re.App, user, outcome); err != nil {
-						log.Println("Failed to send review email:", err)
-					}
-				}
-			}
-
-			return re.JSON(http.StatusOK, map[string]int{
-				"verified": sent[StatusVerified],
-				"rejected": sent[StatusRejected],
-				"failed":   failed,
-			})
+			// is dispatched, and until then this is staff making up their minds
+			// in private.
+			return re.JSON(http.StatusOK, result)
 		}).Bind(apis.RequireAuth("admins"))
 
 		return e.Next()
 	})
+}
+
+// castVote records one reviewer's vote on one applicant, replacing any vote
+// they cast before, and returns the note that now stands on it. An empty vote
+// removes theirs, note and all. A nil note keeps whatever note was there.
+func castVote(tx core.App, applicant, reviewer, vote string, note *string) (string, error) {
+	existing, err := tx.FindFirstRecordByFilter("review_votes",
+		"applicant = {:applicant} && reviewer = {:reviewer}",
+		dbx.Params{"applicant": applicant, "reviewer": reviewer})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+
+	if vote == "" {
+		if existing == nil {
+			return "", nil
+		}
+		return "", tx.Delete(existing)
+	}
+
+	if existing == nil {
+		collection, err := tx.FindCollectionByNameOrId("review_votes")
+		if err != nil {
+			return "", err
+		}
+		existing = core.NewRecord(collection)
+		existing.Set("applicant", applicant)
+		existing.Set("reviewer", reviewer)
+	}
+	existing.Set("vote", vote)
+	if note != nil {
+		existing.Set("note", *note)
+	}
+	return existing.GetString("note"), tx.Save(existing)
+}
+
+// forgetVotes removes every vote cast on one applicant. Only the development
+// bootstrap uses it, when it puts a seeded account back to its starting state.
+func forgetVotes(app core.App, applicant string) error {
+	votes, err := app.FindAllRecords("review_votes", dbx.HashExp{"applicant": applicant})
+	if err != nil {
+		return err
+	}
+	for _, vote := range votes {
+		if err := app.Delete(vote); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func countVotes(tx core.App, applicant, vote string) (int, error) {
+	n, err := tx.CountRecords("review_votes", dbx.HashExp{"applicant": applicant, "vote": vote})
+	return int(n), err
 }
 
 // --- Review email ----------------------------------------------------------
@@ -424,9 +536,19 @@ var reviewOutcomes = map[string]reviewOutcome{
 }
 
 // reviewEmailData is everything the review templates interpolate.
+//
+// Team and Solo are where the applicant already stands. Teams form alongside
+// the application, so an acceptance usually reaches somebody who has one, and
+// telling them "the next step is your team" would send them to do what they
+// have done. Somebody who applied before the form had a team step has neither,
+// and is told to form one.
 type reviewEmailData struct {
 	mailShell
 	Name string
+	// The name of the team they lead or belong to, if any.
+	Team string
+	// They said they are entering without a team.
+	Solo bool
 }
 
 // renderReviewEmail is kept free of the app so the tests can reach it without
@@ -441,8 +563,12 @@ func renderReviewEmail(decision string, data reviewEmailData) (subject, html str
 	data.Heading = outcome.heading
 	data.Preview = outcome.preview
 	if outcome.actionPath != "" {
-		data.ActionLabel = outcome.actionLabel
-		data.ActionHref = data.AppURL + outcome.actionPath
+		label, path := outcome.actionLabel, outcome.actionPath
+		if decision == StatusVerified {
+			label, path = acceptedNextStep(data)
+		}
+		data.ActionLabel = label
+		data.ActionHref = data.AppURL + path
 	}
 
 	html, err = renderEmail(outcome.template, data)
@@ -453,21 +579,36 @@ func renderReviewEmail(decision string, data reviewEmailData) (subject, html str
 	return data.Subject, html, nil
 }
 
+// acceptedNextStep is the pill an acceptance ends with, which depends on where
+// the applicant already stands: a team to look at, a portal to go back to, or
+// a team still to form.
+func acceptedNextStep(data reviewEmailData) (label, path string) {
+	switch {
+	case data.Team != "":
+		return "Veure el meu equip", "/teams"
+	case data.Solo:
+		return "Anar al portal", "/dashboard"
+	default:
+		return reviewOutcomes[StatusVerified].actionLabel, reviewOutcomes[StatusVerified].actionPath
+	}
+}
+
 // sendReviewEmail tells an applicant what staff decided. The name comes from
 // the profile, which is where the form writes it; an applicant without one is
 // greeted by their address rather than by nothing.
 func sendReviewEmail(app core.App, user *core.Record, decision string) error {
-	name := user.GetString("email")
+	data := reviewEmailData{mailShell: shellFor(app), Name: user.GetString("email")}
 	if profile, err := app.FindFirstRecordByData("profiles", "uid", user.Id); err == nil {
 		if profileName := strings.TrimSpace(profile.GetString("name")); profileName != "" {
-			name = profileName
+			data.Name = profileName
 		}
+		data.Solo = profile.GetString("participation") == ParticipationSolo
+	}
+	if team, err := findUserTeam(app, user.Id, ""); err == nil && team != nil {
+		data.Team = team.GetString("name")
 	}
 
-	subject, html, err := renderReviewEmail(decision, reviewEmailData{
-		mailShell: shellFor(app),
-		Name:      name,
-	})
+	subject, html, err := renderReviewEmail(decision, data)
 	if err != nil {
 		return err
 	}

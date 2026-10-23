@@ -8,10 +8,12 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { pb } from '$lib/utils/pocketbase';
+	import { openFile } from '$lib/files';
 	import { countryList } from '$lib/config/countries';
 	import { MINIMUM_AGE, type FormField } from '$lib/config/registration';
 	import type { ProfilesResponse } from '$lib/utils/pocketbase-types';
 	import { labelParts } from '$lib/labels';
+	import { EMAILS } from '$lib/config/site';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import Combobox from '$lib/components/portal/Combobox.svelte';
 
@@ -21,7 +23,8 @@
 		file = $bindable(null),
 		invalid = false,
 		required = field.required === true,
-		profile = null
+		profile = null,
+		locked = false
 	}: {
 		field: FormField;
 		value: unknown;
@@ -36,6 +39,11 @@
 		required?: boolean;
 		/** Needed to show a file that is already stored rather than only a new one. */
 		profile?: ProfilesResponse | null;
+		/**
+		 * A consent the sent application carries: shown ticked and greyed, and
+		 * not to be unticked here (see `consentLocked`).
+		 */
+		locked?: boolean;
 	} = $props();
 
 	const t = $derived(locale.t.portal.form);
@@ -191,15 +199,20 @@
 					>{:else}{segment.text}{/if}{/each}
 		</p>
 	{:else if field.kind === 'checkbox'}
-		<label class="flex items-start gap-3 text-[0.9375rem] leading-snug text-graphite">
+		<label
+			class="flex items-start gap-3 text-[0.9375rem] leading-snug {locked
+				? 'cursor-not-allowed text-slate'
+				: 'text-graphite'}"
+		>
 			<input
 				{id}
 				type="checkbox"
 				bind:checked={value as boolean}
+				disabled={locked}
 				aria-invalid={invalid ? 'true' : undefined}
 				aria-required={requiredFlag}
-				aria-describedby={describedBy}
-				class="check mt-0.5"
+				aria-describedby={locked ? `${id}-locked` : describedBy}
+				class="check mt-0.5 disabled:cursor-not-allowed disabled:opacity-60"
 			/>
 			<span>
 				{#each labelSegments as segment, i (i)}{#if segment.href}<a
@@ -215,6 +228,11 @@
 					>{/if}
 			</span>
 		</label>
+		{#if locked}
+			<p id="{id}-locked" class="mt-2 pl-8 text-[0.8125rem] leading-snug text-slate">
+				{t.consentLocked(EMAILS.registrations)}
+			</p>
+		{/if}
 	{:else if field.kind === 'select' && field.display === 'radio'}
 		<!-- The group carries the state, because no single radio is the one that is
 		     wrong — the unanswered question is. -->
@@ -348,16 +366,17 @@
 						<Icon name="file" size="0.95rem" />
 						{file.name}
 					</span>
-				{:else if value && storedName}
-					<a
-						href={storedUrl}
-						target="_blank"
-						rel="noreferrer"
+				{:else if value && storedName && profile}
+					<!-- The CV is a protected file: the token it needs is fetched at the
+					     click, so this cannot be a plain link (see $lib/files). -->
+					<button
+						type="button"
+						onclick={() => openFile(profile, storedName)}
 						class="inline-flex items-center gap-2 text-[0.875rem] text-teal-700 hover:underline"
 					>
 						<Icon name="file" size="0.95rem" />
 						{storedName}
-					</a>
+					</button>
 				{/if}
 
 				<!-- Offered for a file already on the record as much as for one just

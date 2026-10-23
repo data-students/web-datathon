@@ -195,10 +195,11 @@ func registerRosterAPI(app *pocketbase.PocketBase) {
 	})
 }
 
-// teamMember is the whole of what one participant learns about another: a name
-// and a profile photo. No email, no participation name, nothing from `users`.
-// Widening this struct widens what every participant knows about three others,
-// so it is the place to stop and think rather than the place to add a field.
+// teamMember is the whole of what one participant learns about another: a name,
+// a profile photo and whether they have a place. No email, no participation
+// name, and from `users` only the coarse state publicState allows. Widening this
+// struct widens what every participant knows about three others, so it is the
+// place to stop and think rather than the place to add a field.
 type teamMember struct {
 	ID        string `json:"id"`
 	ProfileID string `json:"profileId"`
@@ -206,6 +207,10 @@ type teamMember struct {
 	Photo     string `json:"photo"`
 	IsLeader  bool   `json:"isLeader"`
 	IsYou     bool   `json:"isYou"`
+	// Verified, pending or rejected — never the parked decision behind a
+	// pending one (see publicState). Teams form before anybody is verified,
+	// so knowing which of your friends has a place is what the roster is for.
+	State string `json:"state"`
 }
 
 // teamRoster answers with the caller's own team, resolved server-side from their
@@ -240,7 +245,10 @@ func teamRoster(re *core.RequestEvent) error {
 		}
 		seen[id] = struct{}{}
 
-		entry := teamMember{ID: id, IsLeader: id == leader, IsYou: id == re.Auth.Id}
+		entry := teamMember{ID: id, IsLeader: id == leader, IsYou: id == re.Auth.Id, State: StatePending}
+		if user, err := re.App.FindRecordById("users", id); err == nil {
+			entry.State = publicState(user.GetString("status"))
+		}
 
 		// A missing profile leaves an unnamed seat rather than dropping the
 		// person: the roster and the seat count must agree.

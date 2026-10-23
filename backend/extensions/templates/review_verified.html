@@ -5,10 +5,23 @@
 	<span style="color: #101828; font-weight: 700;">{{.Event}}</span> ha estat acceptada i que
 	<span style="color: #101828; font-weight: 700;">tens la plaça assegurada</span>.
 </p>
+{{if .Team}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Ja formes part de l'equip <span style="color: #101828; font-weight: 700;">{{.Team}}</span>.
+	Des del portal pots veure qui més hi ha i si ja tenen plaça: revisem cada sol·licitud per
+	separat, així que potser encara no tothom ha rebut la resposta.
+</p>
+{{else if .Solo}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	T'has apuntat sense equip, així que no has de fer res més: t'ajudarem a trobar companys. Si
+	al final vols formar-ne un, ho pots fer des del portal.
+</p>
+{{else}}
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	El següent pas és l'equip. Pots crear-ne un i convidar qui vulguis, o entrar en un altre amb
 	el seu codi. Si ho prefereixes, apunta't sol i ja et buscarem companys.
 </p>
+{{end}}
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	El dia de l'esdeveniment hauràs d'ensenyar el teu codi QR a l'entrada. El tens sempre a
 	<a href="{{.AppURL}}/qr" style="color: #1a6f6a; text-decoration: underline;">{{.AppURL}}/qr</a>.

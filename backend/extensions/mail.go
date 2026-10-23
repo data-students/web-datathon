@@ -47,13 +47,17 @@ type mailShell struct {
 // message's content. Parsed once at start-up so a broken template fails the
 // boot rather than the first participant who earns that message.
 var emailTemplates = map[string]*template.Template{
-	"welcome":              parseEmail("welcome.html"),
-	"registration_success": parseEmail("registration_success.html"),
-	"review_verified":      parseEmail("review_verified.html"),
-	"review_rejected":      parseEmail("review_rejected.html"),
-	"team_invite":          parseEmail("team_invite.html"),
-	"mission_reminder":     parseEmail("mission_reminder.html"),
-	"pitch_turn":           parseEmail("pitch_turn.html"),
+	"welcome":               parseEmail("welcome.html"),
+	"registration_success":  parseEmail("registration_success.html"),
+	"registration_waitlist": parseEmail("registration_waitlist.html"),
+	"review_verified":       parseEmail("review_verified.html"),
+	"review_rejected":       parseEmail("review_rejected.html"),
+	"team_invite":           parseEmail("team_invite.html"),
+	"withdrawal":            parseEmail("withdrawal.html"),
+	"withdrawal_notice":     parseEmail("withdrawal_notice.html"),
+	"reminder":              parseEmail("reminder.html"),
+	"mission_reminder":      parseEmail("mission_reminder.html"),
+	"pitch_turn":            parseEmail("pitch_turn.html"),
 }
 
 // Every message is parsed with the shared blocks too, so any of them can say
@@ -98,7 +102,12 @@ func sendEmail(app core.App, to string, subject string, name string, data any) e
 	if err != nil {
 		return err
 	}
+	return sendHTML(app, to, subject, html)
+}
 
+// sendHTML posts a message that is already drawn, for the senders that need
+// the rendered subject or body before it goes.
+func sendHTML(app core.App, to, subject, html string) error {
 	return app.NewMailClient().Send(&mailer.Message{
 		From:    sender(app),
 		To:      []mail.Address{{Address: to}},

@@ -29,6 +29,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerTeamHooks(app)
 	registerParticipationHooks(app)
 	registerRealtimeKeepalive(app)
+	registerDispatchAPI(app)
 	RegisterAPIRoutes(app)
 	registerMissions(app)
 	registerTickets(app)
@@ -68,17 +69,25 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 	// A participant may not move their own status *at all*: submitting goes
 	// through POST /api/applications/submit (see application.go), which checks
 	// completeness and saves the record itself. One door, not two.
+	//
+	// `submitted_at` is guarded for the same reason: the review queue is ordered
+	// by it, so a participant who could write it could jump the queue.
 	app.OnRecordUpdateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		original, err := app.FindRecordById("users", e.Record.Id)
 		if err != nil {
 			return err
 		}
 
-		if original.GetString("status") == e.Record.GetString("status") || isStaff(e) {
+		if isStaff(e) {
 			return e.Next()
 		}
-
-		return apis.NewForbiddenError("Only staff can change the verification status", nil)
+		if original.GetString("status") != e.Record.GetString("status") {
+			return apis.NewForbiddenError("Only staff can change the verification status", nil)
+		}
+		if !original.GetDateTime("submitted_at").Equal(e.Record.GetDateTime("submitted_at")) {
+			return apis.NewForbiddenError("The submission time is set by the server", nil)
+		}
+		return e.Next()
 	})
 
 	app.OnRecordAfterCreateSuccess("users").BindFunc(func(e *core.RecordEvent) error {
@@ -208,6 +217,18 @@ func sendRegistrationSuccessEmail(app core.App, email, name string) error {
 	return sendEmail(app, email, data.Subject, "registration_success", data)
 }
 
+// sendWaitlistEmail is the confirmation for a form that arrived after the
+// places ran out. It says the form is safe with us and that a place depends on
+// somebody else leaving one, so a reply can be a long time coming or never.
+func sendWaitlistEmail(app core.App, email, name string) error {
+	data := registrationEmail{mailShell: shellFor(app), Name: name}
+	data.Subject = data.Event + ": estàs a la llista d'espera"
+	data.Heading = "Ets a la llista d'espera ⏳"
+	data.Preview = "Les places s'han esgotat, però la teva sol·licitud ja és a la cua."
+
+	return sendEmail(app, email, data.Subject, "registration_waitlist", data)
+}
+
 func registerTeamHooks(app *pocketbase.PocketBase) {
 	app.OnRecordCreateRequest("teams").BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Auth == nil {
@@ -318,8 +339,8 @@ func registerTeamJoinAPI(app *pocketbase.PocketBase) {
 // update-request hooks above, so every one of those rules is repeated here
 // rather than assumed.
 func joinTeamByCode(re *core.RequestEvent) error {
-	if re.Auth.GetString("status") != StatusVerified {
-		return re.ForbiddenError("Only verified participants can join a team", nil)
+	if !canTeamUp(re.Auth.GetString("status")) {
+		return re.ForbiddenError("A participant who has been turned down cannot join a team", nil)
 	}
 
 	code := re.Request.PathValue("code")

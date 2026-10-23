@@ -19,6 +19,7 @@ export enum Collections {
 	MissionSettings = "mission_settings",
 	MissionSubscriptions = "mission_subscriptions",
 	Profiles = "profiles",
+	ReviewVotes = "review_votes",
 	TeamInvites = "team_invites",
 	Teams = "teams",
 	Users = "users",
@@ -305,6 +306,20 @@ export type ProfilesRecord = {
 	updated: IsoAutoDateString
 }
 
+export enum ReviewVotesVoteOptions {
+	"FOR" = "FOR",
+	"AGAINST" = "AGAINST",
+}
+export type ReviewVotesRecord = {
+	applicant: RecordIdString
+	created: IsoAutoDateString
+	id: string
+	note?: string
+	reviewer: RecordIdString
+	updated: IsoAutoDateString
+	vote: ReviewVotesVoteOptions
+}
+
 export type TeamInvitesRecord = {
 	created: IsoAutoDateString
 	email: string
@@ -325,11 +340,13 @@ export type TeamsRecord = {
 
 export enum UsersStatusOptions {
 	"DRAFT" = "DRAFT",
+	"WAITLIST" = "WAITLIST",
 	"PENDING" = "PENDING",
 	"ACCEPTED" = "ACCEPTED",
 	"DECLINED" = "DECLINED",
 	"VERIFIED" = "VERIFIED",
 	"REJECTED" = "REJECTED",
+	"WITHDRAWN" = "WITHDRAWN",
 }
 export type UsersRecord = {
 	created: IsoAutoDateString
@@ -337,7 +354,9 @@ export type UsersRecord = {
 	emailVisibility?: boolean
 	id: string
 	password: string
+	reminded_at?: IsoDateString
 	status?: UsersStatusOptions
+	submitted_at?: IsoDateString
 	tokenKey: string
 	updated: IsoAutoDateString
 	verified?: boolean
@@ -357,6 +376,7 @@ export type MissionScansResponse<Texpand = unknown> = Required<MissionScansRecor
 export type MissionSettingsResponse<Texpand = unknown> = Required<MissionSettingsRecord> & BaseSystemFields<Texpand>
 export type MissionSubscriptionsResponse<Texpand = unknown> = Required<MissionSubscriptionsRecord> & BaseSystemFields<Texpand>
 export type ProfilesResponse<Texpand = unknown> = Required<ProfilesRecord> & BaseSystemFields<Texpand>
+export type ReviewVotesResponse<Texpand = unknown> = Required<ReviewVotesRecord> & BaseSystemFields<Texpand>
 export type TeamInvitesResponse<Texpand = unknown> = Required<TeamInvitesRecord> & BaseSystemFields<Texpand>
 export type TeamsResponse<Texpand = unknown> = Required<TeamsRecord> & BaseSystemFields<Texpand>
 export type UsersResponse<Texpand = unknown> = Required<UsersRecord> & AuthSystemFields<Texpand>
@@ -377,6 +397,7 @@ export type CollectionRecords = {
 	mission_settings: MissionSettingsRecord
 	mission_subscriptions: MissionSubscriptionsRecord
 	profiles: ProfilesRecord
+	review_votes: ReviewVotesRecord
 	team_invites: TeamInvitesRecord
 	teams: TeamsRecord
 	users: UsersRecord
@@ -396,6 +417,7 @@ export type CollectionResponses = {
 	mission_settings: MissionSettingsResponse
 	mission_subscriptions: MissionSubscriptionsResponse
 	profiles: ProfilesResponse
+	review_votes: ReviewVotesResponse
 	team_invites: TeamInvitesResponse
 	teams: TeamsResponse
 	users: UsersResponse
