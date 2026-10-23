@@ -894,6 +894,21 @@ export const ca = {
 					closedNow: "Ja s'ha tancat: no es pot canviar. Parleu amb l'organització.",
 					noneClosed:
 						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
+				},
+				registration: {
+					heading: 'Inscripció per presentar',
+					intro:
+						"Si voleu presentar, inscriviu l'equip: qui no s'inscriu no presenta. Ho pot fer qualsevol de l'equip.",
+					opens: (when: string) => `S'obre ${when}.`,
+					until: (when: string) => `Teniu fins ${when}.`,
+					register: "Inscriu l'equip",
+					withdraw: 'Retira la inscripció',
+					registered: (who: string) => (who ? `Equip inscrit per ${who}.` : 'Equip inscrit.'),
+					closedIn: "Inscripció tancada. L'ordre de presentació sortirà aquí.",
+					closedOut:
+						"La inscripció s'ha tancat i no us vau inscriure: no presenteu. Si és un error, parleu amb l'organització.",
+					noChallenge: 'Primer heu de tenir un challenge.',
+					closedNow: "Ja s'ha tancat: no es pot canviar."
 				}
 			}
 		}

@@ -717,6 +717,7 @@ export const admin = {
 				reasons: {
 					'no-challenge': 'no challenge',
 					'no-jury': 'its challenge has no jury',
+					'not-registered': 'did not sign up to present',
 					'no-checked-in': 'nobody checked in'
 				}
 			},
@@ -762,6 +763,11 @@ export const admin = {
 				closed: 'Closed',
 				apply: 'Apply'
 			},
+			registration: {
+				title: 'Signing up to present',
+				lead: (opens: string, closes: string, teams: number) =>
+					`Teams sign up from ${opens} until ${closes}; any member can do it. Teams that do not sign up are left out of the draw. ${teams === 1 ? '1 team has' : `${teams} teams have`} signed up.`
+			},
 			challengePick: {
 				title: 'Challenge choice',
 				lead: (closes: string) =>
@@ -773,6 +779,11 @@ export const admin = {
 				challenge_auto: 'Challenge choice back to the clock',
 				challenge_on: 'Challenge choice kept open',
 				challenge_off: 'Challenge choice closed',
+				registration_register: 'Team signed up by a member',
+				registration_withdraw: 'Team withdrawn by a member',
+				registration_auto: 'Sign-up back to the clock',
+				registration_on: 'Sign-up kept open',
+				registration_off: 'Sign-up closed',
 				auto_advance_on: 'Automatic advance on',
 				auto_advance_off: 'Automatic advance off',
 				mark_done: 'Marked as presented (no scan)',

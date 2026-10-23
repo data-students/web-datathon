@@ -60,6 +60,8 @@ func registerTickets(app *pocketbase.PocketBase) {
 		e.Router.POST("/api/tickets/pitch/auto", pitchAutoRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/challenge", pickChallenge).Bind(participant)
 		e.Router.POST("/api/tickets/pitch/challenge/switch", windowSwitch("challenge")).Bind(staff)
+		e.Router.POST("/api/tickets/pitch/registration", registerPitch).Bind(participant)
+		e.Router.POST("/api/tickets/pitch/registration/switch", windowSwitch("registration")).Bind(staff)
 
 		e.Router.GET("/api/tickets/audit", ticketsAudit).Bind(staff)
 		return e.Next()

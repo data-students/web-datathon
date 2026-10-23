@@ -21,6 +21,7 @@
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 	import ChallengePick from './ChallengePick.svelte';
+	import PitchSignup from './PitchSignup.svelte';
 
 	let { id }: { id?: string } = $props();
 
@@ -106,6 +107,9 @@
 				<!-- Before the order is out, the steps that decide it. -->
 				{#if view.challenge}
 					<ChallengePick challenge={view.challenge} onpicked={take} />
+				{/if}
+				{#if view.registration}
+					<PitchSignup registration={view.registration} onchanged={take} />
 				{/if}
 				<p class="measure text-pretty text-graphite">{p.unpublished}</p>
 				<p class="measure text-pretty text-graphite">{p.everyone}</p>

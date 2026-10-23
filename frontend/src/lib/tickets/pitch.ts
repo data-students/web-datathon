@@ -31,6 +31,9 @@ export const PITCH_AUTO_MINUTES = 4;
 export const PITCH_START = '2026-11-15T14:30:00+01:00';
 /** Saturday at lunch: after it only staff change a team's challenge. */
 export const CHALLENGE_CLOSE = '2026-11-14T14:00:00+01:00';
+/** Sunday: teams sign up to present until the last call for submissions. */
+export const REGISTRATION_OPEN = '2026-11-15T09:00:00+01:00';
+export const REGISTRATION_CLOSE = '2026-11-15T12:00:00+01:00';
 
 const MINUTE = 60_000;
 
@@ -52,6 +55,8 @@ export interface PitchTeam {
 	id: string;
 	/** Challenge id, or empty when the team never picked one. */
 	challenge: string;
+	/** Signed up to present (Sunday until 12:00): a team that did not is left out. */
+	registered: boolean;
 	/** Everybody in the team, the leader included. */
 	members: PitchMember[];
 }
@@ -106,7 +111,10 @@ export function juryProblems(juries: readonly PitchJury[]): string[] {
 	return problems;
 }
 
-export type Exclusion = { team: string; reason: 'no-challenge' | 'no-jury' | 'no-checked-in' };
+export type Exclusion = {
+	team: string;
+	reason: 'no-challenge' | 'no-jury' | 'not-registered' | 'no-checked-in';
+};
 
 /**
  * A draft schedule. Teams are taken in id order before any draw, so the result
@@ -130,6 +138,7 @@ export function generateSchedule(input: {
 	for (const team of teams) {
 		if (!team.challenge) excluded.push({ team: team.id, reason: 'no-challenge' });
 		else if (!juryOf.has(team.challenge)) excluded.push({ team: team.id, reason: 'no-jury' });
+		else if (!team.registered) excluded.push({ team: team.id, reason: 'not-registered' });
 		else if (!team.members.some((m) => m.checkedIn))
 			excluded.push({ team: team.id, reason: 'no-checked-in' });
 		else {

@@ -289,7 +289,7 @@ func draw(values ...int) intN {
 }
 
 func testTeam(id, challenge string, checkedIn bool) pitchTeam {
-	return pitchTeam{ID: id, Challenge: challenge, Members: []pitchMember{{id + "-a", checkedIn}, {id + "-b", false}}}
+	return pitchTeam{ID: id, Challenge: challenge, Registered: true, Members: []pitchMember{{id + "-a", checkedIn}, {id + "-b", false}}}
 }
 
 var testJuries = []pitchJury{
@@ -340,11 +340,12 @@ func TestPitchSchedule(t *testing.T) {
 	teams := []pitchTeam{
 		testTeam("t4", "c2", true), testTeam("t1", "c1", true), testTeam("t3", "c3", true),
 		testTeam("t2", "c1", true), testTeam("t5", "", true), testTeam("t6", "c9", true),
-		testTeam("t7", "c1", false),
+		testTeam("t7", "c1", false), testTeam("t8", "c1", true),
 	}
+	teams[len(teams)-1].Registered = false
 	slots, excluded := generatePitchSchedule(teams, testJuries, mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0))
 
-	wantExcluded := []pitchExclusion{{"t5", "no-challenge"}, {"t6", "no-jury"}, {"t7", "no-checked-in"}}
+	wantExcluded := []pitchExclusion{{"t5", "no-challenge"}, {"t6", "no-jury"}, {"t7", "no-checked-in"}, {"t8", "not-registered"}}
 	if !slices.Equal(excluded, wantExcluded) {
 		t.Errorf("excluded %v", excluded)
 	}

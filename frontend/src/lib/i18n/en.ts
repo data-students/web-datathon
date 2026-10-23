@@ -797,6 +797,21 @@ export const en: Dictionary = {
 					closedNow: "It has just closed: it can't be changed. Talk to the organisers.",
 					noneClosed:
 						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
+				},
+				registration: {
+					heading: 'Sign up to present',
+					intro:
+						"If you want to present, sign the team up: teams that don't sign up don't present. Anyone in the team can do it.",
+					opens: (when: string) => `Opens ${when}.`,
+					until: (when: string) => `You have until ${when}.`,
+					register: 'Sign the team up',
+					withdraw: 'Withdraw',
+					registered: (who: string) => (who ? `Team signed up by ${who}.` : 'Team signed up.'),
+					closedIn: 'Sign-up is closed. The presentation order will appear here.',
+					closedOut:
+						"Sign-up is closed and you didn't sign up: you won't present. If that's wrong, talk to the organisers.",
+					noChallenge: 'You need a challenge first.',
+					closedNow: "It has just closed: it can't be changed."
 				}
 			}
 		}

@@ -2,7 +2,10 @@
 # SQL, so no app hook runs: no profile is created and no welcome email is even
 # attempted.
 #
-#   python3 scripts/tickets/seed.py /tmp/<fresh dir>/pb_data/data.db
+#   python3 scripts/tickets/seed.py /tmp/<fresh dir>/pb_data/data.db [--registered]
+#
+# --registered also signs every team up to present, for checks that start at the
+# draw (test-notify.sh); test-local.sh signs them up through the endpoint instead.
 #
 # Refuses anything that looks like a real database: a path under
 # backend/pb_data, or a database that already has users.
@@ -13,6 +16,7 @@ import sqlite3
 import sys
 
 db = os.path.realpath(sys.argv[1])
+registered = '--registered' in sys.argv[2:]
 if '/backend/pb_data' in db:
     sys.exit('refusing: that is the project database, not a throwaway one')
 c = sqlite3.connect(db)
@@ -55,6 +59,11 @@ for t in range(12):
         'insert into teams (id,code,name,leader,team_members,challenge,created,updated) values (?,?,?,?,?,?,?,?)',
         (f'team{t:011d}', f'c{t:04d}', f'Equip {t}', members[0], json.dumps(members[1:]), challenges[t], T, T),
     )
+    if registered:
+        c.execute(
+            'insert into pitch_registrations (id,team,challenge,registered_by,created,updated) values (?,?,?,?,?,?)',
+            (f'reg{t:012d}', f'team{t:011d}', challenges[t], members[0], T, T),
+        )
     # Team 11 has nobody through the door: the draw must leave it out.
     if t != 11:
         for m in members:

@@ -96,6 +96,15 @@ export interface PitchView {
 		current: string | null;
 		options: { id: string; name: string }[];
 	} | null;
+	/** Signing up to present (Sunday until 12:00). Null without a team. */
+	registration: {
+		open: boolean;
+		opensAt: string;
+		closesAt: string;
+		registered: boolean;
+		/** Who in the team signed it up. */
+		by: string | null;
+	} | null;
 	serverNow: string;
 }
 
@@ -109,6 +118,8 @@ export interface TicketsSource {
 	pitch(): Promise<PitchView>;
 	/** Refused with `challenge-closed`, `no-team` or `not-found`. */
 	pickChallenge(challenge: string): Promise<PitchView>;
+	/** Signs the team up, or withdraws it. Refused with `registration-closed`, `no-team` or `no-challenge`. */
+	registerPitch(register: boolean): Promise<PitchView>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -242,6 +253,14 @@ export interface PitchSchedule {
 	autoMinutes: number;
 	/** Whether participants may still change their team's challenge. */
 	challengePick: { manual: Manual; open: boolean; closesAt: string };
+	/** Signing up to present, and how many teams have. */
+	registration: {
+		manual: Manual;
+		open: boolean;
+		opensAt: string;
+		closesAt: string;
+		registered: number;
+	};
 }
 
 export interface PitchScanResult {
@@ -286,6 +305,8 @@ export interface TicketsAdminSource {
 	setPitchAuto(on: boolean, reason: string): Promise<void>;
 	/** Closes the challenge choice early, keeps it open, or back to the clock. */
 	setChallengePick(manual: Manual, reason: string): Promise<void>;
+	/** The same for signing up to present. */
+	setRegistration(manual: Manual, reason: string): Promise<void>;
 
 	audit(): Promise<AuditEntry[]>;
 	vrScoreBoard(): Promise<VrScoreBoard>;

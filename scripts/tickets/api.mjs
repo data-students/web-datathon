@@ -175,6 +175,34 @@ check('closed: staff (dashboard) still change it', r.status === 200, j(r));
 r = await call('POST', '/api/tickets/pitch/challenge/switch', { manual: 'auto', reason: 'Torna al rellotge' }, staff);
 check('back to the clock', (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.challengePick?.open === true);
 
+// Sunday until 12:00: signing up to present (P2). Today is before it opens.
+const wait = () => new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0, 2));
+check('pitch/me shows sign-up, not open yet, not signed up', r.json.registration?.open === false && r.json.registration.registered === false, j(r.json.registration));
+await wait();
+r = await call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(0, 2));
+check('signing up before it opens -> registration-closed', r.json?.code === 'registration-closed', j(r));
+r = await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'on', reason: 'Assaig' }, staff);
+check('staff open the sign-up', r.json?.ok === true, j(r));
+await wait();
+r = await call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(0, 2));
+check('any member signs the team up, and the card names who', r.json?.registration?.registered === true && r.json.registration.by === 'u002@datathon.test', j(r.json?.registration));
+r = await call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(0, 0));
+check('another member signing up again changes nothing', r.json?.registration?.registered === true, j(r.json?.registration));
+await wait();
+r = await call('POST', '/api/tickets/pitch/registration', { register: false }, teamToken(0, 2));
+check('withdraw', r.json?.registration?.registered === false, j(r.json?.registration));
+// Every team at once, from a member each: one row per team, whoever races.
+const signups = await Promise.all(Array.from({ length: 12 }, (_, t) =>
+	call('POST', '/api/tickets/pitch/registration', { register: true }, teamToken(t, 1))));
+check('twelve teams sign up at once', signups.every((x) => x.json?.registration?.registered === true), j(signups.map((x) => x.status)));
+r = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+check('staff see how many signed up', r.registration?.registered === 12 && r.registration.open === true, j(r.registration));
+await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'off', reason: 'Tancat' }, staff);
+await wait();
+r = await call('POST', '/api/tickets/pitch/registration', { register: false }, teamToken(1, 2));
+check('closed: withdrawing is refused -> registration-closed', r.json?.code === 'registration-closed', j(r));
+
 const juries = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
 	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002', 'chal00000000003'] }
