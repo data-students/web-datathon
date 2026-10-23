@@ -180,6 +180,7 @@ export const admin = {
 			scheduled: 'Not open yet',
 			inactive: 'Mission paused',
 			'not-earned': 'No prize yet',
+			'needs-talk': 'No talk yet',
 			closed: 'Stand closed',
 			invalid: 'Not a valid code',
 			offline: 'No connection',
@@ -198,6 +199,8 @@ export const admin = {
 				'It opens at {time} (Barcelona). If it has started, open it from Schedule in Data Missions.',
 			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
 			'not-earned': 'The first level takes 4 missions.',
+			'needs-talk':
+				'Any prize takes at least one of the three talks. If they went and were not scanned, a manager can reopen that talk in Schedule and scan them.',
 			closed: 'It opens at {time} (Barcelona). Open it by hand under Prize stand in Data Missions.',
 			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 			offline: 'Nothing was recorded. Try again.',

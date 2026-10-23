@@ -42,8 +42,8 @@ func TestMissionCatalogueMatchesTheEvent(t *testing.T) {
 			t.Errorf("%s is on %s, outside the event", m.ID, day)
 		}
 	}
-	if len(missionCatalog) != 10 {
-		t.Errorf("expected the 10 missions of missions.ts, got %d", len(missionCatalog))
+	if len(missionCatalog) != 11 {
+		t.Errorf("expected the 11 missions of missions.ts, got %d", len(missionCatalog))
 	}
 }
 
@@ -159,20 +159,25 @@ func TestPrizeStandOpensAtTheCeremonyUnlessStaffSayOtherwise(t *testing.T) {
 
 func TestDecidePrize(t *testing.T) {
 	cases := []struct {
-		done          int
-		claimed, open bool
-		want          string
+		done                int
+		talk, claimed, open bool
+		want                string
 	}{
-		{3, false, true, "not-earned"},
-		{4, false, true, "claimed"},
-		{10, false, true, "claimed"},
-		{10, false, false, "closed"},
+		{3, true, false, true, "not-earned"},
+		{4, true, false, true, "claimed"},
+		{10, true, false, true, "claimed"},
+		{10, true, false, false, "closed"},
 		// Once only, and said even with the stand shut.
-		{10, true, false, "already-claimed"},
-		{10, true, true, "already-claimed"},
+		{10, true, true, false, "already-claimed"},
+		{10, true, true, true, "already-claimed"},
+		// No talk, no prize at any level; the level is named first.
+		{4, false, false, true, "needs-talk"},
+		{10, false, false, true, "needs-talk"},
+		{3, false, false, true, "not-earned"},
+		{10, false, true, true, "already-claimed"},
 	}
 	for _, c := range cases {
-		if got := decidePrize(c.done, c.claimed, c.open); got != c.want {
+		if got := decidePrize(c.done, c.talk, c.claimed, c.open); got != c.want {
 			t.Errorf("%+v: got %s", c, got)
 		}
 	}
@@ -229,5 +234,22 @@ func TestMissionReminderEmailNamesTheMissionAndTime(t *testing.T) {
 		if !bytes.Contains([]byte(html), []byte(want)) {
 			t.Errorf("reminder email is missing %q", want)
 		}
+	}
+}
+
+func TestAnyOfTheThreeTalksCounts(t *testing.T) {
+	if len(missionTalks) != 3 {
+		t.Fatalf("want three talks, got %d", len(missionTalks))
+	}
+	for _, id := range missionTalks {
+		if !isMission(id) {
+			t.Errorf("%s is not in the catalogue", id)
+		}
+		if !attendedTalk(map[string]bool{id: true}) {
+			t.Errorf("%s should count", id)
+		}
+	}
+	if attendedTalk(map[string]bool{"vr": true, "snack": true, "karaoke": true}) {
+		t.Error("only talks count")
 	}
 }

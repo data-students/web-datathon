@@ -405,10 +405,10 @@ export const ELEMENTS: readonly Element[] = (
 
 /**
  * Mission → tile, in the order of MISSIONS; the final mission gets the large
- * I15. I13 is left empty; the edge blocks, the cut pieces and the end piece
- * never carry one.
+ * I15. Eleven missions fill every slot tile; the edge blocks, the cut pieces
+ * and the end piece never carry one.
  */
-export const MISSION_TILES = ['I1', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I11', 'I12', 'I15'];
+export const MISSION_TILES = ['I1', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I11', 'I12', 'I13', 'I15'];
 
 /** Places the missions; with more missions than tiles the grid grows below. */
 export function layout(missions: readonly { id: string }[]) {
