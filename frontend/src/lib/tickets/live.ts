@@ -70,6 +70,12 @@ export const liveAdminSource: TicketsAdminSource = {
 		call<{ moved: string[] }>('/api/tickets/pitch/rebalance', 'POST', { juries, reason }),
 	scanPitch: (token, jury) =>
 		call<PitchScanResult>(`/api/tickets/pitch/scan/${encodeURIComponent(token)}`, 'POST', { jury }),
+	addTurn: async (input) => {
+		await call('/api/tickets/pitch/turn', 'POST', input);
+	},
+	saveSides: async (sides, reason) => {
+		await call('/api/tickets/pitch/sides', 'POST', { sides, reason });
+	},
 	pitchOverride: async (change) => {
 		await call('/api/tickets/pitch/override', 'POST', change);
 	},

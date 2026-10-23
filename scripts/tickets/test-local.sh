@@ -12,7 +12,8 @@
 #  1. Builds the backend and applies every migration to an empty database.
 #  2. Seeds it through SQL (no hooks: not even a welcome email is attempted).
 #  3. Runs the API checks with TICKETS_ENABLED=true, including 240 requests at
-#     once for 64 VR seats.
+#     once for 64 VR seats; then again with PITCH_ROUNDS_ENABLED=true for the
+#     ticket's answers and the second turns (rounds.mjs).
 #  4. Checks that no email was attempted and that every pre-existing collection
 #     is byte-identical (except the Data Missions rows the checks create on
 #     purpose: missions and the prize stand opened by hand, a few visits and one
@@ -38,7 +39,7 @@ trap cleanup EXIT
 
 # No mail settings from the shell can reach this server.
 clean_env=(env -u SMTP_HOST -u SMTP_PORT -u SMTP_USERNAME -u SMTP_PASSWORD
-	-u TICKETS_ENABLED -u TICKETS_NOTIFY_ENABLED -u TICKETS_NOTIFY_DRY_RUN
+	-u TICKETS_ENABLED -u TICKETS_NOTIFY_ENABLED -u TICKETS_NOTIFY_DRY_RUN -u PITCH_ROUNDS_ENABLED
 	-u MISSIONS_NOTIFY_ENABLED -u ADMIN_EMAILS -u PB_DEV_SEED JWT_SECRET=prueba-local)
 
 serve() {
@@ -91,6 +92,11 @@ python3 "$HERE/snapshot.py" "$WORK/pb_data/data.db" "$WORK/before.json"
 step "3. API checks with TICKETS_ENABLED=true"
 serve TICKETS_ENABLED=true
 bun "$HERE/api.mjs"
+stop
+
+step "3b. The side rounds on (PITCH_ROUNDS_ENABLED=true), on the same data"
+serve TICKETS_ENABLED=true PITCH_ROUNDS_ENABLED=true
+bun "$HERE/rounds.mjs"
 stop
 
 step "4. No email attempted, existing data untouched"

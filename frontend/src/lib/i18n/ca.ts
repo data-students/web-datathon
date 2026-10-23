@@ -882,6 +882,11 @@ export const ca = {
 				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
 				qr: 'Obre el meu QR',
 				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.',
+				extra: {
+					side: 'Ronda de la side challenge',
+					promoted: "Torn extra: el jurat de l'AED us ha fet pujar",
+					lead: 'Torneu a presentar en aquesta altra sala.'
+				},
 				challenge: {
 					heading: 'El vostre challenge',
 					intro:

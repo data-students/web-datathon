@@ -568,3 +568,105 @@ test('the draft: a redraw makes older screens stale, a seed replays it, and a le
 		'published'
 	);
 });
+
+test('second turns: a side round in its own jury and a team moved up by the AED, with clashes caught', async () => {
+	await refuses(
+		scene().admin.addTurn({ team: 't-ona', jury: 1, kind: 'side', reason: 'x' }),
+		'rounds-off'
+	);
+	const { source, admin } = scene('open', true);
+	const before = await admin.pitchSchedule();
+	// The side challenges' juries: no challenge of their own, only their round.
+	await admin.rebalancePitch(
+		[...before.juries, { number: 4, label: 'FME Tukey', room: 'A4', challenges: [] }],
+		'jurat de la side challenge'
+	);
+	await refuses(admin.addTurn({ team: 't-ona', jury: 9, kind: 'side', reason: 'x' }), 'no-jury');
+	await admin.addTurn({ team: 't-ona', jury: 4, kind: 'side', reason: 'top 3 Tukey, aula 1' });
+	await refuses(
+		admin.addTurn({ team: 't-ona', jury: 4, kind: 'side', reason: 'x' }),
+		'already-in-queue'
+	);
+	// The participant's team is still waiting in jury 1: a turn in jury 4 right
+	// after t-ona's would have it in two rooms at once.
+	await refuses(
+		admin.addTurn({ team: 'mock-team', jury: 4, kind: 'side', reason: 'top Tukey' }),
+		'clash'
+	);
+	await admin.addTurn({
+		team: 'mock-team',
+		jury: 4,
+		kind: 'side',
+		reason: 'el jurat 1 els avança',
+		force: true
+	});
+	let schedule = await admin.pitchSchedule();
+	const four = schedule.rows.filter((r) => r.jury === 4);
+	assert.deepEqual(
+		four.map((r) => [r.team, r.position, r.kind]),
+		[
+			['t-ona', 1, 'side'],
+			['mock-team', 2, 'side']
+		]
+	);
+	assert.ok(four[1].conflict, 'flagged to staff');
+	assert.ok(schedule.rows.some((r) => r.team === 'mock-team' && r.jury === 1 && r.kind === 'main'));
+
+	let view = await source.pitch();
+	assert.equal(view.turn?.jury, 1);
+	assert.deepEqual(
+		view.extra.map((e) => [e.jury, e.kind, e.ahead]),
+		[[4, 'side', 1]]
+	);
+
+	// Jury 4's scanner: t-ona first, then the participant's team.
+	let scan = await admin.scanPitch('mock-me', 4);
+	assert.equal(scan.outcome, 'not-yet');
+	assert.equal(scan.ahead, 1);
+	assert.equal((await admin.scanPitch('t-ona-1', 4)).outcome, 'recorded');
+	assert.equal((await admin.scanPitch('mock-me', 4)).outcome, 'recorded');
+	// Somebody whose team has no turn there is sent to its own room.
+	scan = await admin.scanPitch('t-riu-1', 4);
+	assert.equal(scan.outcome, 'wrong-jury');
+	assert.equal(scan.jury, 2);
+	view = await source.pitch();
+	assert.equal(view.extra[0].status, 'done');
+	assert.equal(view.turn?.status, 'pending', 'the turn from the draw is its own');
+
+	// The AED jury moves t-riu up (it presented first in jury 2): at the end of jury 1's queue.
+	await admin.addTurn({ team: 't-riu', jury: 1, kind: 'promoted', reason: "l'AED el puja" });
+	schedule = await admin.pitchSchedule();
+	const one = schedule.rows.filter((r) => r.jury === 1);
+	assert.deepEqual(one.at(-1) && [one.at(-1)!.team, one.at(-1)!.position, one.at(-1)!.kind], [
+		't-riu',
+		one.length,
+		'promoted'
+	]);
+	// Staff act on that turn by naming its queue; the drawn one is untouched.
+	await admin.pitchOverride({ action: 'skip', team: 't-riu', queue: 1, reason: 'no hi són' });
+	schedule = await admin.pitchSchedule();
+	assert.equal(schedule.rows.find((r) => r.team === 't-riu' && r.jury === 1)?.status, 'skipped');
+	assert.equal(schedule.rows.find((r) => r.team === 't-riu' && r.jury === 2)?.status, 'done');
+	await admin.pitchOverride({ action: 'remove', team: 't-riu', queue: 1, reason: 'error' });
+	await refuses(
+		admin.pitchOverride({ action: 'remove', team: 't-riu', queue: 2, reason: 'x' }),
+		'not-found'
+	);
+	assert.ok(!(await admin.pitchSchedule()).rows.some((r) => r.team === 't-riu' && r.jury === 1));
+	const log = (await admin.audit()).map((e) => e.action);
+	assert.ok(
+		log.includes('turn_side') && log.includes('turn_promoted') && log.includes('remove_turn')
+	);
+});
+
+test('staff replace the side challenges; a ticket then offers the new ones', async () => {
+	const { source, admin } = scene('open', true);
+	await refuses(admin.saveSides([{ id: 'Bad Id', name: 'x', jury: 4 }], 'x'), 'bad-sides');
+	await admin.saveSides([{ id: 'tukey', name: 'FME Tukey', jury: 6 }], 'només una');
+	assert.deepEqual((await source.pitch()).registration?.sides, [
+		{ id: 'tukey', name: 'FME Tukey' }
+	]);
+	assert.deepEqual((await admin.pitchSchedule()).sides, [
+		{ id: 'tukey', name: 'FME Tukey', jury: 6 }
+	]);
+});

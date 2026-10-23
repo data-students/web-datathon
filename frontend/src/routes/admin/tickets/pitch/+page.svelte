@@ -20,6 +20,11 @@
 	 * §4): every move, add and publish carries the draft this screen showed, so
 	 * nobody acts on an order somebody else has just redrawn. A draw is replayed
 	 * from its seed, which the log keeps.
+	 *
+	 * With the side rounds on (PITCH_ROUNDS_ENABLED), once the order is out a
+	 * team can get a second turn at the end of another jury's queue — its side
+	 * challenge's round, or moved up by the AED jury. A team then shows in two
+	 * queues; a turn too close to its other one is refused, or flagged live.
 	 */
 	import { onMount } from 'svelte';
 	import { admin } from '$lib/content/admin';
@@ -266,19 +271,22 @@
 		const form = new FormData(event.currentTarget as HTMLFormElement);
 		const reason = String(form.get('reason') ?? '');
 		const change = (
-			action === 'move'
-				? {
-						action,
-						team,
-						jury: Number(form.get('jury')),
-						position: Number(form.get('position')),
-						reason
-					}
-				: { action, team, reason }
+			action === 'remove'
+				? { action, team, queue: shown.jury, reason }
+				: action === 'move'
+					? {
+							action,
+							team,
+							jury: Number(form.get('jury')),
+							position: Number(form.get('position')),
+							reason
+						}
+					: { action, team, reason }
 		) as PitchOverride;
 		// What this screen showed, so a change somebody else made meanwhile is
-		// refused instead of overwritten.
+		// refused instead of overwritten; and which of the team's turns it is.
 		change.expect = { jury: shown.jury, status: shown.status, manual: shown.manual };
+		change.queue = shown.jury;
 		if (!schedule?.published) change.draft = schedule?.draft;
 		saving = true;
 		formError = '';
@@ -292,6 +300,68 @@
 			if (e instanceof TicketsError && e.code === 'changed') await load();
 		} finally {
 			saving = false;
+		}
+	}
+
+	/** A team can be in two queues: a row is a team in one jury. */
+	const rowKey = (row: { team: string; jury: number }) => `${row.jury}/${row.team}`;
+	/** A second turn has its own place: no move across queues, but it can be taken away. */
+	const actionsFor = (kind: string) =>
+		Object.entries(p.actions).filter(([value]) =>
+			kind === 'main' ? value !== 'remove' : value !== 'move'
+		);
+
+	/* ---- A second turn: a side round, or moved up by the AED ---- */
+
+	let turnNote = $state<Record<number, string>>({});
+	async function addTurn(event: SubmitEvent, jury: number) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		turnNote[jury] = '';
+		try {
+			await ticketsAdminSource.addTurn({
+				team: String(form.get('team')),
+				jury,
+				kind: String(form.get('kind')) === 'promoted' ? 'promoted' : 'side',
+				reason: String(form.get('reason') ?? ''),
+				force: form.get('force') === 'on'
+			});
+			(event.currentTarget as HTMLFormElement).reset();
+			await load();
+		} catch (e) {
+			turnNote[jury] = errorText(e);
+		}
+	}
+	/** Every team with a drawn turn, by name: who can be given a second one. */
+	const drawnTeams = $derived(
+		(schedule?.rows ?? [])
+			.filter((r) => r.kind === 'main')
+			.sort((x, y) => x.teamName.localeCompare(y.teamName))
+	);
+	const sideJuries = $derived(new Set((schedule?.sides ?? []).map((s) => s.jury)));
+
+	/* ---- The side challenges, edited as a copy until saved ---- */
+
+	let sides = $state<{ id: string; name: string; jury: number }[]>([]);
+	let sidesDirty = $state(false);
+	let sidesNote = $state<{ ok: boolean; text: string } | null>(null);
+	$effect(() => {
+		if (schedule && !sidesDirty) sides = schedule.sides.map((s) => ({ ...s }));
+	});
+	async function saveSides(event: SubmitEvent) {
+		event.preventDefault();
+		const reason = String(new FormData(event.currentTarget as HTMLFormElement).get('reason') ?? '');
+		sidesNote = null;
+		try {
+			await ticketsAdminSource.saveSides(
+				sides.map((s) => ({ ...s, jury: Number(s.jury) })),
+				reason
+			);
+			sidesDirty = false;
+			sidesNote = { ok: true, text: p.sides.saved };
+			await load();
+		} catch (e) {
+			sidesNote = { ok: false, text: errorText(e) };
 		}
 	}
 
@@ -510,7 +580,7 @@
 								<p class="mt-4 text-[0.875rem] text-ink-muted">{p.queue.empty}</p>
 							{:else}
 								<ol class="mt-4 flex flex-col divide-y divide-border-subtle">
-									{#each rows as row (row.team)}
+									{#each rows as row (rowKey(row))}
 										{@const isNext = row === next}
 										<li class="py-3 {isNext ? '-mx-3 rounded-md bg-surface px-3' : ''}">
 											<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -530,6 +600,11 @@
 												<span class="text-[0.8125rem] {statusTone[row.status]}">
 													{p.queue.status[row.status]}
 												</span>
+												{#if row.kind !== 'main'}
+													<span class="text-[0.8125rem] font-medium text-ink"
+														>· {p.queue.kinds[row.kind]}</span
+													>
+												{/if}
 												{#if row.status === 'done' && !row.confirmed}
 													<span class="text-[0.8125rem] text-caution">· {p.queue.unconfirmed}</span>
 												{/if}
@@ -559,6 +634,15 @@
 													{row.checkins.map((c) => c.name).join(', ') || p.queue.nobody}
 												</p>
 											{/if}
+											{#if row.conflict}
+												<p
+													role="alert"
+													class="mt-2 ml-9 flex items-center gap-2 rounded-md border border-caution/30 bg-caution/5 px-3 py-2 text-[0.8125rem] text-caution"
+												>
+													<Icon name="alert" size="1rem" />
+													{p.queue.conflict}
+												</p>
+											{/if}
 											{#if row.overdue !== null}
 												<p
 													role="alert"
@@ -572,7 +656,7 @@
 												{#if isNext}
 													<button
 														type="button"
-														onclick={() => edit(row.team, 'start')}
+														onclick={() => edit(rowKey(row), 'start')}
 														aria-label="{p.queue.start}: {row.teamName}"
 														class={primary}
 													>
@@ -581,7 +665,7 @@
 												{/if}
 												<button
 													type="button"
-													onclick={() => edit(row.team, isNext ? 'skip' : 'start')}
+													onclick={() => edit(rowKey(row), isNext ? 'skip' : 'start')}
 													aria-label="{a.change}: {row.teamName}"
 													class={button}
 												>
@@ -589,7 +673,7 @@
 												</button>
 											</div>
 
-											{#if editing === row.team}
+											{#if editing === rowKey(row)}
 												<form
 													onsubmit={(event) => submitChange(event, row.team, row)}
 													class="mt-3 flex flex-col gap-3 rounded-md bg-surface p-4"
@@ -598,7 +682,7 @@
 														<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
 															{a.change}
 															<select bind:value={action} class={field}>
-																{#each Object.entries(p.actions) as [value, label] (value)}
+																{#each actionsFor(row.kind) as [value, label] (value)}
 																	<option {value}>{label}</option>
 																{/each}
 															</select>
@@ -644,6 +728,55 @@
 										</li>
 									{/each}
 								</ol>
+							{/if}
+
+							{#if schedule.published && schedule.rounds}
+								<details class="mt-4 border-t border-border-subtle pt-4">
+									<summary class="cursor-pointer text-[0.875rem] font-medium">
+										{p.queue.second.title}
+									</summary>
+									<p class="mt-2 text-[0.8125rem] text-pretty text-ink-muted">
+										{p.queue.second.lead}
+									</p>
+									<form
+										onsubmit={(event) => addTurn(event, jury.number)}
+										class="mt-3 flex flex-col gap-3"
+									>
+										<div class="flex flex-wrap gap-3">
+											<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+												{p.queue.second.team}
+												<select name="team" required class={field}>
+													{#each drawnTeams.filter((r) => !rows.some((q) => q.team === r.team)) as r (r.team)}
+														<option value={r.team}>{r.teamName}</option>
+													{/each}
+												</select>
+											</label>
+											<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+												{p.queue.second.kind}
+												<select
+													name="kind"
+													value={sideJuries.has(jury.number) ? 'side' : 'promoted'}
+													class={field}
+												>
+													<option value="side">{p.queue.kinds.side}</option>
+													<option value="promoted">{p.queue.kinds.promoted}</option>
+												</select>
+											</label>
+										</div>
+										<label class="flex items-center gap-2 text-[0.8125rem] text-ink-muted">
+											<input type="checkbox" name="force" class="size-4" />
+											{p.queue.second.force}
+										</label>
+										{@render reasonField(`turn-${jury.number}`)}
+										<div class="flex flex-wrap items-center gap-3">
+											<button type="submit" class={primary}>{p.queue.second.submit}</button>
+											{#if turnNote[jury.number]}<span
+													role="alert"
+													class="text-[0.8125rem] text-danger">{turnNote[jury.number]}</span
+												>{/if}
+										</div>
+									</form>
+								</details>
 							{/if}
 						</section>
 					{/each}
@@ -751,6 +884,88 @@
 					</div>
 				</form>
 			</section>
+
+			<!-- Side challenges: what a ticket offers, and the jury of each round. -->
+			{#if schedule.rounds}
+				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
+					<h2 class="text-[1.125rem] font-medium">{p.sides.title}</h2>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{p.sides.lead}</p>
+					<form onsubmit={saveSides} class="mt-5 flex flex-col gap-4">
+						<ul class="flex flex-col gap-3">
+							{#each sides as side, i (i)}
+								<li class="flex flex-wrap items-end gap-3">
+									<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+										{p.sides.id}
+										<input
+											bind:value={sides[i].id}
+											oninput={() => (sidesDirty = true)}
+											required
+											class="{field} w-32 font-mono"
+										/>
+									</label>
+									<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+										{p.sides.name}
+										<input
+											bind:value={sides[i].name}
+											oninput={() => (sidesDirty = true)}
+											required
+											class="{field} w-44"
+										/>
+									</label>
+									<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+										{p.sides.jury}
+										<input
+											bind:value={sides[i].jury}
+											oninput={() => (sidesDirty = true)}
+											type="number"
+											min="1"
+											required
+											class="{field} w-20"
+										/>
+									</label>
+									<button
+										type="button"
+										onclick={() => {
+											sides = sides.filter((_, k) => k !== i);
+											sidesDirty = true;
+										}}
+										aria-label="{p.sides.remove}: {side.name || side.id}"
+										class={button}
+									>
+										{p.sides.remove}
+									</button>
+								</li>
+							{/each}
+						</ul>
+						<div>
+							<button
+								type="button"
+								onclick={() => {
+									sides = [...sides, { id: '', name: '', jury: 1 }];
+									sidesDirty = true;
+								}}
+								class={button}
+							>
+								{p.sides.add}
+							</button>
+						</div>
+						{#if sidesDirty}
+							{@render reasonField('sides')}
+						{/if}
+						<div class="flex flex-wrap items-center gap-3">
+							<button type="submit" disabled={!sidesDirty} class={primary}>{p.sides.save}</button>
+							{#if sidesNote}
+								<span
+									role={sidesNote.ok ? 'status' : 'alert'}
+									class="text-[0.8125rem] {sidesNote.ok ? 'text-success' : 'text-danger'}"
+								>
+									{sidesNote.text}
+								</span>
+							{/if}
+						</div>
+					</form>
+				</section>
+			{/if}
 
 			<!-- Drawing the order: only until it is published. -->
 			{#if !schedule.published}

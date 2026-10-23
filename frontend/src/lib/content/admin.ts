@@ -553,6 +553,12 @@ export const admin = {
 			'no-jury': 'That jury does not exist.',
 			'already-scheduled': 'That team already has a turn.',
 			'unknown-side': 'That side challenge does not exist.',
+			'rounds-off': 'The side rounds are off on this server (PITCH_ROUNDS_ENABLED).',
+			'already-in-queue': 'That team already has a turn in this queue.',
+			clash:
+				'Too close to another turn of that team. Tick "add it even if…" and say why, or pick a later moment.',
+			'bad-sides': 'Each side challenge needs a short id (a-z, 0-9), a name and a jury number.',
+			'jury-has-turns': 'A jury you removed still has second turns. Take them away first.',
 			empty: 'Draw the order first.',
 			'bad-kills': 'Kills are a whole number from 0 to 999.',
 			'not-checked-in': 'Only people checked in on this slot get a score. A no-show counts as 0.',
@@ -745,7 +751,33 @@ export const admin = {
 				overdue: (min: number) => `${min} min late and holding the queue`,
 				side: (name: string) => `Side: ${name}`,
 				sponsor: 'Wants the sponsors',
-				start: 'Start presentation'
+				start: 'Start presentation',
+				kinds: {
+					main: 'Drawn',
+					side: 'Side round',
+					promoted: 'Moved up by the AED'
+				} as Record<string, string>,
+				conflict:
+					'Too close to another turn of this team, as things run now. Hold one of them or move it.',
+				second: {
+					title: 'Give a team a turn here',
+					lead: "A side challenge's top teams present again here, or the AED jury moves a team up to the end of this queue. The team is told by email.",
+					team: 'Team',
+					kind: 'Why',
+					force: 'Add it even if it is too close to another of its turns',
+					submit: 'Add turn'
+				}
+			},
+			sides: {
+				title: 'Side challenges',
+				lead: 'What a team can opt for on its ticket (one at most), and the jury that hears its round. Their juries need no challenge of their own.',
+				id: 'Id',
+				name: 'Name',
+				jury: 'Jury',
+				add: 'Add a side challenge',
+				remove: 'Remove',
+				save: 'Save side challenges',
+				saved: 'Saved.'
 			},
 			actions: {
 				start: 'Start presentation (no scan)',
@@ -754,7 +786,8 @@ export const admin = {
 				force_on: 'Let them scan now',
 				force_off: 'Put on hold',
 				auto: 'Back to normal',
-				move: 'Move to another place'
+				move: 'Move to another place',
+				remove: 'Take this turn away'
 			},
 			to: { jury: 'Jury', position: 'Place' },
 			auto: {
@@ -796,6 +829,10 @@ export const admin = {
 				registration_change: 'Ticket answers changed by a member',
 				generate: 'Order drawn',
 				add: 'Team added by hand',
+				turn_side: 'Side round turn given',
+				turn_promoted: 'Moved up by the AED',
+				remove_turn: 'Second turn taken away',
+				save_sides: 'Side challenges saved',
 				registration_withdraw: 'Team withdrawn by a member',
 				registration_auto: 'Sign-up back to the clock',
 				registration_on: 'Sign-up kept open',
