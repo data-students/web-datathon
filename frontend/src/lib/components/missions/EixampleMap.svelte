@@ -130,7 +130,10 @@
 					<g class="el" class:enter style={enter ? `--i:${e.i - start}` : null} aria-hidden="true">
 						{#each e.towers ?? [] as tower, j (j)}
 							<g class="tower" style="--j:{j}">
-								{#each [...tower.legs, ...tower.lines] as [a, z], k (k)}
+								{#each tower.shapes as d, k (k)}
+									<path class="solid" {d} />
+								{/each}
+								{#each tower.lines as [a, z], k (k)}
 									<line x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} />
 								{/each}
 								{#each tower.rings as [rcx, rcy, rx, ry], k (k)}
@@ -138,6 +141,9 @@
 								{/each}
 								{#each tower.dots as [dx, dy], k (k)}
 									<circle cx={dx} cy={dy} r="1.2" />
+								{/each}
+								{#each tower.pins as [dx, dy], k (k)}
+									<circle cx={dx} cy={dy} r="0.8" />
 								{/each}
 							</g>
 						{/each}
@@ -159,8 +165,8 @@
 				<g class="ghost" aria-hidden="true">
 					{#if e.type === 'sagrada-familia'}
 						{#each e.towers ?? [] as tower, j (j)}
-							{#each [...tower.legs, ...tower.lines] as [a, z], k (`${j}-${k}`)}
-								<line x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} />
+							{#each tower.shapes as d, k (`${j}-${k}`)}
+								<path {d} />
 							{/each}
 						{/each}
 					{:else if e.d}
@@ -215,6 +221,15 @@
 	circle {
 		fill: var(--ink);
 	}
+	/* The temple's silhouettes are paper-filled: a tower in front of a block
+	   hides it, instead of the two drawings crossing. */
+	.solid {
+		fill: white;
+	}
+	/* It covers the edge of tile 01: taps go through it to the tile. */
+	.tower {
+		pointer-events: none;
+	}
 
 	.mission {
 		cursor: pointer;
@@ -236,8 +251,7 @@
 		}
 	}
 
-	.ghost path,
-	.ghost line {
+	.ghost path {
 		stroke: var(--color-slate-soft);
 		stroke-width: 0.8;
 		stroke-dasharray: 2 2.5;

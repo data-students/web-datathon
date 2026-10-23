@@ -158,12 +158,19 @@ export function illaParts(row: number, x: number, cut?: Cut, gap = GAP): Pt[][] 
 /*  Inventory and order of appearance                                  */
 /* ------------------------------------------------------------------ */
 
+/** One piece of the Sagrada Família: it draws, and grows in, as a unit. */
 export interface Tower {
-	legs: Pt[][];
+	/** Closed silhouettes, filled with paper so the blocks behind are hidden. */
+	shapes: string[];
 	lines: Pt[][];
 	/** [cx, cy, rx, ry] */
 	rings: [number, number, number, number][];
+	/** Joints, at the map's usual dot size. */
 	dots: Pt[];
+	/** The small joints of the finials. */
+	pins: Pt[];
+	/** Opposite corners of what it covers, for the map's bounds. */
+	box: [Pt, Pt];
 }
 
 export interface Element {
@@ -245,133 +252,143 @@ const wall = (id: string, from: string): Draft => {
 	};
 };
 
-const dandelion = (cx: number, cy: number, r: number): Pt[] =>
-	Array.from({ length: 8 }, (_, s) => {
-		const a = (Math.PI / 4) * s - Math.PI / 2;
-		return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-	});
+/* ------------------------------------------------------------------ */
+/*  Sagrada Família                                                    */
+/* ------------------------------------------------------------------ */
 
-/** Sagrada Família, between I4 and I5: five towers with different tops, as in the logo. */
-export const SAGRADA: Tower[] = [
-	// cross
-	{
-		legs: [
-			[
-				[138, 215],
-				[138, 201]
-			]
-		],
-		lines: [
-			[
-				[135.5, 198.5],
-				[140.5, 198.5]
-			],
-			[
-				[138, 196],
-				[138, 201]
-			]
-		],
-		rings: [],
-		dots: [
-			[138, 215],
-			[135.5, 198.5],
-			[140.5, 198.5],
-			[138, 196]
-		]
-	},
-	// oval
-	{
-		legs: [
-			[
-				[142.5, 215],
-				[144.6, 193]
-			],
-			[
-				[150, 219],
-				[147.4, 193]
-			]
-		],
-		lines: [],
-		rings: [[146, 188.5, 2.4, 4.6]],
-		dots: [
-			[142.5, 215],
-			[146, 183.9],
-			[143.6, 188.5],
-			[148.4, 188.5]
-		]
-	},
-	// central tower, the tallest, with a lattice
-	{
-		legs: [
-			[
-				[150, 219],
-				[154.5, 179]
-			],
-			[
-				[162.5, 219],
-				[158.5, 179]
-			]
-		],
-		lines: [
-			[
-				[154.5, 169.5],
-				[154.5, 179]
-			],
-			[
-				[158.5, 169.5],
-				[158.5, 179]
-			],
-			[
-				[151.5, 173],
-				[161.5, 173]
-			],
-			[
-				[151.5, 176.5],
-				[161.5, 176.5]
-			]
-		],
-		rings: [],
-		dots: [
-			[150, 219],
-			[162.5, 219],
-			[154.5, 173],
-			[158.5, 173],
-			[154.5, 176.5],
-			[158.5, 176.5]
-		]
-	},
-	// circle
-	{
-		legs: [
-			[
-				[164, 215],
-				[166, 197.6]
-			],
-			[
-				[171, 215],
-				[169, 197.6]
-			]
-		],
-		lines: [],
-		rings: [[167.5, 195, 2.8, 2.8]],
-		dots: [
-			[164, 215],
-			[171, 215]
-		]
-	},
-	// dandelion
-	{
-		legs: [
-			[
-				[177.5, 210],
-				[175, 184]
-			]
-		],
-		lines: dandelion(175, 184, 5).map((p): Pt[] => [[175, 184], p]),
-		rings: [],
-		dots: [[177.5, 210], ...dandelion(175, 184, 5)]
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const empty = (): Omit<Tower, 'box'> => ({ shapes: [], lines: [], rings: [], dots: [], pins: [] });
+
+/**
+ * A spindle tower: a shaft that narrows a little, then a parabolic top to a
+ * point. Short upright slits stand for the perforated shafts; `bands` are the
+ * horizontal rings (by default one, where the shaft turns into the top).
+ */
+function spire(x: number, yb: number, w: number, top: number, slits = 3, bands?: number[]) {
+	const t = empty();
+	const ys = yb - (yb - top) * 0.55;
+	const ws = w * 0.82;
+	const c = top + (ys - top) * 0.3;
+	t.shapes.push(
+		`M${r2(x - w / 2)},${r2(yb)} L${r2(x - ws / 2)},${r2(ys)} Q${r2(x - ws / 2)},${r2(c)} ${r2(x)},${r2(top)} ` +
+			`Q${r2(x + ws / 2)},${r2(c)} ${r2(x + ws / 2)},${r2(ys)} L${r2(x + w / 2)},${r2(yb)}`
+	);
+	for (let i = 0; i < slits; i++) {
+		const y = ys + (yb - ys) * ((i + 0.6) / (slits + 0.4));
+		t.lines.push([
+			[x, r2(y - 1.4)],
+			[x, r2(y + 1.4)]
+		]);
 	}
-];
+	for (const k of bands ?? [ys]) {
+		const half = (w - (w - ws) * ((yb - k) / (yb - ys))) / 2;
+		t.lines.push([
+			[r2(x - half), k],
+			[r2(x + half), k]
+		]);
+	}
+	t.dots.push([x - w / 2, yb], [x + w / 2, yb]);
+	// The finials reach at most 8 above the point.
+	return {
+		...t,
+		box: [
+			[x - w / 2, top - 8],
+			[x + w / 2, yb]
+		] as [Pt, Pt]
+	};
+}
+
+type Finial = (t: Tower, x: number, y: number) => void;
+const cross =
+	(s = 1): Finial =>
+	(t, x, y) => {
+		const top: Pt = [x, r2(y - 7 * s)];
+		const l: Pt = [r2(x - 2.6 * s), r2(y - 4.6 * s)];
+		const r: Pt = [r2(x + 2.6 * s), l[1]];
+		t.lines.push([[x, y], top], [l, r]);
+		t.pins.push(top, l, r);
+	};
+/** Eight rays: the logo's dandelion, which on the real temple is Mary's star. */
+const star: Finial = (t, x, y) => {
+	const c: Pt = [x, y - 3];
+	for (let k = 0; k < 8; k++) {
+		const a = (Math.PI / 4) * k - Math.PI / 2;
+		const p: Pt = [r2(c[0] + 3 * Math.cos(a)), r2(c[1] + 3 * Math.sin(a))];
+		t.lines.push([c, p]);
+		t.pins.push(p);
+	}
+};
+const oval: Finial = (t, x, y) => void t.rings.push([x, y - 2.6, 1.5, 2.6]);
+const ball: Finial = (t, x, y) => void t.rings.push([x, y - 3, 2.6, 2.6]);
+/** Puts a finial on the point of a spire. */
+function crowned(tower: Tower, finial: Finial) {
+	const [[x0, y0], [x1]] = tower.box;
+	finial(tower, (x0 + x1) / 2, y0 + 8);
+	return tower;
+}
+
+/** A pointed portal; `gable` adds the tall pointed crown over the middle one. */
+function portal(t: Tower, x: number, yb: number, a: number, h: number, gable = 0) {
+	if (gable) {
+		const g = `M${r2(x - a - 1.5)},${yb - h} L${x},${yb - h - gable} L${r2(x + a + 1.5)},${yb - h}`;
+		t.shapes.push(g);
+		t.pins.push([x, yb - h - gable]);
+	}
+	t.shapes.push(
+		`M${r2(x - a)},${yb} L${r2(x - a)},${yb - h} Q${r2(x - a)},${r2(yb - h - a)} ${x},${r2(yb - h - a * 1.5)} ` +
+			`Q${r2(x + a)},${r2(yb - h - a)} ${r2(x + a)},${yb - h} L${r2(x + a)},${yb}`
+	);
+}
+
+/** Ground line under the temple, level with the blocks of its row. */
+const G = 216;
+
+/**
+ * Sagrada Família, between I4 and I5: the logo's five tops on towers in the
+ * real proportions, at ~0.53 units a metre from the ground line. Jesus in the
+ * middle (172.5 m → 91) with the cross and the logo's lattice; two towers of
+ * the central cluster (135–138 m → 71, 73) with the oval and the ring; two bell
+ * towers of the façade (~100 m → 54) with the cross and the star; the façade
+ * with its three portals in front. Drawn back to front, so each silhouette
+ * hides what is behind it.
+ */
+export const SAGRADA: Tower[] = (() => {
+	const centre = spire(156, G - 8, 7, G - 91, 5, [G - 50, G - 30]);
+	centre.lines.push(
+		[
+			[153.4, G - 64],
+			[158.6, G - 64]
+		],
+		[
+			[153.9, G - 68],
+			[158.1, G - 68]
+		]
+	);
+	const facade: Tower = {
+		...empty(),
+		box: [
+			[131, G - 38],
+			[181, G]
+		]
+	};
+	facade.shapes.push(`M133,${G} L133,${G - 18} L179,${G - 18} L179,${G}`);
+	facade.lines.push([
+		[131, G],
+		[181, G]
+	]);
+	facade.dots.push([131, G], [181, G]);
+	portal(facade, 146, G, 3, 5);
+	portal(facade, 156, G, 4.5, 7, 20);
+	portal(facade, 166, G, 3, 5);
+	return [
+		crowned(spire(147, G - 6, 5.5, G - 71, 4), oval),
+		crowned(spire(165, G - 6, 5.5, G - 73, 4), ball),
+		crowned(centre, cross(1.1)),
+		facade,
+		crowned(spire(137, G, 6.5, G - 54), cross(0.7)),
+		crowned(spire(175, G, 6.5, G - 54), star)
+	];
+})();
 
 // End piece of the Diagonal: a small block against the lower piece of I14.
 const R_TOP = octagon(282, 309, 10, 7);
@@ -467,7 +484,7 @@ export function bounds(elements: readonly Element[], pad = 8): [number, number, 
 	const pts: Pt[] = [];
 	for (const e of elements) {
 		for (const p of e.parts ?? []) for (const [x, y] of p) pts.push([x, y], [x, y + H]);
-		for (const t of e.towers ?? []) pts.push(...t.dots, ...t.legs.flat(), ...t.lines.flat());
+		for (const t of e.towers ?? []) pts.push(...t.box);
 		for (const p of e.dots ?? []) pts.push(p);
 	}
 	const xs = pts.map((p) => p[0]);
