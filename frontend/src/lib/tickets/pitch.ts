@@ -29,6 +29,8 @@ export const PITCH_ALERT_MINUTES = 2;
 /** This late, with automatic advance on, it stops holding the queue. */
 export const PITCH_AUTO_MINUTES = 4;
 export const PITCH_START = '2026-11-15T14:30:00+01:00';
+/** Saturday at lunch: after it only staff change a team's challenge. */
+export const CHALLENGE_CLOSE = '2026-11-14T14:00:00+01:00';
 
 const MINUTE = 60_000;
 
@@ -235,6 +237,24 @@ export function overdue(
 		if (by > afterMinutes * MINUTE) late.set(s.team, Math.floor(by / MINUTE));
 	}
 	return late;
+}
+
+/**
+ * A stretch of time participants act in: choosing the team's challenge,
+ * signing up to present. Staff's switch wins over the clock — on keeps it open
+ * outside its hours, off closes it early. A null `opensAt` means open from the
+ * start. Mirrors pitchWindowOpen in tickets_rules.go.
+ */
+export function windowOpen(
+	manual: Manual,
+	opensAt: string | null,
+	closesAt: string,
+	now: Date
+): boolean {
+	if (manual === 'on') return true;
+	if (manual === 'off') return false;
+	const at = now.getTime();
+	return (opensAt === null || at >= Date.parse(opensAt)) && at < Date.parse(closesAt);
 }
 
 /** What a staff screen showed of a turn when somebody asked to change it. */

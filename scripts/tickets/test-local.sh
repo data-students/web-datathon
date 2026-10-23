@@ -15,7 +15,7 @@
 #  4. Checks that no email was attempted and that every pre-existing collection
 #     is byte-identical (except the Data Missions rows the checks create on
 #     purpose: missions and the prize stand opened by hand, a few visits and one
-#     prize recorded).
+#     prize recorded, and one team's challenge changed and changed back).
 #  5. Takes the migration down and up again with all that data in: nothing that
 #     existed before may change.
 #  6. Restarts without TICKETS_ENABLED: no tickets route, VR scans as before.
@@ -81,7 +81,9 @@ mails=$(grep -ci "Failed to send\|Mail sent" "$WORK/server.log" || true)
 echo "  mail attempts in the server log: $mails"
 [ "$mails" = "0" ]
 python3 "$HERE/snapshot.py" "$WORK/pb_data/data.db" "$WORK/after.json"
-python3 "$HERE/snapshot.py" --compare "$WORK/before.json" "$WORK/after.json" mission_scans,mission_settings
+# teams: the checks change one team's challenge on purpose (any member, then
+# refused once closed) — only through the tickets endpoint and the dashboard.
+python3 "$HERE/snapshot.py" --compare "$WORK/before.json" "$WORK/after.json" mission_scans,mission_settings,teams
 
 step "5. Migration down and up again, with data in"
 echo y | "${clean_env[@]}" "$WORK/pb" migrate down 1 --dir "$WORK/pb_data" >"$WORK/down.log" 2>&1

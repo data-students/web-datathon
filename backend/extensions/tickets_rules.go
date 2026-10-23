@@ -43,6 +43,8 @@ var (
 	vrWindowStart = mustTime("2026-11-14T16:30:00+01:00")
 	vrWindowEnd   = mustTime("2026-11-14T19:00:00+01:00")
 	pitchStart    = mustTime("2026-11-15T14:30:00+01:00")
+	// Saturday at lunch: after it only staff change a team's challenge.
+	challengeCloseAt = mustTime("2026-11-14T14:00:00+01:00")
 )
 
 // Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.
@@ -582,6 +584,20 @@ func pitchOverdue(slots []pitchSlot, now time.Time, minutesPerTeam int, after ti
 		}
 	}
 	return late
+}
+
+// pitchWindowOpen is a stretch of time participants act in: choosing the
+// team's challenge, signing up to present. Staff's switch wins over the clock —
+// on keeps it open outside its hours, off closes it early. A zero `opens` means
+// open from the start. Mirrors windowOpen in pitch.ts.
+func pitchWindowOpen(manual string, opens, closes, now time.Time) bool {
+	switch manual {
+	case manualOn:
+		return true
+	case manualOff:
+		return false
+	}
+	return (opens.IsZero() || !now.Before(opens)) && now.Before(closes)
 }
 
 // pitchSlotChanged: another staff member changed the turn since the screen

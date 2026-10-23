@@ -75,6 +75,13 @@
 			hour: '2-digit',
 			minute: '2-digit'
 		});
+	const dayTime = (iso: string) =>
+		new Date(iso).toLocaleString('en-GB', {
+			timeZone: 'Europe/Madrid',
+			weekday: 'long',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
 
 	/* ---- Juries, edited as a copy until saved ---- */
 
@@ -179,6 +186,24 @@
 		editing = team;
 		action = first;
 		formError = '';
+	}
+
+	/* ---- Challenge choice ---- */
+
+	let challengeNote = $state('');
+	async function setChallengePick(event: SubmitEvent) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		challengeNote = '';
+		try {
+			await ticketsAdminSource.setChallengePick(
+				String(form.get('state')) as Manual,
+				String(form.get('reason') ?? '')
+			);
+			await load();
+		} catch (e) {
+			challengeNote = errorText(e);
+		}
 	}
 
 	/* ---- Automatic advance ---- */
@@ -333,6 +358,41 @@
 					</div>
 				{/if}
 			</section>
+
+			{#if !schedule.published}
+				<!-- Saturday morning: teams pick their challenge, which decides their jury. -->
+				{@const pick = schedule.challengePick}
+				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
+					<div class="flex flex-wrap items-center gap-3">
+						<h2 class="text-[1.125rem] font-medium">{p.challengePick.title}</h2>
+						<span class="flex items-center gap-2 text-[0.875rem]">
+							<span
+								class="size-2.5 rounded-full {pick.open ? 'bg-success' : 'bg-ink-muted'}"
+								aria-hidden="true"
+							></span>
+							{pick.open ? p.window.open : p.window.closed}
+						</span>
+					</div>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
+						{p.challengePick.lead(dayTime(pick.closesAt))}
+					</p>
+					<form onsubmit={setChallengePick} class="mt-4 flex flex-wrap items-end gap-3">
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.window.state}
+							<select name="state" class={field} value={pick.manual}>
+								{#each ['auto', 'on', 'off'] as const as option (option)}
+									<option value={option}>{p.window.manual[option]}</option>
+								{/each}
+							</select>
+						</label>
+						{@render reasonField('challenge-pick')}
+						<button type="submit" class={button}>{p.window.apply}</button>
+						{#if challengeNote}<span role="alert" class="text-[0.8125rem] text-danger"
+								>{challengeNote}</span
+							>{/if}
+					</form>
+				</section>
+			{/if}
 
 			{#if schedule.published}
 				<!-- Automatic advance: off until staff switch it on, with a reason. -->

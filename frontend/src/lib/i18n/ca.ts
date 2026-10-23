@@ -881,7 +881,20 @@ export const ca = {
 				meMissing: 'El teu QR encara no està registrat. Si has presentat, ensenya-li al jurat.',
 				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
 				qr: 'Obre el meu QR',
-				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.'
+				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.',
+				challenge: {
+					heading: 'El vostre challenge',
+					intro:
+						"Trieu el challenge en què participeu: decideix el jurat i la sala on presentareu. El pot canviar qualsevol de l'equip.",
+					until: (when: string) => `Es pot canviar fins ${when}.`,
+					yours: 'El vostre',
+					choose: 'Tria',
+					saved: 'Desat.',
+					closed: "Ja no es pot canviar. Si hi ha un error, parleu amb l'organització.",
+					closedNow: "Ja s'ha tancat: no es pot canviar. Parleu amb l'organització.",
+					noneClosed:
+						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
+				}
 			}
 		}
 	},

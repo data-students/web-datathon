@@ -143,10 +143,19 @@ func pitchView(app core.App, uid string) (map[string]any, error) {
 	view := map[string]any{
 		"published": settings.Published,
 		"turn":      nil,
+		"challenge": nil,
 		"serverNow": iso(now),
 	}
 	team := teamOf(app, uid)
-	if team == nil || !settings.Published {
+	if team == nil {
+		return view, nil
+	}
+	challenge, err := challengeView(app, team, now)
+	if err != nil {
+		return nil, err
+	}
+	view["challenge"] = challenge
+	if !settings.Published {
 		return view, nil
 	}
 
@@ -355,6 +364,11 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 		"autoAdvance":    settings.AutoAdvance,
 		"alertMinutes":   int(pitchAlertAfter.Minutes()),
 		"autoMinutes":    int(pitchAutoAfter.Minutes()),
+		"challengePick": map[string]any{
+			"manual":   loadWindowSettings(app, "challenge").Manual,
+			"open":     challengePickOpen(app, now),
+			"closesAt": iso(challengeCloseAt),
+		},
 	}, nil
 }
 
