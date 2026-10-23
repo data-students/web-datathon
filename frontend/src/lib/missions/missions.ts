@@ -142,14 +142,14 @@ export const MISSIONS: readonly Mission[] = [
 		id: 'presentacions',
 		code: '10',
 		symbol: 'brain',
-		scheduledAt: '2026-11-15T14:30:00+01:00'
+		scheduledAt: '2026-11-15T14:00:00+01:00'
 	},
 	{
 		// The winners are announced.
 		id: 'ceremonia',
 		code: '11',
 		symbol: 'trophy',
-		scheduledAt: '2026-11-15T17:00:00+01:00'
+		scheduledAt: '2026-11-15T17:30:00+01:00'
 	}
 ];
 

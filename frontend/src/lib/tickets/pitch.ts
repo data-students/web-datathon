@@ -18,9 +18,9 @@
 
 import type { Manual } from './vr';
 
-// Day-D values (docs/PLAN_DIA_D.md): 3 min of pitch, 2 of questions and 1 to
-// change over. TODO(dia-D): change them in docs/DATOS_DIA_D.md first; they must
-// match the pitch* constants in backend/extensions/tickets_rules.go.
+// Day-D values (docs/PLAN_DIA_D_V2.md): 5 min to present and 1 to change over.
+// TODO(dia-D): change them in docs/DATOS_DIA_D.md first; they must match the
+// pitch* constants in backend/extensions/tickets_rules.go.
 export const PITCH_MINUTES_PER_TEAM = 6;
 /** How far behind the plan a team can be and still read "on time". */
 export const PITCH_ON_TIME_TOLERANCE_MINUTES = 3;
@@ -28,7 +28,33 @@ export const PITCH_ON_TIME_TOLERANCE_MINUTES = 3;
 export const PITCH_ALERT_MINUTES = 2;
 /** This late, with automatic advance on, it stops holding the queue. */
 export const PITCH_AUTO_MINUTES = 4;
-export const PITCH_START = '2026-11-15T14:30:00+01:00';
+export const PITCH_START = '2026-11-15T14:00:00+01:00';
+/**
+ * The least time between the end of one of a team's turns and the start of
+ * its next, in another room: a side challenge's round, or the end of another
+ * challenge's queue after the AED jury moves it up.
+ */
+export const PITCH_TRAVEL_MINUTES = 6;
+/** How many teams a side challenge's person in each room picks to present again. */
+export const SIDE_TOP_PER_ROOM = 3;
+
+export interface SideChallenge {
+	id: string;
+	name: string;
+	/** The jury that hears its round: the room its whole jury meets in. */
+	jury: number;
+}
+
+/**
+ * The side challenges a team may opt for — one at most. Defaults: staff can
+ * replace them on the day (ticket_settings `side_challenges`). The juries are
+ * the numbers set up in the staff panel (Aula 4 and Aula 5 in the plan).
+ * TODO(dia-D): must match sideChallengeDefaults in tickets_rules.go.
+ */
+export const SIDE_CHALLENGES: SideChallenge[] = [
+	{ id: 'tukey', name: 'FME Tukey', jury: 4 },
+	{ id: 'tinybird', name: 'Tinybird', jury: 5 }
+];
 /** Saturday at lunch: after it only staff change a team's challenge. */
 export const CHALLENGE_CLOSE = '2026-11-14T14:00:00+01:00';
 /** Sunday: teams sign up to present until the last call for submissions. */

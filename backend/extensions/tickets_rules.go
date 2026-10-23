@@ -30,19 +30,40 @@ const (
 	vrGraceMinutes = 5
 	vrEarlyMinutes = 2
 
-	// 3 min of pitch, 2 of questions and 1 to change over.
+	// 5 min to present and 1 to change over (docs/PLAN_DIA_D_V2.md).
 	pitchMinutesPerTeam  = 6
 	pitchOnTimeTolerance = 3 * time.Minute
 	// A turn this late and still not started is flagged to staff; this late,
 	// and with automatic advance on, it stops holding the queue.
 	pitchAlertAfter = 2 * time.Minute
 	pitchAutoAfter  = 4 * time.Minute
+
+	// The least time between the end of one of a team's turns and the start of
+	// its next, in another room. Mirrors PITCH_TRAVEL_MINUTES.
+	pitchTravelMinutes = 6
+	// How many teams a side challenge's person in each room picks.
+	sideTopPerRoom = 3
 )
+
+// sideChallenge is one a team may opt for (one at most), and the jury that
+// hears its round.
+type sideChallenge struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Jury int    `json:"jury"`
+}
+
+// sideChallengeDefaults: staff can replace them on the day (ticket_settings
+// `side_challenges`). TODO(dia-D): must match SIDE_CHALLENGES in pitch.ts.
+var sideChallengeDefaults = []sideChallenge{
+	{ID: "tukey", Name: "FME Tukey", Jury: 4},
+	{ID: "tinybird", Name: "Tinybird", Jury: 5},
+}
 
 var (
 	vrWindowStart = mustTime("2026-11-14T16:30:00+01:00")
 	vrWindowEnd   = mustTime("2026-11-14T19:00:00+01:00")
-	pitchStart    = mustTime("2026-11-15T14:30:00+01:00")
+	pitchStart    = mustTime("2026-11-15T14:00:00+01:00")
 	// Saturday at lunch: after it only staff change a team's challenge.
 	challengeCloseAt = mustTime("2026-11-14T14:00:00+01:00")
 	// Sunday: teams sign up to present until the last call for submissions.
