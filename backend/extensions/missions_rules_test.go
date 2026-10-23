@@ -55,12 +55,12 @@ func TestMissionCatalogueMatchesTheEvent(t *testing.T) {
 
 func TestMissionStatusOrder(t *testing.T) {
 	states := withMissionSettings(nil)
-	before := mustTime("2026-11-14T09:15:00+01:00")
-	after := mustTime("2026-11-14T09:45:00+01:00")
-	checkin, challenge, talk := stateOf(states, "checkin"), stateOf(states, "challenges"), stateOf(states, "xerrada1")
+	before := mustTime("2026-11-14T10:45:00+01:00")
+	after := mustTime("2026-11-14T11:15:00+01:00")
+	checkin, github, talk := stateOf(states, "checkin"), stateOf(states, "github"), stateOf(states, "xerrada2")
 
 	on, off := true, false
-	opened, paused := challenge, challenge
+	opened, paused := github, github
 	opened.Override, paused.Override = &on, &off
 
 	cases := []struct {
@@ -69,14 +69,14 @@ func TestMissionStatusOrder(t *testing.T) {
 		want string
 	}{
 		{"first mission opens on time", missionStatus(checkin, set(), before), "open"},
-		{"prerequisite missing", missionStatus(challenge, set(), after), "locked"},
-		{"before its time", missionStatus(challenge, set("checkin"), before), "scheduled"},
-		{"after its time", missionStatus(challenge, set("checkin"), after), "open"},
-		{"any prerequisite unlocks", missionStatus(talk, set("github"), before), "scheduled"},
+		{"prerequisite missing", missionStatus(github, set(), after), "locked"},
+		{"before its time", missionStatus(github, set("checkin"), before), "scheduled"},
+		{"after its time", missionStatus(github, set("checkin"), after), "open"},
+		{"any prerequisite unlocks", missionStatus(talk, set("xerrada1"), before), "scheduled"},
 		{"override cannot skip the route", missionStatus(opened, set(), after), "locked"},
 		{"override opens early", missionStatus(opened, set("checkin"), before), "open"},
 		{"paused", missionStatus(paused, set("checkin"), after), "inactive"},
-		{"done wins over paused", missionStatus(paused, set("checkin", "challenges"), after), "done"},
+		{"done wins over paused", missionStatus(paused, set("checkin", "github"), after), "done"},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -88,14 +88,14 @@ func TestMissionStatusOrder(t *testing.T) {
 func TestSettingsMoveAndOverride(t *testing.T) {
 	moved := mustTime("2026-11-14T10:00:00+01:00")
 	states := withMissionSettings(map[string]missionSetting{
-		"challenges": {ScheduledAt: moved},
-		"github":     {Override: "inactive"},
-		"vr":         {Override: "auto"},
+		"github":   {ScheduledAt: moved},
+		"xerrada1": {Override: "inactive"},
+		"vr":       {Override: "auto"},
 	})
-	if !stateOf(states, "challenges").ScheduledAt.Equal(moved) {
+	if !stateOf(states, "github").ScheduledAt.Equal(moved) {
 		t.Error("a saved time must replace the catalogue's")
 	}
-	if g := stateOf(states, "github"); g.Override == nil || *g.Override {
+	if g := stateOf(states, "xerrada1"); g.Override == nil || *g.Override {
 		t.Error("inactive must pause the mission")
 	}
 	if stateOf(states, "vr").Override != nil {
@@ -106,18 +106,18 @@ func TestSettingsMoveAndOverride(t *testing.T) {
 func TestDecideVisit(t *testing.T) {
 	states := withMissionSettings(nil)
 	early := mustTime("2026-11-14T08:00:00+01:00")
-	later := mustTime("2026-11-14T09:45:00+01:00")
+	later := mustTime("2026-11-14T11:15:00+01:00")
 	none := set()
 
 	cases := []struct{ got, want string }{
 		{decideScan(states, none, none, "checkin", scanVisit, early), "scheduled"},
 		{decideScan(states, none, none, "checkin", scanVisit, later), "recorded"},
-		{decideScan(states, none, none, "challenges", scanVisit, later), "locked"},
+		{decideScan(states, none, none, "github", scanVisit, later), "locked"},
 		{decideScan(states, set("checkin"), none, "checkin", scanVisit, later), "already"},
 		{
 			decideScan(
-				withMissionSettings(map[string]missionSetting{"challenges": {Override: "inactive"}}),
-				set("checkin"), none, "challenges", scanVisit, later,
+				withMissionSettings(map[string]missionSetting{"github": {Override: "inactive"}}),
+				set("checkin"), none, "github", scanVisit, later,
 			),
 			"inactive",
 		},

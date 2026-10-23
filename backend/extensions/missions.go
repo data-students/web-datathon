@@ -76,7 +76,9 @@ func missionProgress(app core.App, uid string) (done, claimed map[string]bool, e
 	done, claimed = map[string]bool{}, map[string]bool{}
 	for _, row := range rows {
 		mission := row.GetString("mission")
-		if mission != missionSpecial {
+		// Only the current catalogue counts: a row for a mission since dropped
+		// from it (challenges) is kept, but is no longer progress.
+		if isMission(mission) {
 			done[mission] = true
 		}
 		if !row.GetDateTime("claimed_at").IsZero() {

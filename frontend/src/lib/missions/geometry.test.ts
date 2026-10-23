@@ -51,9 +51,9 @@ test('frontier grows with unlocked missions: none, one, half and all', () => {
 		-1
 	);
 	assert.equal(reach(new Set()), tileOf('checkin'));
-	assert.equal(reach(new Set(['checkin'])), tileOf('challenges'));
-	// Three done unlock five (half the route): up to XERRADA 2.
-	assert.equal(reach(new Set(MISSIONS.slice(0, 3).map((m) => m.id))), tileOf('xerrada2'));
+	assert.equal(reach(new Set(['checkin'])), tileOf('xerrada1'));
+	// Three done unlock five (half the route): up to the VR.
+	assert.equal(reach(new Set(MISSIONS.slice(0, 3).map((m) => m.id))), tileOf('vr'));
 	assert.equal(reach(new Set(MISSIONS.slice(0, -1).map((m) => m.id))), elements.length - 1);
 });
 

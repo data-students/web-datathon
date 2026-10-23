@@ -707,11 +707,6 @@ export const ca = {
 					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació.",
 					prize: 'Sticker de benvinguda'
 				},
-				challenges: {
-					name: 'Challenges',
-					desc: 'Vine a la presentació dels reptes de les empreses patrocinadores.',
-					prize: 'Pack de stickers Datathon'
-				},
 				github: {
 					name: 'GitHub 101',
 					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.',
@@ -747,9 +742,14 @@ export const ca = {
 					desc: 'Canta sol o amb el teu equip per desconnectar una estona.',
 					prize: "Sticker d'honor de cantant"
 				},
+				presentacions: {
+					name: 'Presentació final',
+					desc: "Presenta el projecte del teu equip davant del jurat. Quan us toqui, ensenya el teu QR a l'organització.",
+					prize: 'Pack de stickers Datathon'
+				},
 				ceremonia: {
 					name: 'Cerimònia final',
-					desc: 'Presentació final dels projectes i entrega dels premis de la Datathon.',
+					desc: 'Anunci dels equips guanyadors i entrega dels premis de la Datathon.',
 					prize: 'Premi de cloenda'
 				}
 			},

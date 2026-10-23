@@ -629,11 +629,6 @@ export const en: Dictionary = {
 					desc: 'Check in when you arrive at the faculty and pick up your badge.',
 					prize: 'Welcome sticker'
 				},
-				challenges: {
-					name: 'Challenges',
-					desc: "Come to the presentation of the sponsors' challenges.",
-					prize: 'Datathon sticker pack'
-				},
 				github: {
 					name: 'GitHub 101',
 					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape.",
@@ -669,9 +664,14 @@ export const en: Dictionary = {
 					desc: 'Sing solo or with your team and switch off for a while.',
 					prize: 'Honorary singer sticker'
 				},
+				presentacions: {
+					name: 'Final presentation',
+					desc: "Present your team's project to the jury. When it's your turn, show your QR to the organisers.",
+					prize: 'Datathon sticker pack'
+				},
 				ceremonia: {
 					name: 'Closing ceremony',
-					desc: 'Final project presentations and the Datathon prize-giving.',
+					desc: 'The winning teams are announced and the Datathon prizes handed out.',
 					prize: 'Closing prize'
 				}
 			},
