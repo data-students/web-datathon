@@ -937,3 +937,80 @@ func TestAppendPitchSlot(t *testing.T) {
 		t.Errorf("alone: %+v", alone)
 	}
 }
+
+func testExtra(team string, jury, position int, kind string) pitchExtraSlot {
+	s := testPitch(team, jury, position)
+	return pitchExtraSlot{Kind: kind, Team: s.Team, Jury: s.Jury, Position: s.Position, ScheduledAt: s.ScheduledAt, Status: s.Status, Manual: s.Manual}
+}
+
+func queueOrder(q []pitchSlot) []string {
+	var out []string
+	for _, s := range q {
+		out = append(out, fmt.Sprintf("%s/%d", s.Team, s.Position))
+	}
+	return out
+}
+
+func TestPitchJuryQueue(t *testing.T) {
+	main := []pitchSlot{testPitch("b", 1, 2), testPitch("a", 1, 1), testPitch("x", 2, 1)}
+	extra := []pitchExtraSlot{testExtra("p", 1, 1, extraPromoted), testExtra("m", 4, 2, extraSide), testExtra("n", 4, 1, extraSide)}
+	if got := queueOrder(pitchJuryQueue(main, extra, 1)); !slices.Equal(got, []string{"a/1", "b/2", "p/3"}) {
+		t.Errorf("jury 1: %v", got)
+	}
+	if got := queueOrder(pitchJuryQueue(main, extra, 4)); !slices.Equal(got, []string{"n/1", "m/2"}) {
+		t.Errorf("jury 4: %v", got)
+	}
+	if got := pitchAhead(pitchJuryQueue(main, extra, 1), "p"); got != 2 {
+		t.Errorf("ahead of p: %d", got)
+	}
+	if got := pitchQueueJuries(main, extra); !slices.Equal(got, []int{1, 2, 4}) {
+		t.Errorf("juries %v", got)
+	}
+}
+
+func TestNextExtraAt(t *testing.T) {
+	now := mustTime("2026-11-15T15:00:00+01:00")
+	if got := nextExtraAt(nil, now, 6, 6); !got.Equal(mustTime("2026-11-15T15:06:00+01:00")) {
+		t.Errorf("empty queue: %v", got)
+	}
+	queue := []pitchSlot{testPitch("a", 1, 1)}
+	queue[0].ScheduledAt = mustTime("2026-11-15T16:00:00+01:00")
+	if got := nextExtraAt(queue, now, 8, 6); !got.Equal(mustTime("2026-11-15T16:08:00+01:00")) {
+		t.Errorf("after the last: %v", got)
+	}
+}
+
+func TestPitchTurnsClash(t *testing.T) {
+	at := func(v string, pending bool) pitchTurnTime {
+		return pitchTurnTime{Jury: 1, At: mustTime(v), Pending: pending}
+	}
+	if !pitchTurnsClash([]pitchTurnTime{at("2026-11-15T15:00:00+01:00", true), at("2026-11-15T15:10:00+01:00", true)}, 6, 6) {
+		t.Error("10 min apart with 6 + 6 is a clash")
+	}
+	if pitchTurnsClash([]pitchTurnTime{at("2026-11-15T15:00:00+01:00", true), at("2026-11-15T15:12:00+01:00", true)}, 6, 6) {
+		t.Error("12 min apart is fine")
+	}
+	if pitchTurnsClash([]pitchTurnTime{at("2026-11-15T15:00:00+01:00", false), at("2026-11-15T15:05:00+01:00", false)}, 6, 6) {
+		t.Error("two turns already over are history")
+	}
+}
+
+func TestPitchTurnTimes(t *testing.T) {
+	done := withStatus(testPitch("a", 1, 1), pitchDone)
+	done.StartedAt = mustTime("2026-11-15T09:02:00+01:00")
+	main := []pitchSlot{done, testPitch("t", 1, 2)}
+	now := mustTime("2026-11-15T09:05:00+01:00")
+	times := pitchTurnTimes(main, []pitchExtraSlot{testExtra("t", 4, 1, extraSide)}, "t", now, 8)
+	if len(times) != 2 || times[0].Jury != 1 || !times[0].At.Equal(mustTime("2026-11-15T09:10:00+01:00")) ||
+		times[1].Jury != 4 || !times[1].At.Equal(mustTime("2026-11-15T09:05:00+01:00")) {
+		t.Fatalf("times %+v", times)
+	}
+	if !pitchTurnsClash(times, 8, 6) {
+		t.Error("jury 4 would have them in two rooms at once")
+	}
+	skipped := testExtra("t", 4, 1, extraSide)
+	skipped.Status = pitchSkipped
+	if got := pitchTurnTimes(main, []pitchExtraSlot{skipped}, "t", now, 8); len(got) != 1 {
+		t.Errorf("a skipped turn still counts: %+v", got)
+	}
+}

@@ -3,6 +3,8 @@ package extensions
 import (
 	"fmt"
 	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/dbx"
@@ -62,10 +64,12 @@ type pitchTurnEmail struct {
 	mailShell
 	// "published" or "ahead1".
 	Kind string
-	Jury string
-	Room string
-	Day  string
-	Time string
+	// About a second turn (a side challenge's round, or moved up by the AED).
+	Second bool
+	Jury   string
+	Room   string
+	Day    string
+	Time   string
 }
 
 var catalanWeekdays = map[time.Weekday]string{
@@ -73,10 +77,16 @@ var catalanWeekdays = map[time.Weekday]string{
 	time.Friday: "divendres", time.Saturday: "dissabte", time.Sunday: "diumenge",
 }
 
-// pitchTurnFor is the message one person gets about their team's turn, from
-// the schedule as it is now, or false when there is nothing to say any more —
-// no turn, already presented, or not a confirmed participant.
-func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool) {
+// extraRef names a second turn in ticket_notifications: the existing kinds
+// ("published", "ahead1") with "team@jury" as the ref, so no new kind — a
+// schema change — is needed, and one never shadows the other.
+func extraRef(team string, jury int) string { return team + "@" + strconv.Itoa(jury) }
+
+// pitchTurnFor is the message one person gets about their team's turn — the
+// one from the draw, or the second turn `ref` names — from the schedule as it
+// is now, or false when there is nothing to say any more: no turn, already
+// presented, or not a confirmed participant.
+func pitchTurnFor(app core.App, kind, ref, uid string) (pitchTurnEmail, string, bool) {
 	user, err := app.FindRecordById("users", uid)
 	if err != nil || user.GetString("status") != StatusVerified {
 		return pitchTurnEmail{}, "", false
@@ -85,11 +95,23 @@ func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool)
 	if team == nil {
 		return pitchTurnEmail{}, "", false
 	}
-	slot, err := app.FindFirstRecordByData("pitch_slots", "team", team.Id)
-	if err != nil || slot == nil || slot.GetString("status") != pitchPending {
-		return pitchTurnEmail{}, "", false
+	var turn pitchSlot
+	second := false
+	if at := strings.LastIndex(ref, "@"); at >= 0 {
+		jury, _ := strconv.Atoi(ref[at+1:])
+		extra := loadPitchExtra(app)
+		i := extraIndex(extra, team.Id, jury)
+		if ref[:at] != team.Id || i < 0 || extra[i].Status != pitchPending {
+			return pitchTurnEmail{}, "", false
+		}
+		turn, second = extra[i].slot(), true
+	} else {
+		slot, err := app.FindFirstRecordByData("pitch_slots", "team", team.Id)
+		if err != nil || slot == nil || slot.GetString("status") != pitchPending {
+			return pitchTurnEmail{}, "", false
+		}
+		turn = pitchSlotFromRecord(slot)
 	}
-	turn := pitchSlotFromRecord(slot)
 	jury := pitchJury{Number: turn.Jury, Label: fmt.Sprintf("Jurat %d", turn.Jury)}
 	if juries, err := loadJuries(app); err == nil {
 		for _, j := range juries {
@@ -102,6 +124,7 @@ func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool)
 	data := pitchTurnEmail{
 		mailShell: shellFor(app),
 		Kind:      kind,
+		Second:    second,
 		Jury:      jury.Label,
 		Room:      jury.Room,
 		Day:       catalanWeekdays[at.Weekday()],
@@ -110,6 +133,9 @@ func pitchTurnFor(app core.App, kind, uid string) (pitchTurnEmail, string, bool)
 	if kind == notifyAhead1 {
 		data.Subject = "Només queda un grup davant vostre"
 		data.Preview = fmt.Sprintf("Aneu cap a %s.", jury.Label)
+	} else if second {
+		data.Subject = "Teniu un altre torn de presentació"
+		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", jury.Label, data.Day, data.Time)
 	} else {
 		data.Subject = "El vostre torn de presentació"
 		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", jury.Label, data.Day, data.Time)
@@ -141,22 +167,39 @@ func notifyPitchPublished(app core.App) {
 	}
 }
 
-// notifyPitchQueueChange compares the queues before and after a change that
-// has been saved — a scan, a manual fix, a rebalance — and writes to the teams
-// that have just come to one team ahead.
-func notifyPitchQueueChange(app core.App, before []pitchSlot) {
+// notifyPitchQueueChange compares every jury's queue before and after a
+// change that has been saved — a scan, a manual fix, a rebalance — and writes
+// to the teams that have just come to one team ahead in one of them.
+func notifyPitchQueueChange(app core.App, before map[int][]pitchSlot) {
 	on, dryRun := ticketNotifyMode()
 	if !on {
 		return
 	}
-	_, after, err := loadPitchSlots(app)
+	_, main, err := loadPitchSlots(app)
 	if err != nil {
 		log.Printf("tickets: could not load the schedule to notify: %v", err)
 		return
 	}
-	for _, team := range pitchAheadOneTeams(before, after) {
-		notifyTeam(app, notifyAhead1, team, team, dryRun)
+	extra := loadPitchExtra(app)
+	after := pitchQueues(main, extra)
+	for jury, queue := range after {
+		for _, team := range pitchAheadOneTeams(before[jury], queue) {
+			ref := team
+			if extraIndex(extra, team, jury) >= 0 {
+				ref = extraRef(team, jury)
+			}
+			notifyTeam(app, notifyAhead1, ref, team, dryRun)
+		}
 	}
+}
+
+// notifyPitchExtraTurn tells a team about the second turn staff just gave it.
+func notifyPitchExtraTurn(app core.App, team string, jury int) {
+	on, dryRun := ticketNotifyMode()
+	if !on {
+		return
+	}
+	notifyTeam(app, notifyPublished, extraRef(team, jury), team, dryRun)
 }
 
 // pitchAheadOneTeams is who just reached one team ahead. Pure, so the tests
@@ -186,7 +229,7 @@ func notifyTeam(app core.App, kind, ref, teamID string, dryRun bool) {
 /* ------------------------------------------------------------------ */
 
 func deliverPitchTurn(app core.App, kind, ref, uid string, dryRun bool) {
-	data, to, ok := pitchTurnFor(app, kind, uid)
+	data, to, ok := pitchTurnFor(app, kind, ref, uid)
 	if !ok || to == "" {
 		return
 	}
@@ -245,7 +288,7 @@ func retryTicketNotifications(app core.App) {
 		return
 	}
 	for _, row := range rows {
-		data, to, ok := pitchTurnFor(app, row.GetString("kind"), row.GetString("who"))
+		data, to, ok := pitchTurnFor(app, row.GetString("kind"), row.GetString("ref"), row.GetString("who"))
 		if !ok || to == "" {
 			// Nothing to say any more — they presented, or left the team.
 			row.Set("attempts", ticketNotifyMaxAttempts)

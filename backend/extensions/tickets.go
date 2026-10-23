@@ -57,6 +57,8 @@ func registerTickets(app *pocketbase.PocketBase) {
 		e.Router.POST("/api/tickets/pitch/rebalance", pitchRebalanceRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/scan/{token}", pitchScan).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/override", pitchOverrideRoute).Bind(staff)
+		e.Router.POST("/api/tickets/pitch/turn", pitchTurnRoute).Bind(staff)
+		e.Router.POST("/api/tickets/pitch/sides", pitchSidesRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/auto", pitchAutoRoute).Bind(staff)
 		e.Router.POST("/api/tickets/pitch/challenge", pickChallenge).Bind(participant)
 		e.Router.POST("/api/tickets/pitch/challenge/switch", windowSwitch("challenge")).Bind(staff)

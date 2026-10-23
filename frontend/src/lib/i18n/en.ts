@@ -785,6 +785,11 @@ export const en: Dictionary = {
 				skipped: 'The jury skipped your turn. Talk to the organisers.',
 				qr: 'Open my QR',
 				mock: 'Test data: this schedule is made up and not saved anywhere.',
+				extra: {
+					side: 'Side challenge round',
+					promoted: 'Extra turn: the AED jury moved you up',
+					lead: 'You present again, in this other room.'
+				},
 				challenge: {
 					heading: 'Your challenge',
 					intro:

@@ -6,6 +6,11 @@
 	Aneu cap a la sala.
 </p>
 {{else}}
+{{if .Second}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Teniu un altre torn de presentació.
+</p>
+{{end}}
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	Presenteu davant del <span style="color: #101828; font-weight: 700;">{{.Jury}}</span>{{if .Room}}
 	({{.Room}}){{end}}, {{.Day}} cap a les <span style="color: #101828; font-weight: 700;">{{.Time}}</span>.

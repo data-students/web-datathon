@@ -13,10 +13,14 @@
 	 * the team has to move.
 	 *
 	 * Times run on the server's clock, as in the VR turn.
+	 *
+	 * With the side rounds on, a team can also have a second turn — its side
+	 * challenge's round, or moved up by the AED jury — shown below the first one,
+	 * the same way, in its own room.
 	 */
 	import { untrack } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
-	import { ticketsSource, type PitchView } from '$lib/tickets/source';
+	import { ticketsSource, type PitchTurnView, type PitchView } from '$lib/tickets/source';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -57,8 +61,10 @@
 	 * server's load low (docs/PLAN_DIA_D.md §3). The email covers "one team left".
 	 */
 	function nextLook(): number {
-		const turn = view?.turn;
-		return turn && turn.status === 'pending' && turn.ahead <= 2 ? 10_000 : 60_000;
+		const turns = [view?.turn, ...(view?.extra ?? [])];
+		return turns.some((turn) => turn && turn.status === 'pending' && turn.ahead <= 2)
+			? 10_000
+			: 60_000;
 	}
 
 	$effect(() => {
@@ -100,12 +106,83 @@
 		new Date(iso).toLocaleDateString(lang, { timeZone: 'Europe/Madrid', weekday: 'long' });
 
 	const turn = $derived(view?.turn ?? null);
-	const lateBy = $derived(
-		turn?.estimatedAt
+	const lateBy = (turn: PitchTurnView) =>
+		turn.estimatedAt
 			? Math.round((Date.parse(turn.estimatedAt) - Date.parse(turn.scheduledAt)) / 60_000)
-			: 0
-	);
+			: 0;
 </script>
+
+{#snippet turnBlock(turn: PitchTurnView)}
+	<div class="flex flex-col gap-4">
+		<p class="text-[1.35rem] leading-snug font-medium text-graphite">
+			{p.jury(turn.juryLabel, turn.room)}
+		</p>
+
+		{#if turn.status === 'done'}
+			<p class="measure text-pretty text-graphite">
+				{turn.unconfirmed ? p.unconfirmed : p.done}
+			</p>
+			<p class="flex items-start gap-2 text-graphite">
+				{#if turn.meScanned}
+					<Icon name="check" size="1.1rem" class="mt-0.5 shrink-0 text-teal-700" />
+				{/if}
+				<span class="text-pretty">{turn.meScanned ? p.meScanned : p.meMissing}</span>
+			</p>
+			{#if !turn.meScanned}
+				<div>
+					<Pill href="/qr" variant="outline">{p.qr}</Pill>
+				</div>
+			{/if}
+		{:else if turn.status === 'skipped'}
+			<p class="text-graphite">{p.skipped}</p>
+		{:else}
+			<!-- One team left and none: the two moments to move. Polite, so a
+			     screen reader finishes what it is reading first. -->
+			<div aria-live="polite">
+				{#if turn.ahead === 0}
+					<!-- The one moment that gets a filled band, the same as the VR turn. -->
+					<div class="rounded-tile bg-teal-300 px-5 py-4 text-night">
+						<p class="text-[1.35rem] leading-tight font-semibold">{p.now}</p>
+						<p class="mt-1.5 text-pretty text-[0.9375rem]">{p.show}</p>
+					</div>
+				{:else if turn.ahead === 1}
+					<p class="flex items-start gap-2.5 text-[1.1rem] leading-snug font-medium text-graphite">
+						<Icon name="arrow-right" size="1.25rem" class="mt-0.5 shrink-0 text-teal-700" />
+						<span class="text-pretty">{p.one}</span>
+					</p>
+				{:else}
+					<p class="text-graphite">{p.ahead(turn.ahead)}</p>
+				{/if}
+			</div>
+
+			<dl class="grid gap-5 sm:grid-cols-2">
+				<div>
+					<dt class="kicker text-slate">{p.planned}</dt>
+					<dd class="mt-1.5 text-[1.05rem] text-graphite first-letter:uppercase">
+						{day(turn.scheduledAt)}, {time(turn.scheduledAt)}
+					</dd>
+				</div>
+				<!-- Once it is their turn, "you're up" is the time; an estimate adds nothing. -->
+				{#if turn.estimatedAt && turn.ahead > 0}
+					<div>
+						<dt class="kicker text-slate">{p.expected}</dt>
+						<dd class="mt-1.5 text-[1.05rem] text-graphite">
+							{time(turn.estimatedAt)}
+							<span class="block text-[0.875rem] {turn.onTime ? 'text-slate' : 'text-graphite'}">
+								{turn.onTime ? p.onTime : p.late(lateBy(turn))}
+							</span>
+						</dd>
+					</div>
+				{/if}
+			</dl>
+
+			<p class="measure text-pretty text-graphite">{p.everyone}</p>
+			<div>
+				<Pill href="/qr" variant={turn.active ? 'dark' : 'outline'}>{p.qr}</Pill>
+			</div>
+		{/if}
+	</div>
+{/snippet}
 
 <Card {id} title={p.title}>
 	<div class="flex flex-col gap-7">
@@ -132,82 +209,26 @@
 				{/if}
 				<p class="measure text-pretty text-graphite">{p.unpublished}</p>
 				<p class="measure text-pretty text-graphite">{p.everyone}</p>
-			{:else if !turn}
-				<p class="measure text-pretty text-graphite">{p.noTurn}</p>
 			{:else}
-				<div class="flex flex-col gap-4">
-					<p class="text-[1.35rem] leading-snug font-medium text-graphite">
-						{p.jury(turn.juryLabel, turn.room)}
-					</p>
-
-					{#if turn.status === 'done'}
-						<p class="measure text-pretty text-graphite">
-							{turn.unconfirmed ? p.unconfirmed : p.done}
-						</p>
-						<p class="flex items-start gap-2 text-graphite">
-							{#if turn.meScanned}
-								<Icon name="check" size="1.1rem" class="mt-0.5 shrink-0 text-teal-700" />
-							{/if}
-							<span class="text-pretty">{turn.meScanned ? p.meScanned : p.meMissing}</span>
-						</p>
-						{#if !turn.meScanned}
-							<div>
-								<Pill href="/qr" variant="outline">{p.qr}</Pill>
-							</div>
+				{#if turn}
+					{@render turnBlock(turn)}
+				{:else}
+					<p class="measure text-pretty text-graphite">{p.noTurn}</p>
+				{/if}
+				{#each view.extra as second (second.jury)}
+					<section
+						aria-labelledby="pitch-extra-{second.jury}"
+						class="flex flex-col gap-4 border-t border-slate/25 pt-6"
+					>
+						<h3 id="pitch-extra-{second.jury}" class="kicker text-slate">
+							{p.extra[second.kind]}
+						</h3>
+						{#if second.status === 'pending'}
+							<p class="measure text-pretty text-graphite">{p.extra.lead}</p>
 						{/if}
-					{:else if turn.status === 'skipped'}
-						<p class="text-graphite">{p.skipped}</p>
-					{:else}
-						<!-- One team left and none: the two moments to move. Polite, so a
-						     screen reader finishes what it is reading first. -->
-						<div aria-live="polite">
-							{#if turn.ahead === 0}
-								<!-- The one moment that gets a filled band, the same as the VR turn. -->
-								<div class="rounded-tile bg-teal-300 px-5 py-4 text-night">
-									<p class="text-[1.35rem] leading-tight font-semibold">{p.now}</p>
-									<p class="mt-1.5 text-pretty text-[0.9375rem]">{p.show}</p>
-								</div>
-							{:else if turn.ahead === 1}
-								<p
-									class="flex items-start gap-2.5 text-[1.1rem] leading-snug font-medium text-graphite"
-								>
-									<Icon name="arrow-right" size="1.25rem" class="mt-0.5 shrink-0 text-teal-700" />
-									<span class="text-pretty">{p.one}</span>
-								</p>
-							{:else}
-								<p class="text-graphite">{p.ahead(turn.ahead)}</p>
-							{/if}
-						</div>
-
-						<dl class="grid gap-5 sm:grid-cols-2">
-							<div>
-								<dt class="kicker text-slate">{p.planned}</dt>
-								<dd class="mt-1.5 text-[1.05rem] text-graphite first-letter:uppercase">
-									{day(turn.scheduledAt)}, {time(turn.scheduledAt)}
-								</dd>
-							</div>
-							<!-- Once it is their turn, "you're up" is the time; an estimate adds nothing. -->
-							{#if turn.estimatedAt && turn.ahead > 0}
-								<div>
-									<dt class="kicker text-slate">{p.expected}</dt>
-									<dd class="mt-1.5 text-[1.05rem] text-graphite">
-										{time(turn.estimatedAt)}
-										<span
-											class="block text-[0.875rem] {turn.onTime ? 'text-slate' : 'text-graphite'}"
-										>
-											{turn.onTime ? p.onTime : p.late(lateBy)}
-										</span>
-									</dd>
-								</div>
-							{/if}
-						</dl>
-
-						<p class="measure text-pretty text-graphite">{p.everyone}</p>
-						<div>
-							<Pill href="/qr" variant={turn.active ? 'dark' : 'outline'}>{p.qr}</Pill>
-						</div>
-					{/if}
-				</div>
+						{@render turnBlock(second)}
+					</section>
+				{/each}
 			{/if}
 		{/if}
 	</div>

@@ -11,17 +11,22 @@ import {
 	estimatedAt,
 	generateSchedule,
 	juryProblems,
+	juryQueue,
+	nextExtraAt,
 	onTime,
 	overdue,
 	pitchSlotChanged,
 	queueAlerts,
 	rebalance,
 	seededIntN,
+	turnTimes,
+	turnsClash,
 	requestChanged,
 	requestProblem,
 	shuffle,
 	windowOpen,
 	type IntN,
+	type PitchExtraSlot,
 	type PitchJury,
 	type PitchSlot,
 	type PitchTeam
@@ -480,4 +485,86 @@ test('a team added by hand goes at the end of its jury, one turn after the last'
 	const alone = appendToQueue([], 'late', 3, 6, '2026-11-15T14:00:00+01:00')[0];
 	assert.equal(alone.scheduledAt, '2026-11-15T13:00:00.000Z');
 	assert.equal(alone.position, 1);
+});
+
+const extraSlot = (
+	team: string,
+	jury: number,
+	position: number,
+	over: Partial<PitchExtraSlot> = {}
+): PitchExtraSlot => ({ ...slot(team, jury, position), kind: 'side', ...over });
+
+test("a jury's queue: its own teams, then the second turns sent to it, numbered on", () => {
+	const main = [slot('b', 1, 2), slot('a', 1, 1), slot('x', 2, 1)];
+	const extra = [
+		extraSlot('p', 1, 1, { kind: 'promoted' }),
+		extraSlot('m', 4, 2),
+		extraSlot('n', 4, 1)
+	];
+	assert.deepEqual(
+		juryQueue(main, extra, 1).map((s) => [s.team, s.position]),
+		[
+			['a', 1],
+			['b', 2],
+			['p', 3]
+		]
+	);
+	assert.deepEqual(
+		juryQueue(main, extra, 4).map((s) => [s.team, s.position]),
+		[
+			['n', 1],
+			['m', 2]
+		]
+	);
+	// The queue rules then work on it as on any queue.
+	assert.equal(ahead(juryQueue(main, extra, 1), 'p'), 2);
+});
+
+test('a second turn is planned after the last one in its queue, and never before the walk there', () => {
+	const now = at('2026-11-15T15:00:00+01:00');
+	assert.equal(nextExtraAt([], now, 6, 6).toISOString(), '2026-11-15T14:06:00.000Z');
+	const queue = [slot('a', 1, 1, { scheduledAt: '2026-11-15T16:00:00+01:00' })];
+	assert.equal(nextExtraAt(queue, now, 8, 6).toISOString(), '2026-11-15T15:08:00.000Z');
+});
+
+test("two of a team's turns clash when closer than a turn plus the walk", () => {
+	const t = (time: string, pending = true) => ({ jury: 1, at: at(time), pending });
+	assert.equal(
+		turnsClash([t('2026-11-15T15:00:00+01:00'), t('2026-11-15T15:10:00+01:00')], 6, 6),
+		true
+	);
+	assert.equal(
+		turnsClash([t('2026-11-15T15:00:00+01:00'), t('2026-11-15T15:12:00+01:00')], 6, 6),
+		false
+	);
+	assert.equal(
+		turnsClash(
+			[t('2026-11-15T15:00:00+01:00', false), t('2026-11-15T15:05:00+01:00', false)],
+			6,
+			6
+		),
+		false,
+		'two turns already over are history'
+	);
+});
+
+test("a team's turns: when each started or is now expected; skipped ones do not count", () => {
+	const main = [
+		slot('a', 1, 1, { status: 'done', startedAt: '2026-11-15T09:02:00+01:00' }),
+		slot('t', 1, 2)
+	];
+	const now = at('2026-11-15T09:05:00+01:00');
+	const times = turnTimes(main, [extraSlot('t', 4, 1)], 't', now, 8);
+	assert.deepEqual(
+		times.map((x) => [x.jury, x.at.toISOString(), x.pending]),
+		[
+			[1, '2026-11-15T08:10:00.000Z', true],
+			[4, '2026-11-15T08:05:00.000Z', true]
+		]
+	);
+	assert.equal(turnsClash(times, 8, 6), true, 'jury 4 would have them in two rooms at once');
+	assert.deepEqual(
+		turnTimes(main, [extraSlot('t', 4, 1, { status: 'skipped' })], 't', now, 8).map((x) => x.jury),
+		[1]
+	);
 });

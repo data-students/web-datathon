@@ -15,6 +15,7 @@
 import type { Manual, VrSlot, VrTicketSeen, VrTicketStatus } from './vr';
 import type {
 	Exclusion,
+	ExtraKind,
 	PitchJury,
 	PitchRequest,
 	PitchRequestSeen,
@@ -75,27 +76,35 @@ export interface PitchMemberView {
 	name: string;
 }
 
+/** One of the team's turns, as the team page shows it. */
+export interface PitchTurnView {
+	jury: number;
+	juryLabel: string;
+	room: string;
+	position: number;
+	/** Teams still to go before this one, in its jury. Never their names. */
+	ahead: number;
+	scheduledAt: string;
+	estimatedAt: string | null;
+	onTime: boolean;
+	status: PitchStatus;
+	/** Whether the jury's scanner would start the turn right now. */
+	active: boolean;
+	/** Started by staff or automatically, and no member scanned yet. */
+	unconfirmed: boolean;
+	/** This participant's QR has been scanned: they are down as having presented. */
+	meScanned: boolean;
+}
+
 export interface PitchView {
 	/** False until staff publish the schedule; `turn` is null until then. */
 	published: boolean;
-	turn: {
-		jury: number;
-		juryLabel: string;
-		room: string;
-		position: number;
-		/** Teams still to go before this one, in its jury. Never their names. */
-		ahead: number;
-		scheduledAt: string;
-		estimatedAt: string | null;
-		onTime: boolean;
-		status: PitchStatus;
-		/** Whether the jury's scanner would start the turn right now. */
-		active: boolean;
-		/** Started by staff or automatically, and no member scanned yet. */
-		unconfirmed: boolean;
-		/** This participant's QR has been scanned: they are down as having presented. */
-		meScanned: boolean;
-	} | null;
+	turn: PitchTurnView | null;
+	/**
+	 * Second turns, with the side rounds on: a side challenge's round, or moved
+	 * up by the AED jury. Empty otherwise.
+	 */
+	extra: (PitchTurnView & { kind: ExtraKind })[];
 	/** Choosing the team's challenge (Saturday morning). Null without a team. */
 	challenge: {
 		/** Any member may change it while open; after, only staff. */
@@ -244,7 +253,16 @@ export type VrScoreChange =
  * order is published, a change to a draft somebody has redrawn since is refused
  * with `changed`.
  */
-export type PitchOverride = { reason: string; expect?: PitchSlotSeen; draft?: number } & (
+export type PitchOverride = {
+	reason: string;
+	expect?: PitchSlotSeen;
+	draft?: number;
+	/**
+	 * Which of the team's turns: the jury whose queue it is in. Left out, or the
+	 * team's own jury, it is the turn from the draw; another jury, a second turn.
+	 */
+	queue?: number;
+} & (
 	| {
 			/** `start` is "Comença presentació": the turn stops holding the queue. */
 			action: 'start' | 'force_on' | 'force_off' | 'auto' | 'skip' | 'requeue';
@@ -253,7 +271,22 @@ export type PitchOverride = { reason: string; expect?: PitchSlotSeen; draft?: nu
 	| { action: 'move'; team: string; jury: number; position: number }
 	/** A team left out of the draw, at the end of a jury. Only before publishing. */
 	| { action: 'add'; team: string; jury: number }
+	/** Takes a second turn away (never the one from the draw). */
+	| { action: 'remove'; team: string; queue: number }
 );
+
+/** A second turn, added by staff once the order is out. */
+export interface PitchTurnAdd {
+	team: string;
+	jury: number;
+	kind: ExtraKind;
+	reason: string;
+	/**
+	 * Add it even though it is too close to another of the team's turns
+	 * (refused with `clash` otherwise); the reason says why.
+	 */
+	force?: boolean;
+}
 
 export interface PitchScheduleRow {
 	team: string;
@@ -275,6 +308,10 @@ export interface PitchScheduleRow {
 	/** The ticket's answers, with the side rounds on. */
 	side: string | null;
 	sponsor: boolean;
+	/** The turn from the draw, or a second turn. A team can have one of each. */
+	kind: 'main' | ExtraKind;
+	/** Too close to another of the team's turns, as things are running now. */
+	conflict: boolean;
 }
 
 export interface PitchSchedule {
@@ -355,6 +392,13 @@ export interface TicketsAdminSource {
 	rebalancePitch(juries: PitchJury[], reason: string): Promise<{ moved: string[] }>;
 	/** `token` is what a member's personal QR encodes. */
 	scanPitch(token: string, jury: number): Promise<PitchScanResult>;
+	/**
+	 * A second turn, at the end of a jury's queue. Refused with `rounds-off`,
+	 * `not-published`, `no-jury`, `not-found`, `already-in-queue` or `clash`.
+	 */
+	addTurn(input: PitchTurnAdd): Promise<void>;
+	/** The side challenges teams may opt for, and the jury of each one's round. */
+	saveSides(sides: SideChallenge[], reason: string): Promise<void>;
 	pitchOverride(change: PitchOverride): Promise<void>;
 	/** Switches automatic advance; logged with the reason. */
 	setPitchAuto(on: boolean, reason: string): Promise<void>;

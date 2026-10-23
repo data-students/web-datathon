@@ -564,6 +564,155 @@ func generatePitchSchedule(
 	return slots, excluded
 }
 
+/* ------------------------------------------------------------------ */
+/*  Second turns (docs/PLAN_DIA_D_V2.md §3.3)                          */
+/* ------------------------------------------------------------------ */
+
+const (
+	extraSide     = "side"
+	extraPromoted = "promoted"
+)
+
+// pitchExtraSlot is a team's second turn: "side", presenting again in its side
+// challenge's round; "promoted", moved up by the AED jury to the end of the
+// queue of the challenge that fits it. Staff add each one by hand. Mirrors
+// PitchExtraSlot in pitch.ts; kept as JSON (ticket_settings `pitch_extra`)
+// until the collection in DB_CHANGES_PROPUESTOS.md exists.
+type pitchExtraSlot struct {
+	Kind        string    `json:"kind"`
+	Team        string    `json:"team"`
+	Jury        int       `json:"jury"`
+	Position    int       `json:"position"`
+	ScheduledAt time.Time `json:"scheduledAt"`
+	Status      string    `json:"status"`
+	Manual      string    `json:"manual"`
+	StartedAt   time.Time `json:"startedAt"`
+	Confirmed   bool      `json:"confirmed"`
+}
+
+func (e pitchExtraSlot) slot() pitchSlot {
+	return pitchSlot{
+		Team: e.Team, Jury: e.Jury, Position: e.Position, ScheduledAt: e.ScheduledAt,
+		Status: e.Status, Manual: e.Manual, StartedAt: e.StartedAt, Confirmed: e.Confirmed,
+	}
+}
+
+// pitchJuryQueue is one jury's queue as its room runs it: its own teams, then
+// the second turns sent to it, positions running on without a gap — so every
+// queue rule applies unchanged, one queue at a time. Mirrors juryQueue.
+func pitchJuryQueue(main []pitchSlot, extra []pitchExtraSlot, jury int) []pitchSlot {
+	var own []pitchSlot
+	for _, s := range main {
+		if s.Jury == jury {
+			own = append(own, s)
+		}
+	}
+	sort.SliceStable(own, func(i, j int) bool { return own[i].Position < own[j].Position })
+	var sent []pitchExtraSlot
+	for _, e := range extra {
+		if e.Jury == jury {
+			sent = append(sent, e)
+		}
+	}
+	sort.SliceStable(sent, func(i, j int) bool { return sent[i].Position < sent[j].Position })
+	queue := slices.Clone(own)
+	for i, e := range sent {
+		s := e.slot()
+		s.Position = len(own) + i + 1
+		queue = append(queue, s)
+	}
+	return queue
+}
+
+// pitchQueueJuries is every jury that has a queue, in order.
+func pitchQueueJuries(main []pitchSlot, extra []pitchExtraSlot) []int {
+	seen := map[int]bool{}
+	var out []int
+	add := func(j int) {
+		if !seen[j] {
+			seen[j] = true
+			out = append(out, j)
+		}
+	}
+	for _, s := range main {
+		add(s.Jury)
+	}
+	for _, e := range extra {
+		add(e.Jury)
+	}
+	sort.Ints(out)
+	return out
+}
+
+// pitchQueues is every jury's queue, by jury.
+func pitchQueues(main []pitchSlot, extra []pitchExtraSlot) map[int][]pitchSlot {
+	out := map[int][]pitchSlot{}
+	for _, j := range pitchQueueJuries(main, extra) {
+		out[j] = pitchJuryQueue(main, extra, j)
+	}
+	return out
+}
+
+// nextExtraAt is when a second turn added now is planned: one turn after the
+// last planned in that queue, and never sooner than the walk to the room.
+// Mirrors nextExtraAt in pitch.ts.
+func nextExtraAt(queue []pitchSlot, now time.Time, minutesPerTeam, travelMinutes int) time.Time {
+	at := now.Add(time.Duration(travelMinutes) * time.Minute)
+	for _, s := range queue {
+		if next := s.ScheduledAt.Add(time.Duration(minutesPerTeam) * time.Minute); next.After(at) {
+			at = next
+		}
+	}
+	return at
+}
+
+type pitchTurnTime struct {
+	Jury    int
+	At      time.Time
+	Pending bool
+}
+
+// pitchTurnTimes is every turn of a team that still counts — skipped ones do
+// not: when it started, or when it is now expected. Mirrors turnTimes.
+func pitchTurnTimes(main []pitchSlot, extra []pitchExtraSlot, team string, now time.Time, minutesPerTeam int) []pitchTurnTime {
+	var out []pitchTurnTime
+	for _, jury := range pitchQueueJuries(main, extra) {
+		queue := pitchJuryQueue(main, extra, jury)
+		mine, ok := findPitchSlot(queue, team)
+		if !ok || mine.Status == pitchSkipped {
+			continue
+		}
+		at := mine.ScheduledAt
+		if mine.Status == pitchDone {
+			if !mine.StartedAt.IsZero() {
+				at = mine.StartedAt
+			}
+		} else if est := pitchEstimate(queue, team, now, minutesPerTeam); !est.IsZero() {
+			at = est
+		}
+		out = append(out, pitchTurnTime{Jury: jury, At: at, Pending: mine.Status == pitchPending})
+	}
+	return out
+}
+
+// pitchTurnsClash: two of a team's turns closer than a turn plus the walk
+// between rooms, at least one of them still to go. Mirrors turnsClash.
+func pitchTurnsClash(times []pitchTurnTime, minutesPerTeam, travelMinutes int) bool {
+	gap := time.Duration(minutesPerTeam+travelMinutes) * time.Minute
+	for i, a := range times {
+		for _, b := range times[i+1:] {
+			d := a.At.Sub(b.At)
+			if d < 0 {
+				d = -d
+			}
+			if (a.Pending || b.Pending) && d < gap {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // appendPitchSlot puts a team left out of the draw at the end of a jury's
 // queue, one turn after its last. Mirrors appendToQueue in pitch.ts.
 func appendPitchSlot(slots []pitchSlot, team string, jury, minutesPerTeam int, startAt time.Time) []pitchSlot {

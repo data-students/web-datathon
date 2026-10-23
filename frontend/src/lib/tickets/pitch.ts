@@ -304,6 +304,113 @@ export function appendToQueue(
 	];
 }
 
+/* ------------------------------------------------------------------ */
+/*  Second turns (docs/PLAN_DIA_D_V2.md §3.3)                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A team's second turn: `side`, presenting again in its side challenge's
+ * round (that jury's own room); `promoted`, moved up by the AED jury to the
+ * end of the queue of the challenge that fits it. Staff add each one by hand.
+ */
+export type ExtraKind = 'side' | 'promoted';
+
+export interface PitchExtraSlot extends PitchSlot {
+	kind: ExtraKind;
+}
+
+const byPosition = (a: PitchSlot, b: PitchSlot) => a.position - b.position;
+
+/**
+ * One jury's queue as its room runs it: its own teams, then the second turns
+ * sent to it, in that order. Positions run on without a gap, so every queue
+ * rule (ahead, estimatedAt, overdue, decidePitchScan…) applies unchanged — call
+ * them on one queue at a time, where a team is at most once.
+ */
+export function juryQueue(
+	main: readonly PitchSlot[],
+	extra: readonly PitchExtraSlot[],
+	jury: number
+): PitchSlot[] {
+	const own = main.filter((s) => s.jury === jury).sort(byPosition);
+	const last = own.length;
+	const sent = extra
+		.filter((s) => s.jury === jury)
+		.sort(byPosition)
+		.map((s, i) => ({ ...s, position: last + i + 1 }));
+	return [...own.map((s) => ({ ...s })), ...sent];
+}
+
+/** Every jury that has a queue, in order. */
+export function queueJuries(
+	main: readonly PitchSlot[],
+	extra: readonly PitchExtraSlot[]
+): number[] {
+	return [...new Set([...main, ...extra].map((s) => s.jury))].sort((a, b) => a - b);
+}
+
+/**
+ * When a second turn added now is planned: one turn after the last planned in
+ * that queue, and never sooner than the time it takes to get to the room.
+ */
+export function nextExtraAt(
+	queue: readonly PitchSlot[],
+	now: Date,
+	minutesPerTeam: number,
+	travelMinutes: number
+): Date {
+	const soonest = now.getTime() + travelMinutes * MINUTE;
+	const last = Math.max(-Infinity, ...queue.map((s) => Date.parse(s.scheduledAt)));
+	return new Date(Math.max(soonest, last + minutesPerTeam * MINUTE));
+}
+
+export interface TurnTime {
+	jury: number;
+	/** When it started, or, still to go, when it is now expected. */
+	at: Date;
+	pending: boolean;
+}
+
+/** All of a team's turns that still count — skipped ones do not. */
+export function turnTimes(
+	main: readonly PitchSlot[],
+	extra: readonly PitchExtraSlot[],
+	team: string,
+	now: Date,
+	minutesPerTeam: number
+): TurnTime[] {
+	const out: TurnTime[] = [];
+	for (const jury of queueJuries(main, extra)) {
+		const queue = juryQueue(main, extra, jury);
+		const mine = queue.find((s) => s.team === team);
+		if (!mine || mine.status === 'skipped') continue;
+		const at =
+			mine.status === 'done'
+				? new Date(mine.startedAt ?? mine.scheduledAt)
+				: (estimatedAt(queue, team, now, minutesPerTeam) ?? new Date(mine.scheduledAt));
+		out.push({ jury, at, pending: mine.status === 'pending' });
+	}
+	return out;
+}
+
+/**
+ * Whether two of a team's turns are too close: two turns of `minutesPerTeam`
+ * need that plus the walk between rooms from one start to the next. Only a
+ * pair with a turn still to go counts — two that already happened are history.
+ */
+export function turnsClash(
+	times: readonly TurnTime[],
+	minutesPerTeam: number,
+	travelMinutes: number
+): boolean {
+	const gap = (minutesPerTeam + travelMinutes) * MINUTE;
+	return times.some((a, i) =>
+		times
+			.slice(i + 1)
+			.some((b) => (a.pending || b.pending) && Math.abs(a.at.getTime() - b.at.getTime()) < gap)
+	);
+}
+
 /** Teams still to go before this one, in its own jury only. */
 export function ahead(slots: readonly PitchSlot[], team: string): number {
 	const mine = slots.find((s) => s.team === team);

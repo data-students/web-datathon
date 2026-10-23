@@ -18,6 +18,7 @@ import type {
 	PitchOverride,
 	PitchRegisterChange,
 	PitchSchedule,
+	PitchTurnView,
 	PitchScanResult,
 	PitchView,
 	TicketsAdminSource,
@@ -38,6 +39,7 @@ import {
 	PITCH_AUTO_MINUTES,
 	PITCH_MINUTES_PER_TEAM,
 	PITCH_ON_TIME_TOLERANCE_MINUTES,
+	PITCH_TRAVEL_MINUTES,
 	SIDE_CHALLENGES,
 	ahead,
 	appendToQueue,
@@ -48,14 +50,20 @@ import {
 	juryProblems,
 	rebalance,
 	onTime,
+	juryQueue,
+	nextExtraAt,
 	pitchSlotChanged,
+	queueJuries,
 	requestChanged,
 	requestProblem,
 	seededIntN,
+	turnTimes,
+	turnsClash,
 	windowOpen,
 	type Exclusion,
 	type IntN,
 	type PitchJury,
+	type PitchExtraSlot,
 	type PitchSlot,
 	type PitchTeam,
 	type SideChallenge
@@ -443,6 +451,26 @@ export function createTicketsMock(options: MockOptions = {}) {
 	];
 
 	const slotOfTeam = (team: string) => pitchSlots.find((s) => s.team === team);
+
+	/** Second turns: a side challenge's round, or moved up by the AED jury. */
+	let extraSlots: PitchExtraSlot[] = [];
+	/** A jury's queue as its room runs it: its own teams, then the second turns sent there. */
+	const queueOf = (jury: number) => juryQueue(pitchSlots, extraSlots, jury);
+	/** The stored turn behind a queue entry, to change it: the drawn one, or a second one. */
+	const turnAt = (team: string, jury: number): PitchSlot | undefined => {
+		const own = slotOfTeam(team);
+		if (own && own.jury === jury) return own;
+		return extraSlots.find((s) => s.team === team && s.jury === jury);
+	};
+	const extraOf = (team: string, jury: number) =>
+		extraSlots.find((s) => s.team === team && s.jury === jury);
+	/** Positions 1..n among a jury's second turns, in the order given. */
+	function renumberExtra(jury: number, order: PitchExtraSlot[]) {
+		order.forEach((s, i) => {
+			s.jury = jury;
+			s.position = i + 1;
+		});
+	}
 	const membersOf = (team: string) => teamById(team)?.members.map((m) => m.uid) ?? [];
 
 	/** Positions 1..n with no gaps, and the plan redrawn from the jury's first turn. */
@@ -483,17 +511,19 @@ export function createTicketsMock(options: MockOptions = {}) {
 	function applyAuto() {
 		if (!published || !autoAdvance) return;
 		const at = now();
-		for (const [team, by] of overdue(pitchSlots, at, minutesPerTeam, PITCH_AUTO_MINUTES)) {
-			const slot = slotOfTeam(team)!;
-			slot.status = 'done';
-			slot.startedAt = at.toISOString();
-			record({
-				action: 'auto_start',
-				targetType: 'pitch_slot',
-				targetId: team,
-				reason: `automatic: ${by} min past due`,
-				actor: ''
-			});
+		for (const jury of queueJuries(pitchSlots, extraSlots)) {
+			for (const [team, by] of overdue(queueOf(jury), at, minutesPerTeam, PITCH_AUTO_MINUTES)) {
+				const slot = turnAt(team, jury)!;
+				slot.status = 'done';
+				slot.startedAt = at.toISOString();
+				record({
+					action: 'auto_start',
+					targetType: 'pitch_slot',
+					targetId: team,
+					reason: `automatic: ${by} min past due`,
+					actor: ''
+				});
+			}
 		}
 	}
 
@@ -549,40 +579,45 @@ export function createTicketsMock(options: MockOptions = {}) {
 		return pitchView();
 	}
 
+	/** One of a team's turns, read off the queue of the jury it is in. */
+	function turnView(team: string, jury: number, at: Date): PitchTurnView | null {
+		const queue = queueOf(jury);
+		const slot = queue.find((s) => s.team === team);
+		if (!slot) return null;
+		const info = juries.find((j) => j.number === jury);
+		const estimate = estimatedAt(queue, team, at, minutesPerTeam);
+		const active =
+			slot.status === 'pending' &&
+			decidePitchScan({ published, slots: queue, team, jury, scanned: false }) === 'recorded';
+		return {
+			jury,
+			juryLabel: info?.label ?? '',
+			room: info?.room ?? '',
+			position: slot.position,
+			ahead: ahead(queue, team),
+			scheduledAt: slot.scheduledAt,
+			estimatedAt: estimate?.toISOString() ?? null,
+			onTime: onTime(slot, estimate, PITCH_ON_TIME_TOLERANCE_MINUTES),
+			status: slot.status,
+			active,
+			unconfirmed: slot.status === 'done' && !slot.confirmed,
+			meScanned: presentedBy.has(MOCK_ME)
+		};
+	}
+
 	function pitchView(): PitchView {
 		applyAuto();
 		const at = now();
 		const team = teamOf(MOCK_ME);
 		const slot = team && published ? slotOfTeam(team.id) : undefined;
-
-		let turn: PitchView['turn'] = null;
-		if (team && slot) {
-			const jury = juries.find((j) => j.number === slot.jury);
-			const estimate = estimatedAt(pitchSlots, team.id, at, minutesPerTeam);
-			const active =
-				slot.status === 'pending' &&
-				decidePitchScan({
-					published,
-					slots: pitchSlots,
-					team: team.id,
-					jury: slot.jury,
-					scanned: false
-				}) === 'recorded';
-			turn = {
-				jury: slot.jury,
-				juryLabel: jury?.label ?? '',
-				room: jury?.room ?? '',
-				position: slot.position,
-				ahead: ahead(pitchSlots, team.id),
-				scheduledAt: slot.scheduledAt,
-				estimatedAt: estimate?.toISOString() ?? null,
-				onTime: onTime(slot, estimate, PITCH_ON_TIME_TOLERANCE_MINUTES),
-				status: slot.status,
-				active,
-				unconfirmed: slot.status === 'done' && !slot.confirmed,
-				meScanned: presentedBy.has(MOCK_ME)
-			};
-		}
+		const turn = team && slot ? turnView(team.id, slot.jury, at) : null;
+		const extra: PitchView['extra'] =
+			team && published
+				? extraSlots
+						.filter((e) => e.team === team.id)
+						.sort((a, b) => a.jury - b.jury)
+						.map((e) => ({ ...turnView(team.id, e.jury, at)!, kind: e.kind }))
+				: [];
 		const challenge: PitchView['challenge'] = team
 			? {
 					open: challengeOpen(at),
@@ -606,15 +641,49 @@ export function createTicketsMock(options: MockOptions = {}) {
 					sides: sides.map(({ id, name }) => ({ id, name }))
 				}
 			: null;
-		return { published, turn, challenge, registration, serverNow: at.toISOString() };
+		return { published, turn, extra, challenge, registration, serverNow: at.toISOString() };
 	}
 
 	function schedule(): PitchSchedule {
 		applyAuto();
 		const at = now();
-		const late = published
-			? overdue(pitchSlots, at, minutesPerTeam, PITCH_ALERT_MINUTES)
-			: new Map<string, number>();
+		const rows: PitchSchedule['rows'] = [];
+		for (const jury of queueJuries(pitchSlots, extraSlots)) {
+			const queue = queueOf(jury);
+			const late = published
+				? overdue(queue, at, minutesPerTeam, PITCH_ALERT_MINUTES)
+				: new Map<string, number>();
+			for (const s of queue) {
+				const team = teamById(s.team);
+				rows.push({
+					team: s.team,
+					teamName: teamNames.get(s.team) ?? s.team,
+					challenge: challenges.get(team?.challenge ?? '') ?? '',
+					jury,
+					position: s.position,
+					scheduledAt: s.scheduledAt,
+					estimatedAt: estimatedAt(queue, s.team, at, minutesPerTeam)?.toISOString() ?? null,
+					checkins: membersOf(s.team)
+						.filter((uid) => presentedBy.has(uid))
+						.map((uid) => ({ uid, name: nameOf(uid) })),
+					status: s.status,
+					confirmed: s.confirmed,
+					overdue: late.get(s.team) ?? null,
+					manual: s.manual,
+					startedAt: s.startedAt,
+					side: (rounds && team?.request?.side) || null,
+					sponsor: (rounds && team?.request?.sponsor) || false,
+					kind: extraOf(s.team, jury)?.kind ?? 'main',
+					conflict:
+						published &&
+						turnsClash(
+							turnTimes(pitchSlots, extraSlots, s.team, at, minutesPerTeam),
+							minutesPerTeam,
+							PITCH_TRAVEL_MINUTES
+						)
+				});
+			}
+		}
 		return {
 			published,
 			draft,
@@ -628,30 +697,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 				teams: teams.filter((t) => t.challenge === id).length
 			})),
 			minutesPerTeam,
-			rows: [...pitchSlots]
-				.sort((a, b) => a.jury - b.jury || a.position - b.position)
-				.map((s) => {
-					const team = teamById(s.team);
-					return {
-						team: s.team,
-						teamName: teamNames.get(s.team) ?? s.team,
-						challenge: challenges.get(team?.challenge ?? '') ?? '',
-						jury: s.jury,
-						position: s.position,
-						scheduledAt: s.scheduledAt,
-						estimatedAt: estimatedAt(pitchSlots, s.team, at, minutesPerTeam)?.toISOString() ?? null,
-						checkins: membersOf(s.team)
-							.filter((uid) => presentedBy.has(uid))
-							.map((uid) => ({ uid, name: nameOf(uid) })),
-						status: s.status,
-						confirmed: s.confirmed,
-						overdue: late.get(s.team) ?? null,
-						manual: s.manual,
-						startedAt: s.startedAt,
-						side: (rounds && team?.request?.side) || null,
-						sponsor: (rounds && team?.request?.sponsor) || false
-					};
-				}),
+			rows,
 			excluded: excluded.map((e) => ({ ...e, teamName: teamNames.get(e.team) ?? e.team })),
 			autoAdvance,
 			alertMinutes: PITCH_ALERT_MINUTES,
@@ -676,14 +722,19 @@ export function createTicketsMock(options: MockOptions = {}) {
 		if (!uid) return { outcome: 'invalid', who: '', teamName: '' };
 		applyAuto();
 		const team = teamOf(uid);
+		// The team's turn in this room if it has one there — its draw or a
+		// second turn — else its own jury's, to point at the right room.
+		const here = queueOf(jury);
+		const inHere = !!team && here.some((s) => s.team === team.id);
+		const queue = inHere ? here : pitchSlots;
 		const outcome = decidePitchScan({
 			published,
-			slots: pitchSlots,
+			slots: queue,
 			team: team?.id ?? null,
 			jury,
 			scanned: presentedBy.has(uid)
 		});
-		const slot = team && slotOfTeam(team.id);
+		const slot = team && (inHere ? turnAt(team.id, jury) : slotOfTeam(team.id));
 		if ((outcome === 'recorded' || outcome === 'joined') && slot) {
 			if (outcome === 'recorded') {
 				slot.status = 'done';
@@ -697,7 +748,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 			who: nameOf(uid),
 			teamName: team ? (teamNames.get(team.id) ?? team.id) : '',
 			jury: outcome === 'wrong-jury' ? slot?.jury : undefined,
-			ahead: outcome === 'not-yet' && team ? ahead(pitchSlots, team.id) : undefined
+			ahead: outcome === 'not-yet' && team ? ahead(queue, team.id) : undefined
 		};
 	}
 
@@ -726,8 +777,31 @@ export function createTicketsMock(options: MockOptions = {}) {
 			excluded = excluded.filter((e) => e.team !== change.team);
 			return;
 		}
-		const slot = slotOfTeam(change.team);
+		const own = slotOfTeam(change.team);
+		// Another jury than the drawn one's: a second turn.
+		const second =
+			change.queue !== undefined && own?.jury !== change.queue
+				? extraOf(change.team, change.queue)
+				: undefined;
+		if (change.action === 'remove') {
+			if (!second) throw new TicketsError('not-found');
+			record({
+				action: 'remove_turn',
+				targetType: 'pitch_slot',
+				targetId: change.team,
+				reason: change.reason
+			});
+			extraSlots = extraSlots.filter((e) => e !== second);
+			renumberExtra(
+				second.jury,
+				extraSlots.filter((e) => e.jury === second.jury).sort((a, b) => a.position - b.position)
+			);
+			return;
+		}
+		const slot = change.queue !== undefined && own?.jury !== change.queue ? second : own;
 		if (!slot) throw new TicketsError('not-found');
+		// A second turn has its own place among the second turns: no move across queues.
+		if (second && change.action === 'move') throw new TicketsError('not-found');
 		if (change.expect && pitchSlotChanged(change.expect, slot)) throw new TicketsError('changed');
 		record({
 			action: change.action,
@@ -759,7 +833,12 @@ export function createTicketsMock(options: MockOptions = {}) {
 				// waiting keep their place.
 				slot.status = 'pending';
 				slot.startedAt = null;
-				moveTeam(slot.team, slot.jury, Infinity);
+				if (second) {
+					const rest = extraSlots
+						.filter((e) => e.jury === second.jury && e !== second)
+						.sort((a, b) => a.position - b.position);
+					renumberExtra(second.jury, [...rest, second]);
+				} else moveTeam(slot.team, slot.jury, Infinity);
 				break;
 			case 'move':
 				moveTeam(slot.team, change.jury, change.position);
@@ -1007,6 +1086,47 @@ export function createTicketsMock(options: MockOptions = {}) {
 		},
 		async scanPitch(token, jury) {
 			return scanPitch(token, jury);
+		},
+		async addTurn({ team, jury, kind, reason, force }) {
+			if (!rounds) throw new TicketsError('rounds-off');
+			if (!published) throw new TicketsError('not-published');
+			if (!juries.some((j) => j.number === jury)) throw new TicketsError('no-jury');
+			if (!teamById(team)) throw new TicketsError('not-found');
+			const queue = queueOf(jury);
+			if (queue.some((s) => s.team === team)) throw new TicketsError('already-in-queue');
+			const at = now();
+			const planned = nextExtraAt(queue, at, minutesPerTeam, PITCH_TRAVEL_MINUTES);
+			const times = [
+				...turnTimes(pitchSlots, extraSlots, team, at, minutesPerTeam),
+				{ jury, at: planned, pending: true }
+			];
+			if (!force && turnsClash(times, minutesPerTeam, PITCH_TRAVEL_MINUTES)) {
+				throw new TicketsError('clash');
+			}
+			record({ action: `turn_${kind}`, targetType: 'pitch_slot', targetId: team, reason });
+			extraSlots.push({
+				kind,
+				team,
+				jury,
+				position: extraSlots.filter((e) => e.jury === jury).length + 1,
+				scheduledAt: planned.toISOString(),
+				status: 'pending',
+				manual: 'auto',
+				startedAt: null,
+				confirmed: false
+			});
+		},
+		async saveSides(next, reason) {
+			if (!rounds) throw new TicketsError('rounds-off');
+			const ids = next.map((s) => s.id.trim());
+			if (ids.some((id) => !/^[a-z0-9_-]{1,32}$/.test(id)) || new Set(ids).size !== ids.length) {
+				throw new TicketsError('bad-sides');
+			}
+			if (next.some((s) => !s.name.trim() || !Number.isInteger(s.jury) || s.jury < 1)) {
+				throw new TicketsError('bad-sides');
+			}
+			record({ action: 'save_sides', targetType: 'pitch_jury', targetId: '*', reason });
+			sides = next.map((s) => ({ id: s.id.trim(), name: s.name.trim(), jury: s.jury }));
 		},
 		async pitchOverride(change) {
 			pitchOverride(change);
