@@ -13,6 +13,38 @@ Es autosuficiente: el resto de notas de `docs/` se quedan en local (`.gitignore`
 
 ---
 
+## 0. Estado y quién hace qué
+
+> **Estado: LISTA PARA REVISIÓN. Todavía NO para producción.**
+> Esta rama se sube para que alguien la audite. **No sigas la sección 5 (producción) hasta que se cumplan todas las condiciones de §0.2 y Lucía dé el visto bueno por escrito.**
+
+### 0.1 Quién hace qué
+
+| Paso | Quién | Qué | Dónde |
+|---|---|---|---|
+| 1 | Lucía | Pruebas automáticas y a mano en local | §4 |
+| 2 | Lucía | Push de la rama (crea una preview, no toca producción) | §5.1, paso 1 |
+| 3 | Revisor/a | Revisar el código (sobre todo las migraciones y `backend/extensions/tickets*.go` y `missions*.go`) y repetir las pruebas de §4.2 en su máquina | §4 |
+| 4 | Revisor/a | Si todo está bien: llevar la rama a `dev` y mirar la preview de `dev` **con los interruptores apagados** | §5.1, paso 2 |
+| 5 | Admin del VPS | Copia, ensayo y migración, **solo después de §0.2** | §5.3 |
+| 6 | Admin del VPS + Lucía | `dev` → `main` y backend actualizado a la vez, todo apagado | §5.1, paso 3, y §5.4 |
+| 7 | Lucía | Cargar datos y encender poco a poco | §5.5 y §5.6 |
+
+Si en el paso 3 o 4 algo falla, se para ahí. La rama vuelve a Lucía y producción no se toca.
+
+### 0.2 Condiciones antes de migrar o tocar `main`
+- [ ] Revisión del código hecha y pruebas de §4.2 en verde en la máquina de quien revisa.
+- [ ] Credenciales pendientes de rotar, rotadas (pregunta a Lucía cuáles).
+- [ ] Texto legal de privacidad de Data Missions y turnos aprobado y publicado.
+- [ ] Límites por IP de PocketBase revisados para la wifi del recinto (§5.6).
+- [ ] Copia de seguridad hecha y ensayo de §5.3 con resultado "IGUALES".
+- [ ] Alguien con SSH al VPS disponible para actualizar el backend **en el mismo momento** que se lleva a `main` (§3).
+- [ ] Visto bueno de Lucía por escrito.
+
+Aunque todo eso esté hecho, **`PITCH_ROUNDS_ENABLED` se queda apagado**. La migración `1790001500` existe, pero el código todavía guarda las respuestas en `ticket_settings` (§2).
+
+---
+
 ## 1. Qué añade
 
 ### 1.1 Data Missions, el juego de actividades del fin de semana
@@ -336,6 +368,8 @@ Detalle de la carga:
 
 ## 5. Llevar a producción
 
+> Solo con todas las condiciones de §0.2 marcadas.
+
 Cómo está montado (`deploy/README.md`):
 - **Web**: Cloudflare Pages. Cada push a `main` se publica en www.datathon.cat; cada push a otra rama crea una preview **pública** en `*.pages.dev` que usa **la API de producción**.
 - **Backend**: PocketBase en un VPS (`/opt/datathon`), desplegado a mano. **Las migraciones se aplican cuando arranca el backend nuevo**, nunca con un push.
@@ -378,7 +412,7 @@ git switch feature/activities-tickets
 
 Si un `--ff-only` falla, **para**: alguien ha subido algo. Nunca `--force` ni `rebase`. Las protecciones de rama de GitHub pueden obligar a hacerlo por PR.
 
-### 5.2 Orden completo
+### 5.2 Orden completo (solo con §0.2 cumplido)
 1. Copia de seguridad (§5.3).
 2. Ensayo sobre una copia (§5.3).
 3. Migración: solo el esquema, con el backend viejo (§5.3).
@@ -402,7 +436,7 @@ Si un `--ff-only` falla, **para**: alguien ha subido algo. Nunca `--force` ni `r
 ```bash
 cd /opt/datathon
 git fetch origin
-git worktree add /root/nuevo origin/feature/activities-tickets
+git worktree add /root/nuevo origin/dev   # dev, ya revisada (§0.1, paso 4)
 docker build -t datathon-nuevo /root/nuevo/backend
 ```
 
