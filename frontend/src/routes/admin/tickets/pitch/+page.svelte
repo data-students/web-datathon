@@ -509,6 +509,111 @@
 				{/if}
 			</section>
 
+			<!-- Drawing the order: only until it is published. First on the page, on
+			     a phone too: on Sunday at 12:05 it is the step staff come here for. -->
+			{#if !schedule.published}
+				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
+					<h2 class="text-[1.125rem] font-medium">{p.draw.title}</h2>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
+						{schedule.rounds ? p.draw.leadRounds : p.draw.lead}
+					</p>
+					<form onsubmit={draw} class="mt-5 flex flex-wrap items-end gap-3">
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.start}
+							<input
+								name="start"
+								type="datetime-local"
+								required
+								value={toMadridDateTimeInput(Date.parse(PITCH_START))}
+								class={field}
+							/>
+						</label>
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.minutes}
+							<input
+								name="minutes"
+								type="number"
+								min="1"
+								max="60"
+								required
+								value={schedule.minutesPerTeam || PITCH_MINUTES_PER_TEAM}
+								class="{field} w-28"
+							/>
+						</label>
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.seed}
+							<input
+								name="seed"
+								type="number"
+								min="0"
+								max="4294967295"
+								autocomplete="off"
+								aria-describedby="draw-seed-hint"
+								class="{field} w-40"
+							/>
+						</label>
+						<button type="submit" disabled={juriesDirty} class={button}>
+							{schedule.rows.length ? p.draw.again : p.draw.submit}
+						</button>
+						{#if drawNote}<span role="alert" class="text-[0.8125rem] text-danger">{drawNote}</span
+							>{/if}
+					</form>
+					<p id="draw-seed-hint" class="mt-2 text-[0.75rem] text-ink-muted">
+						{p.draw.seedHint}
+						{#if schedule.seed !== null}{p.draw.lastSeed(schedule.seed)}{/if}
+					</p>
+					{#if schedule.excluded.length}
+						<div class="mt-5">
+							<h3 class="text-[0.875rem] font-medium">{p.draw.excluded}</h3>
+							<ul class="mt-2 flex flex-col gap-2 text-[0.875rem] text-ink-muted">
+								{#each schedule.excluded as e (e.team)}
+									<li>
+										<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+											<span>{e.teamName} — {p.draw.reasons[e.reason]}</span>
+											{#if schedule.juries.length && adding !== e.team}
+												<button
+													type="button"
+													onclick={() => {
+														adding = e.team;
+														addNote = '';
+													}}
+													aria-label="{p.draw.add}: {e.teamName}"
+													class="underline underline-offset-2 hover:text-ink"
+												>
+													{p.draw.add}…
+												</button>
+											{/if}
+										</div>
+										{#if adding === e.team}
+											<form
+												onsubmit={(event) => addTeam(event, e.team)}
+												class="mt-2 flex flex-wrap items-end gap-3 rounded-md bg-surface p-4"
+											>
+												<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+													{p.draw.add}
+													<select name="jury" class={field}>
+														{#each schedule.juries as j (j.number)}
+															<option value={j.number}>{j.label}</option>
+														{/each}
+													</select>
+												</label>
+												{@render reasonField(`add-${e.team}`)}
+												<button type="submit" class={primary}>{p.draw.addSubmit}</button>
+												<button type="button" onclick={() => (adding = null)} class={button}>
+													{a.cancel}
+												</button>
+												{#if addNote}<span role="alert" class="text-[0.8125rem] text-danger"
+														>{addNote}</span
+													>{/if}
+											</form>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</section>
+			{/if}
 			{#if !schedule.published}
 				<!-- Before the order is drawn: Saturday morning teams pick their challenge,
 				     which decides their jury; Sunday until 12:00 they sign up to present. -->
@@ -964,111 +1069,6 @@
 							{/if}
 						</div>
 					</form>
-				</section>
-			{/if}
-
-			<!-- Drawing the order: only until it is published. -->
-			{#if !schedule.published}
-				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
-					<h2 class="text-[1.125rem] font-medium">{p.draw.title}</h2>
-					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
-						{schedule.rounds ? p.draw.leadRounds : p.draw.lead}
-					</p>
-					<form onsubmit={draw} class="mt-5 flex flex-wrap items-end gap-3">
-						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-							{p.draw.start}
-							<input
-								name="start"
-								type="datetime-local"
-								required
-								value={toMadridDateTimeInput(Date.parse(PITCH_START))}
-								class={field}
-							/>
-						</label>
-						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-							{p.draw.minutes}
-							<input
-								name="minutes"
-								type="number"
-								min="1"
-								max="60"
-								required
-								value={schedule.minutesPerTeam || PITCH_MINUTES_PER_TEAM}
-								class="{field} w-28"
-							/>
-						</label>
-						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-							{p.draw.seed}
-							<input
-								name="seed"
-								type="number"
-								min="0"
-								max="4294967295"
-								autocomplete="off"
-								aria-describedby="draw-seed-hint"
-								class="{field} w-40"
-							/>
-						</label>
-						<button type="submit" disabled={juriesDirty} class={button}>
-							{schedule.rows.length ? p.draw.again : p.draw.submit}
-						</button>
-						{#if drawNote}<span role="alert" class="text-[0.8125rem] text-danger">{drawNote}</span
-							>{/if}
-					</form>
-					<p id="draw-seed-hint" class="mt-2 text-[0.75rem] text-ink-muted">
-						{p.draw.seedHint}
-						{#if schedule.seed !== null}{p.draw.lastSeed(schedule.seed)}{/if}
-					</p>
-					{#if schedule.excluded.length}
-						<div class="mt-5">
-							<h3 class="text-[0.875rem] font-medium">{p.draw.excluded}</h3>
-							<ul class="mt-2 flex flex-col gap-2 text-[0.875rem] text-ink-muted">
-								{#each schedule.excluded as e (e.team)}
-									<li>
-										<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-											<span>{e.teamName} — {p.draw.reasons[e.reason]}</span>
-											{#if schedule.juries.length && adding !== e.team}
-												<button
-													type="button"
-													onclick={() => {
-														adding = e.team;
-														addNote = '';
-													}}
-													aria-label="{p.draw.add}: {e.teamName}"
-													class="underline underline-offset-2 hover:text-ink"
-												>
-													{p.draw.add}…
-												</button>
-											{/if}
-										</div>
-										{#if adding === e.team}
-											<form
-												onsubmit={(event) => addTeam(event, e.team)}
-												class="mt-2 flex flex-wrap items-end gap-3 rounded-md bg-surface p-4"
-											>
-												<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-													{p.draw.add}
-													<select name="jury" class={field}>
-														{#each schedule.juries as j (j.number)}
-															<option value={j.number}>{j.label}</option>
-														{/each}
-													</select>
-												</label>
-												{@render reasonField(`add-${e.team}`)}
-												<button type="submit" class={primary}>{p.draw.addSubmit}</button>
-												<button type="button" onclick={() => (adding = null)} class={button}>
-													{a.cancel}
-												</button>
-												{#if addNote}<span role="alert" class="text-[0.8125rem] text-danger"
-														>{addNote}</span
-													>{/if}
-											</form>
-										{/if}
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
 				</section>
 			{/if}
 		</div>
