@@ -19,7 +19,7 @@
 #     is byte-identical (except the Data Missions rows the checks create on
 #     purpose: missions and the prize stand opened by hand, a few visits and one
 #     prize recorded, and one team's challenge changed and changed back).
-#  5. Takes the two tickets migrations down and up again with all that data in: nothing that
+#  5. Takes the three tickets migrations down and up again with all that data in: nothing that
 #     existed before may change.
 #  6. Restarts without TICKETS_ENABLED: no tickets route, VR scans as before.
 
@@ -62,11 +62,12 @@ go build -o "$WORK/pb" .
 # Production already has every other migration, including ones numbered after
 # ours (900-1300 came from main). Apply those first, from a copy without ours,
 # so ours go in last as they will there: this checks that PocketBase still runs
-# lower-numbered files, and makes "down 2" in step 5 revert tickets and pitch_registrations.
+# lower-numbered files, and makes "down 3" in step 5 revert tickets, pitch_registrations
+# and pitch_rounds.
 mkdir -p "$WORK/prod"
 cp -r pb_migrations "$WORK/prod/"
 rm "$WORK/prod/pb_migrations/1790000700_data_missions.js" "$WORK/prod/pb_migrations/1790000800_tickets.js" \
-	"$WORK/prod/pb_migrations/1790001400_pitch_registrations.js"
+	"$WORK/prod/pb_migrations/1790001400_pitch_registrations.js" "$WORK/prod/pb_migrations/1790001500_pitch_rounds.js"
 (cd "$WORK/prod" && "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data") >"$WORK/migrate-prod.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data" >"$WORK/migrate.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" superuser upsert su@datathon.test superprueba123 --dir "$WORK/pb_data" >/dev/null 2>&1
@@ -111,14 +112,15 @@ python3 "$HERE/snapshot.py" "$WORK/pb_data/data.db" "$WORK/after.json"
 python3 "$HERE/snapshot.py" --compare "$WORK/before.json" "$WORK/after.json" mission_scans,mission_settings,teams
 
 step "5. Migration down and up again, with data in"
-# Two down: pitch_registrations (1400) and then tickets (800), the last two applied.
-echo y | "${clean_env[@]}" "$WORK/pb" migrate down 2 --dir "$WORK/pb_data" >"$WORK/down.log" 2>&1
+# Three down: pitch_rounds (1500), pitch_registrations (1400) and then tickets (800),
+# the last three applied.
+echo y | "${clean_env[@]}" "$WORK/pb" migrate down 3 --dir "$WORK/pb_data" >"$WORK/down.log" 2>&1
 python3 "$HERE/snapshot.py" "$WORK/pb_data/data.db" "$WORK/down.json"
 python3 -c "import json,sys; t=json.load(open('$WORK/down.json'))['_tickets_tables']; print('  tickets tables after down:', t); sys.exit(1 if t else 0)"
 python3 "$HERE/snapshot.py" --compare "$WORK/after.json" "$WORK/down.json"
 "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data" >"$WORK/up.log" 2>&1
 python3 "$HERE/snapshot.py" "$WORK/pb_data/data.db" "$WORK/up.json"
-python3 -c "import json,sys; t=json.load(open('$WORK/up.json'))['_tickets_tables']; print('  tickets tables after up again:', len(t)); sys.exit(0 if len(t) == 9 else 1)"
+python3 -c "import json,sys; t=json.load(open('$WORK/up.json'))['_tickets_tables']; print('  tickets tables after up again:', len(t)); sys.exit(0 if len(t) == 10 else 1)"
 python3 "$HERE/snapshot.py" --compare "$WORK/down.json" "$WORK/up.json"
 
 step "6. TICKETS_ENABLED off"
