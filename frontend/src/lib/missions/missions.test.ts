@@ -45,8 +45,8 @@ test('every mission happens during the event, 14-15 November 2026 in Barcelona',
 
 test('availability is the clock and the override, the same for everybody', () => {
 	const [checkin, github] = withSettings([]).filter((m) => ['checkin', 'github'].includes(m.id));
-	const before = at('2026-11-14T10:45:00+01:00');
-	const after = at('2026-11-14T11:15:00+01:00');
+	const before = at('2026-11-14T11:45:00+01:00');
+	const after = at('2026-11-14T12:15:00+01:00');
 	const nothing = new Set<string>();
 
 	assert.equal(status(checkin, nothing, before), 'open');
@@ -99,7 +99,7 @@ test('a visit is recorded whenever the mission is open, whatever came before', (
 	const missions = withSettings([]);
 	const fresh = new Set<string>();
 	const early = at('2026-11-14T08:00:00+01:00');
-	const later = at('2026-11-14T11:15:00+01:00');
+	const later = at('2026-11-14T12:15:00+01:00');
 
 	assert.equal(decideScan(missions, fresh, 'checkin', early), 'scheduled');
 	assert.equal(decideScan(missions, fresh, 'checkin', later), 'recorded');

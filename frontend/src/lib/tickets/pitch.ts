@@ -18,16 +18,17 @@
 
 import type { Manual } from './vr';
 
-// TODO(dia-D): placeholder values, see docs/DATOS_DIA_D.md. They must match
-// the pitch* constants in backend/extensions/tickets_rules.go.
-export const PITCH_MINUTES_PER_TEAM = 8;
+// Day-D values (docs/PLAN_DIA_D.md): 3 min of pitch, 2 of questions and 1 to
+// change over. TODO(dia-D): change them in docs/DATOS_DIA_D.md first; they must
+// match the pitch* constants in backend/extensions/tickets_rules.go.
+export const PITCH_MINUTES_PER_TEAM = 6;
 /** How far behind the plan a team can be and still read "on time". */
-export const PITCH_ON_TIME_TOLERANCE_MINUTES = 5;
+export const PITCH_ON_TIME_TOLERANCE_MINUTES = 3;
 /** A turn this late and not started is flagged to staff. */
-export const PITCH_ALERT_MINUTES = 5;
+export const PITCH_ALERT_MINUTES = 2;
 /** This late, with automatic advance on, it stops holding the queue. */
-export const PITCH_AUTO_MINUTES = 10;
-export const PITCH_START = '2026-11-15T09:00:00+01:00';
+export const PITCH_AUTO_MINUTES = 4;
+export const PITCH_START = '2026-11-15T14:30:00+01:00';
 
 const MINUTE = 60_000;
 

@@ -92,4 +92,6 @@ func TestTicketHoursMatchTheWeb(t *testing.T) {
 	sameInstant(t, "pitch start", webConst(t, pitch, "pitch.ts", "PITCH_START"), pitchStart)
 	sameNumber(t, "pitch minutes per team", webConst(t, pitch, "pitch.ts", "PITCH_MINUTES_PER_TEAM"), pitchMinutesPerTeam)
 	sameNumber(t, "pitch on-time tolerance", webConst(t, pitch, "pitch.ts", "PITCH_ON_TIME_TOLERANCE_MINUTES"), int(pitchOnTimeTolerance/time.Minute))
+	sameNumber(t, "pitch alert minutes", webConst(t, pitch, "pitch.ts", "PITCH_ALERT_MINUTES"), int(pitchAlertAfter/time.Minute))
+	sameNumber(t, "pitch auto minutes", webConst(t, pitch, "pitch.ts", "PITCH_AUTO_MINUTES"), int(pitchAutoAfter/time.Minute))
 }
