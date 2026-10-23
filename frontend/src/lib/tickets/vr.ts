@@ -174,6 +174,33 @@ export function vrGate(ticket: VrTicket | null, slot: VrSlot | null, now: Date):
 	return 'ok';
 }
 
+/** What a staff screen showed of a ticket when somebody asked to change it. */
+export interface VrTicketSeen {
+	slot: string;
+	/** As the screen shows it: the effective status. */
+	status: VrTicketStatus;
+	manual: Manual;
+}
+
+/**
+ * Whether another staff member changed the ticket since the screen loaded it.
+ * Then the change is refused (`changed`) rather than written over theirs: the
+ * second person looks again and decides with what is there now.
+ */
+export function vrTicketChanged(
+	seen: VrTicketSeen,
+	ticket: VrTicket,
+	slot: VrSlot | null,
+	now: Date
+): boolean {
+	const status = slot ? effectiveStatus(ticket, slot, now) : ticket.status;
+	return seen.slot !== ticket.slot || seen.status !== status || seen.manual !== ticket.manual;
+}
+
+/** The same for a slot's switch. */
+export const vrSlotChanged = (seen: { manual: Manual }, slot: VrSlot) =>
+	seen.manual !== slot.manual;
+
 /** First free seat in a slot, ignoring `except`'s own seat so a move can reuse it. */
 export function firstFreeSeat(
 	slot: VrSlot,

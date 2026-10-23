@@ -42,6 +42,7 @@ import {
 	juryProblems,
 	rebalance,
 	onTime,
+	pitchSlotChanged,
 	type Exclusion,
 	type IntN,
 	type PitchJury,
@@ -60,6 +61,8 @@ import {
 	scanWindow,
 	shiftSlots,
 	vrGate,
+	vrSlotChanged,
+	vrTicketChanged,
 	type VrSlot,
 	type VrTicket
 } from './vr';
@@ -290,6 +293,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 		if (!('uid' in change)) {
 			const slot = slotById(change.slot);
 			if (!slot) throw new TicketsError('not-found');
+			if (change.expect && vrSlotChanged(change.expect, slot)) throw new TicketsError('changed');
 			record({
 				action: change.action,
 				targetType: 'vr_slot',
@@ -303,6 +307,12 @@ export function createTicketsMock(options: MockOptions = {}) {
 
 		const ticket = ticketOf(change.uid);
 		if (!ticket) throw new TicketsError('not-found');
+		if (
+			change.expect &&
+			vrTicketChanged(change.expect, ticket, slotById(ticket.slot) ?? null, now())
+		) {
+			throw new TicketsError('changed');
+		}
 		if (change.action === 'reassign') {
 			const target = slotById(change.slot);
 			if (!target) throw new TicketsError('not-found');
@@ -564,6 +574,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 	function pitchOverride(change: PitchOverride) {
 		const slot = slotOfTeam(change.team);
 		if (!slot) throw new TicketsError('not-found');
+		if (change.expect && pitchSlotChanged(change.expect, slot)) throw new TicketsError('changed');
 		record({
 			action: change.action,
 			targetType: 'pitch_slot',

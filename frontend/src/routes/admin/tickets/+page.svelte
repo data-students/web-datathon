@@ -23,7 +23,14 @@
 		type VrOverride,
 		type VrSlotSummary
 	} from '$lib/tickets/source';
-	import { VR_SEATS, VR_SLOT_MINUTES, VR_WINDOW, holdsSeat, type Manual } from '$lib/tickets/vr';
+	import {
+		VR_SEATS,
+		VR_SLOT_MINUTES,
+		VR_WINDOW,
+		holdsSeat,
+		type Manual,
+		type VrTicketStatus
+	} from '$lib/tickets/vr';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import TicketsTabs from '$lib/components/admin/TicketsTabs.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -104,25 +111,35 @@
 			await load();
 		} catch (e) {
 			formError = errorText(e);
+			// Another staff member got there first: show what they left.
+			if (e instanceof TicketsError && e.code === 'changed') await load();
 		} finally {
 			saving = false;
 		}
 	}
 
-	function submitTicket(event: SubmitEvent, uid: string) {
+	function submitTicket(
+		event: SubmitEvent,
+		ticket: { uid: string; status: VrTicketStatus; manual: Manual },
+		slot: string
+	) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget as HTMLFormElement);
 		const action = String(form.get('action'));
 		const reason = String(form.get('reason') ?? '');
+		const uid = ticket.uid;
+		// What this screen showed, so a change somebody else made meanwhile is
+		// refused instead of overwritten.
+		const expect = { slot, status: ticket.status, manual: ticket.manual };
 		const change = (
 			action === 'reassign'
-				? { action, uid, slot: String(form.get('slot')), reason }
-				: { action, uid, reason }
+				? { action, uid, slot: String(form.get('slot')), reason, expect }
+				: { action, uid, reason, expect }
 		) as VrOverride;
 		apply(() => ticketsAdminSource.vrOverride(change));
 	}
 
-	function submitSlot(event: SubmitEvent, slot: string) {
+	function submitSlot(event: SubmitEvent, slot: string, shown: Manual) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget as HTMLFormElement);
 		const state = String(form.get('state')) as Manual;
@@ -131,7 +148,8 @@
 			ticketsAdminSource.vrOverride({
 				action: state === 'on' ? 'slot_on' : state === 'off' ? 'slot_off' : 'slot_auto',
 				slot,
-				reason
+				reason,
+				expect: { manual: shown }
 			})
 		);
 	}
@@ -399,7 +417,7 @@
 
 						{#if editing?.kind === 'slot' && editing.slot === slot.id}
 							<form
-								onsubmit={(event) => submitSlot(event, slot.id)}
+								onsubmit={(event) => submitSlot(event, slot.id, slot.manual)}
 								class="mt-4 flex flex-col gap-3 rounded-md bg-surface p-4"
 							>
 								<label
@@ -450,7 +468,7 @@
 
 											{#if editing?.kind === 'ticket' && editing.uid === ticket.uid}
 												<form
-													onsubmit={(event) => submitTicket(event, ticket.uid)}
+													onsubmit={(event) => submitTicket(event, ticket, slot.id)}
 													class="mt-3 flex flex-col gap-3 rounded-md bg-surface p-4"
 												>
 													<div class="flex flex-col gap-3 sm:flex-row">

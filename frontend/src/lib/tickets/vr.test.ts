@@ -15,6 +15,8 @@ import {
 	openSlots,
 	shiftSlots,
 	vrGate,
+	vrSlotChanged,
+	vrTicketChanged,
 	type VrSlot,
 	type VrTicket
 } from './vr';
@@ -232,4 +234,19 @@ test('a ticket is fixed once its slot starts or it is no longer booked', () => {
 		'a slot at its start is past'
 	);
 	assert.deepEqual(chooseSlot(slots, [], 'u1', 'nope', early), { kind: 'unavailable' });
+});
+
+test('a staff change is refused when the ticket or slot is no longer what the screen showed', () => {
+	const shown = { slot: slots[0].id, status: 'booked' as const, manual: 'auto' as const };
+	const during = at('2026-11-14T17:02:00+01:00');
+	assert.equal(vrTicketChanged(shown, ticket(), slots[0], during), false);
+	assert.equal(vrTicketChanged(shown, ticket({ slot: slots[1].id }), slots[1], during), true);
+	assert.equal(vrTicketChanged(shown, ticket({ manual: 'on' }), slots[0], during), true);
+	assert.equal(vrTicketChanged(shown, ticket({ status: 'checked_in' }), slots[0], during), true);
+	// The screen shows the effective status: past the grace it read no-show.
+	const late = at('2026-11-14T17:06:00+01:00');
+	assert.equal(vrTicketChanged(shown, ticket(), slots[0], late), true);
+	assert.equal(vrTicketChanged({ ...shown, status: 'no_show' }, ticket(), slots[0], late), false);
+	assert.equal(vrSlotChanged({ manual: 'auto' }, slots[0]), false);
+	assert.equal(vrSlotChanged({ manual: 'off' }, slots[0]), true);
 });

@@ -12,8 +12,8 @@
  * Kept free of `$lib` imports so `bun test` can load it.
  */
 
-import type { Manual, VrSlot, VrTicketStatus } from './vr';
-import type { Exclusion, PitchJury, PitchScanOutcome, PitchStatus } from './pitch';
+import type { Manual, VrSlot, VrTicketSeen, VrTicketStatus } from './vr';
+import type { Exclusion, PitchJury, PitchScanOutcome, PitchSlotSeen, PitchStatus } from './pitch';
 import type { Game, ScoreEntry, VrFinal } from './vrScores';
 
 /* ------------------------------------------------------------------ */
@@ -133,14 +133,20 @@ export interface VrSlotSummary {
 	}[];
 }
 
-/** Every manual change carries a reason; the server refuses one without. */
+/**
+ * Every manual change carries a reason; the server refuses one without.
+ * `expect` is what the screen showed of the target: if another staff member
+ * changed it meanwhile, the change is refused with `changed` instead of
+ * written over theirs. Left out, the change applies as it always did.
+ */
 export type VrOverride = { reason: string } & (
 	| {
 			action: 'force_on' | 'force_off' | 'auto' | 'cancel' | 'mark_checked_in' | 'mark_no_show';
 			uid: string;
+			expect?: VrTicketSeen;
 	  }
-	| { action: 'reassign'; uid: string; slot: string }
-	| { action: 'slot_on' | 'slot_off' | 'slot_auto'; slot: string }
+	| { action: 'reassign'; uid: string; slot: string; expect?: VrTicketSeen }
+	| { action: 'slot_on' | 'slot_off' | 'slot_auto'; slot: string; expect?: { manual: Manual } }
 	| { action: 'shift_slots'; from: string; minutes: number }
 );
 
@@ -181,7 +187,8 @@ export type VrScoreChange =
 	| { action: 'final_decide'; uid: string; reason: string }
 	| { action: 'close' | 'reopen'; reason: string };
 
-export type PitchOverride = { reason: string } & (
+/** `expect` as in VrOverride. */
+export type PitchOverride = { reason: string; expect?: PitchSlotSeen } & (
 	| {
 			/** `start` is "Comença presentació": the turn stops holding the queue. */
 			action: 'start' | 'force_on' | 'force_off' | 'auto' | 'skip' | 'requeue';

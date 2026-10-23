@@ -210,6 +210,13 @@ func applyPitchAutoAdvance(app core.App, now time.Time) {
 	if !settings.Published || !settings.AutoAdvance {
 		return
 	}
+	// Every team's card polls through here: a plain read first, so a write
+	// transaction — one at a time for the whole server — only opens when some
+	// turn is actually due to move. Inside it the check runs again.
+	if _, slots, err := loadPitchSlots(app); err != nil ||
+		len(pitchOverdue(slots, now, settings.MinutesPerTeam, pitchAutoAfter)) == 0 {
+		return
+	}
 	var before []pitchSlot
 	moved := false
 	err := app.RunInTransaction(func(tx core.App) error {
@@ -724,6 +731,8 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		Jury     int    `json:"jury"`
 		Position int    `json:"position"`
 		Reason   string `json:"reason"`
+		// What the panel showed; without it the change applies as it always did.
+		Expect *seen `json:"expect"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return re.BadRequestError("Invalid body", err)
@@ -745,6 +754,9 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		i := slices.IndexFunc(slots, func(s pitchSlot) bool { return s.Team == body.Team })
 		if i < 0 {
 			return errNotFound
+		}
+		if body.Expect != nil && pitchSlotChanged(*body.Expect, slots[i]) {
+			return errChanged
 		}
 		after := slices.Clone(slots)
 		s := &after[i]
@@ -799,6 +811,8 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		return refuse(re, refusal)
 	case errors.Is(err, errNotFound):
 		return refuse(re, "not-found")
+	case errors.Is(err, errChanged):
+		return refuse(re, "changed")
 	case err != nil:
 		return re.InternalServerError("Could not apply the change", err)
 	}

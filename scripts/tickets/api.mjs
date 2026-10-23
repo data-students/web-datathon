@@ -125,6 +125,21 @@ check('reassign into a full slot -> slot-full', r.status === 409 && r.json.code 
 await call('POST', '/api/tickets/vr/override', { action: 'cancel', uid: all[60].uid, reason: 'No pot venir' }, staff);
 r = await call('POST', '/api/tickets/vr/override', { action: 'reassign', uid: all[20].uid, slot: slots[3].slot.id, reason: 'Canvi de franja' }, staff);
 check('reassign into the freed seat', r.json?.ok === true, j(r));
+// Two staff on the same ticket: each sends what their screen showed (P4).
+{
+	const listed = (await call('GET', '/api/tickets/vr/slots', undefined, staff)).json;
+	const where = listed.find((s) => s.tickets.some((t) => t.uid === all[30].uid));
+	const t = where.tickets.find((x) => x.uid === all[30].uid);
+	const expect = { slot: where.slot.id, status: t.status, manual: t.manual };
+	r = await call('POST', '/api/tickets/vr/override', { action: 'force_off', uid: all[30].uid, reason: 'Primer staff', expect }, staff);
+	check('first staff change with what it saw -> applied', r.json?.ok === true, j(r));
+	r = await call('POST', '/api/tickets/vr/override', { action: 'force_on', uid: all[30].uid, reason: 'Segon staff', expect }, staff);
+	check('second staff change on what changed -> changed', r.status === 409 && r.json?.code === 'changed', j(r));
+	r = await call('POST', '/api/tickets/vr/override', { action: 'auto', uid: all[30].uid, reason: 'Torna-ho a auto', expect: { ...expect, manual: 'off' } }, staff);
+	check('again with what is there now -> applied', r.json?.ok === true, j(r));
+	r = await call('POST', '/api/tickets/vr/override', { action: 'slot_off', slot: where.slot.id, reason: 'Gafes', expect: { manual: 'on' } }, staff);
+	check('slot switch on a stale view -> changed', r.status === 409 && r.json?.code === 'changed', j(r));
+}
 r = await call('POST', '/api/tickets/vr/override', { action: 'shift_slots', from: slots[1].slot.startsAt, minutes: 10, reason: 'Retard' }, staff);
 const shifted = (await call('GET', '/api/tickets/vr/slots', undefined, staff)).json;
 check('shift moves the chosen slot and later ones only',
@@ -152,7 +167,7 @@ r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() 
 check('draw: 11 teams placed, the one with nobody checked in left out',
 	r.json?.rows?.length === 11 && r.json.excluded?.[0]?.reason === 'no-checked-in', j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
 const rows0 = r.json.rows;
-check('the schedule says automatic advance is off', r.json.autoAdvance === false && r.json.alertMinutes === 5 && r.json.autoMinutes === 10, j(r.json.autoAdvance));
+check('the schedule says automatic advance is off', r.json.autoAdvance === false && r.json.alertMinutes === 2 && r.json.autoMinutes === 4, j(r.json.autoAdvance));
 check('challenge A all in jury 1', rows0.filter((x) => x.challenge === 'Challenge A').every((x) => x.jury === 1));
 
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
@@ -195,8 +210,12 @@ check('second team: none ahead, active', r.json.turn?.ahead === 0 && r.json.turn
 
 check('override without reason -> reason-required',
 	(await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: '' }, staff)).json?.code === 'reason-required');
-r = await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: 'No hi són' }, staff);
+const seenRow = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.rows.find((x) => x.team === jury1[1].team);
+const seen = { jury: seenRow.jury, status: seenRow.status, manual: seenRow.manual };
+r = await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: 'No hi són', expect: seen }, staff);
 check('skip', r.json?.ok === true, j(r));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'start', team: jury1[1].team, reason: 'Ja hi són', expect: seen }, staff);
+check('a second staff starting the team just skipped -> changed', r.status === 409 && r.json?.code === 'changed', j(r));
 r = await call('POST', '/api/tickets/pitch/override', { action: 'requeue', team: jury1[1].team, reason: 'Ja han arribat' }, staff);
 sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 let q1 = sched.rows.filter((x) => x.jury === 1).sort((a, b) => a.position - b.position);

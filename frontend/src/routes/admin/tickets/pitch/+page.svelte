@@ -19,7 +19,13 @@
 	import { onMount } from 'svelte';
 	import { admin } from '$lib/content/admin';
 	import { parseMadridDateTime, toMadridDateTimeInput } from '$lib/missions/time';
-	import { PITCH_MINUTES_PER_TEAM, PITCH_START, type PitchJury } from '$lib/tickets/pitch';
+	import {
+		PITCH_MINUTES_PER_TEAM,
+		PITCH_START,
+		type PitchJury,
+		type PitchStatus
+	} from '$lib/tickets/pitch';
+	import type { Manual } from '$lib/tickets/vr';
 	import {
 		TicketsError,
 		ticketsAdminSource,
@@ -190,7 +196,11 @@
 		}
 	}
 
-	async function submitChange(event: SubmitEvent, team: string) {
+	async function submitChange(
+		event: SubmitEvent,
+		team: string,
+		shown: { jury: number; status: PitchStatus; manual: Manual }
+	) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget as HTMLFormElement);
 		const reason = String(form.get('reason') ?? '');
@@ -205,6 +215,9 @@
 					}
 				: { action, team, reason }
 		) as PitchOverride;
+		// What this screen showed, so a change somebody else made meanwhile is
+		// refused instead of overwritten.
+		change.expect = { jury: shown.jury, status: shown.status, manual: shown.manual };
 		saving = true;
 		formError = '';
 		try {
@@ -213,6 +226,8 @@
 			await load();
 		} catch (e) {
 			formError = errorText(e);
+			// Another staff member got there first: show what they left.
+			if (e instanceof TicketsError && e.code === 'changed') await load();
 		} finally {
 			saving = false;
 		}
@@ -448,7 +463,7 @@
 
 											{#if editing === row.team}
 												<form
-													onsubmit={(event) => submitChange(event, row.team)}
+													onsubmit={(event) => submitChange(event, row.team, row)}
 													class="mt-3 flex flex-col gap-3 rounded-md bg-surface p-4"
 												>
 													<div class="flex flex-wrap gap-3">
