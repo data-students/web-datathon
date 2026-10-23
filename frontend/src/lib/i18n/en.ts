@@ -595,7 +595,9 @@ export const en: Dictionary = {
 			progress: {
 				title: 'Your progress',
 				count: (done: number, total: number) => `${done} of ${total} done`,
-				noTier: 'No level yet',
+				levels: 'Levels',
+				reached: 'reached',
+				current: 'your level',
 				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
 				prizeRule:
 					'One prize, the one for your level. Collect it at the end, at the prize stand, with your QR.',
@@ -677,6 +679,11 @@ export const en: Dictionary = {
 				explorer: 'Data Explorer',
 				runner: 'Data Runner',
 				master: 'Data Master'
+			},
+			tiersShort: {
+				explorer: 'Explorer',
+				runner: 'Runner',
+				master: 'Master'
 			}
 		},
 		tickets: {

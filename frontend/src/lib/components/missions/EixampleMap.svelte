@@ -18,6 +18,7 @@
 	import { onMap, status, type MissionId, type MissionState } from '$lib/missions/missions';
 	import { block, bounds, frontier, layout, type Pt } from '$lib/missions/geometry';
 	import MissionIcon from './MissionIcon.svelte';
+	import StateMark from './StateMark.svelte';
 
 	let {
 		missions,
@@ -55,6 +56,10 @@
 		previous = current;
 	});
 
+	// The state mark sits on the tile's upper-right corner, clear of its label.
+	const corner = (pts: Pt[]): Pt => pts.reduce((a, p) => (p[0] - p[1] > a[0] - a[1] ? p : a));
+	const MARK = 9;
+
 	const centroid = (pts: Pt[]): Pt => [
 		pts.reduce((a, p) => a + p[0], 0) / pts.length,
 		pts.reduce((a, p) => a + p[1], 0) / pts.length
@@ -73,7 +78,7 @@
 	<ul class="flex flex-wrap gap-x-4 gap-y-2 text-[0.8125rem] text-slate" aria-hidden="true">
 		{#each legend as key (key)}
 			<li class="flex items-center gap-1.5">
-				<span class="swatch {key}"></span>
+				<StateMark state={key} size="0.875rem" />
 				{m.status[key]}
 			</li>
 		{/each}
@@ -88,6 +93,7 @@
 					{@const s = statusOf.get(mission.id) ?? 'scheduled'}
 					{@const b = block(e.parts[0])}
 					{@const [cx, cy] = centroid(e.parts[0])}
+					{@const [mx, my] = corner(b.top)}
 					{@const name = m.items[mission.id].name}
 					<g
 						class="el mission {s}"
@@ -116,6 +122,11 @@
 							</g>
 							<text class="code" y="7">{mission.code}</text>
 						</g>
+						{#if s !== 'open'}
+							<g class="content" transform="translate({mx - MARK / 2} {my - MARK / 2})">
+								<StateMark state={s} size={MARK} />
+							</g>
+						{/if}
 					</g>
 				{:else if e.type === 'casella' || e.type === 'altre'}
 					<g class="el" class:enter style={enter ? `--i:${e.i - start}` : null} aria-hidden="true">
@@ -183,30 +194,10 @@
 </div>
 
 <style>
-	/* Ink on paper; a state shows as the colour of its tile and nothing else. */
+	/* Ink on paper; a state shows as the colour of its tile and its mark. */
 	.map {
 		--ink: var(--color-graphite);
 		--step: 80ms;
-	}
-
-	.swatch {
-		display: inline-block;
-		width: 0.6rem;
-		height: 0.6rem;
-		border-radius: 999px;
-	}
-	.swatch.done {
-		background: color-mix(in srgb, var(--color-success) 14%, white);
-		border: 1px solid var(--color-success);
-	}
-	.swatch.open {
-		background: var(--color-teal-700);
-	}
-	.swatch.scheduled {
-		background: var(--ink);
-	}
-	.swatch.inactive {
-		background: var(--color-danger);
 	}
 
 	path,
@@ -256,8 +247,9 @@
 		stroke-width: 0.8;
 		stroke-dasharray: 2 2.5;
 	}
+	/* Not done is unfilled: the label on it stays at full contrast. */
 	.face {
-		fill: var(--color-paper-sunk);
+		fill: white;
 		stroke: none;
 	}
 	.code {

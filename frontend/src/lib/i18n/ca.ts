@@ -673,7 +673,11 @@ export const ca = {
 			progress: {
 				title: 'El teu progrés',
 				count: (done: number, total: number) => `${done} de ${total} fetes`,
-				noTier: 'Encara sense nivell',
+				// The levels on the bar: the short name under each mark, and what a
+				// screen reader hears about the ones reached.
+				levels: 'Nivells',
+				reached: 'assolit',
+				current: 'el teu nivell',
 				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
 				prizeRule:
 					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
@@ -758,6 +762,12 @@ export const ca = {
 				explorer: 'Data Explorer',
 				runner: 'Data Runner',
 				master: 'Data Master'
+			},
+			/** Under the marks of the progress bar, where "Data" does not fit at 360 px. */
+			tiersShort: {
+				explorer: 'Explorer',
+				runner: 'Runner',
+				master: 'Master'
 			}
 		},
 		/** Turns: the VR's 16 headsets and, later, the final presentations. */

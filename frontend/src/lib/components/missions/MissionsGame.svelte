@@ -29,6 +29,7 @@
 	import MissionDetail from './MissionDetail.svelte';
 	import MissionIcon from './MissionIcon.svelte';
 	import MissionProgress from './MissionProgress.svelte';
+	import StateMark from './StateMark.svelte';
 
 	const t = $derived(locale.t);
 	const m = $derived(t.portal.missions);
@@ -132,13 +133,6 @@
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		heading?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 	}
-
-	const dot: Record<MissionStatus, string> = {
-		done: 'bg-success',
-		open: 'bg-teal-700',
-		scheduled: 'bg-graphite',
-		inactive: 'bg-danger'
-	};
 </script>
 
 {#if missionsSource.mock}
@@ -203,8 +197,12 @@
 						<span class="font-mono text-[0.8125rem] text-graphite/75">{mission.code}</span>
 						<span class="min-w-0 flex-1 truncate text-graphite">{m.items[mission.id].name}</span>
 						<!-- graphite/75, not slate: slate is 4.0:1 on the selected row's paper-sunk. -->
-						<span class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] text-graphite/75">
-							<span class="size-2 rounded-full {dot[s]}" aria-hidden="true"></span>
+						<span
+							class="flex shrink-0 items-center gap-1.5 text-[0.8125rem] {s === 'done'
+								? 'font-medium text-success'
+								: 'text-graphite/75'}"
+						>
+							<StateMark state={s} size="0.875rem" />
 							{m.status[s]}
 						</span>
 					</button>
@@ -216,7 +214,7 @@
 	<Card title={m.items[selected.id].name} bind:heading>
 		{#snippet aside()}
 			<span class="kicker flex items-center gap-2 text-slate">
-				<span class="size-2 rounded-full {dot[selectedState]}" aria-hidden="true"></span>
+				<StateMark state={selectedState} size="0.875rem" />
 				{m.detail.kicker(selected.code)} · {m.status[selectedState]}
 			</span>
 		{/snippet}
