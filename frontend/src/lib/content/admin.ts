@@ -709,7 +709,7 @@ export const admin = {
 			},
 			draw: {
 				title: 'Draw the order',
-				lead: 'Random order inside each jury. Teams with nobody checked in are left out. Draw again as often as you like until you publish.',
+				lead: 'Random order inside each jury. Teams that did not sign up, or with nobody checked in, are left out. Draw again as often as you like until you publish.',
 				start: 'First turn',
 				minutes: 'Minutes per team',
 				submit: 'Draw the order',
