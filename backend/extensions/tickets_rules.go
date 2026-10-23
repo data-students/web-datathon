@@ -22,25 +22,27 @@ import (
 // vrSeats is how many headsets run at once. The schema caps a seat at it too.
 const vrSeats = 16
 
-// TODO(dia-D): placeholder values, see docs/DATOS_DIA_D.md. They must match
-// frontend/src/lib/tickets/vr.ts and pitch.ts.
+// Day-D values (docs/PLAN_DIA_D.md). TODO(dia-D): change them in
+// docs/DATOS_DIA_D.md first; they must match frontend/src/lib/tickets/vr.ts and
+// pitch.ts (schedule_sync_test.go checks).
 const (
 	vrSlotMinutes  = 15
 	vrGraceMinutes = 5
 	vrEarlyMinutes = 2
 
-	pitchMinutesPerTeam  = 8
-	pitchOnTimeTolerance = 5 * time.Minute
+	// 3 min of pitch, 2 of questions and 1 to change over.
+	pitchMinutesPerTeam  = 6
+	pitchOnTimeTolerance = 3 * time.Minute
 	// A turn this late and still not started is flagged to staff; this late,
 	// and with automatic advance on, it stops holding the queue.
-	pitchAlertAfter = 5 * time.Minute
-	pitchAutoAfter  = 10 * time.Minute
+	pitchAlertAfter = 2 * time.Minute
+	pitchAutoAfter  = 4 * time.Minute
 )
 
 var (
-	vrWindowStart = mustTime("2026-11-14T17:00:00+01:00")
-	vrWindowEnd   = mustTime("2026-11-14T20:00:00+01:00")
-	pitchStart    = mustTime("2026-11-15T09:00:00+01:00")
+	vrWindowStart = mustTime("2026-11-14T16:30:00+01:00")
+	vrWindowEnd   = mustTime("2026-11-14T19:00:00+01:00")
+	pitchStart    = mustTime("2026-11-15T14:30:00+01:00")
 )
 
 // Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.

@@ -79,22 +79,24 @@ func mustTime(value string) time.Time {
 	return t
 }
 
-// TODO: confirm the hours against the final schedule (14-15 Nov 2026).
+// The final schedule (docs/PLAN_DIA_D.md, 2026-10-23), in its order: the map
+// follows the clock, so the VR (16:30) comes before the third talk (19:00).
+// TODO(dia-D): the talks' hours may still move; the ceremony waits on how many
+// juries there are (docs/PLAN_DIA_D.md §2.2).
 var missionCatalog = []missionDef{
-	{"checkin", "Check-in", mustTime("2026-11-14T09:00:00+01:00")},
-	{"github", "GitHub 101", mustTime("2026-11-14T11:00:00+01:00")},
-	{"xerrada1", "Xerrada 1", mustTime("2026-11-14T12:30:00+01:00")},
-	{"xerrada2", "Xerrada 2", mustTime("2026-11-14T15:00:00+01:00")},
-	// TODO(dia-D): the third talk's time; docs/DATOS_DIA_D.md.
-	{"xerrada3", "Xerrada 3", mustTime("2026-11-14T16:00:00+01:00")},
-	{"vr", "VR Experience", mustTime("2026-11-14T17:00:00+01:00")},
-	{"wikirace", "Wikirace", mustTime("2026-11-14T18:30:00+01:00")},
-	{"snack", "Midnight snack", mustTime("2026-11-14T22:00:00+01:00")},
-	{"karaoke", "Karaoke", mustTime("2026-11-14T23:30:00+01:00")},
-	// TODO(dia-D): the start of the presentations, as pitchStart in tickets_rules.go.
-	{"presentacions", "Presentació final", mustTime("2026-11-15T09:00:00+01:00")},
-	// TODO(dia-D): after the last presentation.
-	{"ceremonia", "Cerimònia final", mustTime("2026-11-15T10:00:00+01:00")},
+	{"checkin", "Check-in", mustTime("2026-11-14T08:30:00+01:00")},
+	{"github", "GitHub 101", mustTime("2026-11-14T12:00:00+01:00")},
+	{"xerrada1", "Xerrada 1", mustTime("2026-11-14T15:00:00+01:00")},
+	{"xerrada2", "Xerrada 2", mustTime("2026-11-14T16:00:00+01:00")},
+	// The same start as vrWindowStart in tickets_rules.go.
+	{"vr", "VR Experience", mustTime("2026-11-14T16:30:00+01:00")},
+	{"xerrada3", "Xerrada 3", mustTime("2026-11-14T19:00:00+01:00")},
+	{"wikirace", "Wikirace", mustTime("2026-11-14T22:00:00+01:00")},
+	{"snack", "Midnight snack", mustTime("2026-11-15T00:00:00+01:00")},
+	{"karaoke", "Karaoke", mustTime("2026-11-15T00:30:00+01:00")},
+	// The same start as pitchStart in tickets_rules.go.
+	{"presentacions", "Presentació final", mustTime("2026-11-15T14:30:00+01:00")},
+	{"ceremonia", "Cerimònia final", mustTime("2026-11-15T17:00:00+01:00")},
 }
 
 func isMission(id string) bool {

@@ -353,7 +353,9 @@ export function createTicketsMock(options: MockOptions = {}) {
 		{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['c2', 'c3'] }
 	];
 	let minutesPerTeam = PITCH_MINUTES_PER_TEAM;
-	const pitchStart = Math.floor(opened / MINUTE) * MINUTE - 20 * MINUTE;
+	// Two turns and t-pau's 4 late minutes ago, so t-mar is due right as the
+	// scene opens, whatever the minutes per team.
+	const pitchStart = Math.floor(opened / MINUTE) * MINUTE - (2 * minutesPerTeam + 4) * MINUTE;
 	let excluded: Exclusion[] = [];
 	let published = true;
 	let autoAdvance = false;

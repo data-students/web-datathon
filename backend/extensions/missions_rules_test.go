@@ -49,8 +49,8 @@ func TestMissionCatalogueMatchesTheEvent(t *testing.T) {
 
 func TestMissionStatusIsTheClockForEverybody(t *testing.T) {
 	states := withMissionSettings(nil)
-	before := mustTime("2026-11-14T10:45:00+01:00")
-	after := mustTime("2026-11-14T11:15:00+01:00")
+	before := mustTime("2026-11-14T11:45:00+01:00")
+	after := mustTime("2026-11-14T12:15:00+01:00")
 	checkin, github := stateOf(states, "checkin"), stateOf(states, "github")
 
 	on, off := true, false
@@ -98,7 +98,7 @@ func TestSettingsMoveAndOverride(t *testing.T) {
 func TestDecideVisit(t *testing.T) {
 	states := withMissionSettings(nil)
 	early := mustTime("2026-11-14T08:00:00+01:00")
-	later := mustTime("2026-11-14T11:15:00+01:00")
+	later := mustTime("2026-11-14T12:15:00+01:00")
 	none := set()
 
 	cases := []struct{ got, want string }{
@@ -206,17 +206,17 @@ func TestOnlyMissionsOpeningInFiveMinutesOnTheClockAreDue(t *testing.T) {
 		return out
 	}
 
-	if got := ids("2026-11-14T08:55:00+01:00"); len(got) != 1 || got[0] != "checkin" {
+	if got := ids("2026-11-14T08:25:00+01:00"); len(got) != 1 || got[0] != "checkin" {
 		t.Errorf("five minutes before check-in: got %v", got)
 	}
-	if got := ids("2026-11-14T08:50:00+01:00"); len(got) != 0 {
+	if got := ids("2026-11-14T08:20:00+01:00"); len(got) != 0 {
 		t.Errorf("ten minutes before: got %v", got)
 	}
-	if got := ids("2026-11-14T08:59:00+01:00"); len(got) != 0 {
+	if got := ids("2026-11-14T08:29:00+01:00"); len(got) != 0 {
 		t.Errorf("one minute before: got %v", got)
 	}
 	// Opened by hand, so it opens when staff say and gets no reminder.
-	if got := ids("2026-11-14T14:55:00+01:00"); len(got) != 0 {
+	if got := ids("2026-11-14T15:55:00+01:00"); len(got) != 0 {
 		t.Errorf("overridden mission: got %v", got)
 	}
 }

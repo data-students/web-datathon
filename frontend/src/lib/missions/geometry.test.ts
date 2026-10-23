@@ -50,17 +50,14 @@ test('frontier follows the clock, one mission ahead, the same for everybody', ()
 	// Before anything opens, the first mission is already on the map.
 	assert.equal(reach('2026-11-14T08:00:00+01:00'), tileOf('checkin'));
 	assert.equal(reach('2026-11-14T09:30:00+01:00'), tileOf('github'));
-	// Done or not changes nothing: at 15:30 the map reaches the third talk for
-	// all, and at 16:30 the VR.
-	assert.equal(reach('2026-11-14T15:30:00+01:00'), tileOf('xerrada3'));
-	assert.equal(
-		reach('2026-11-14T15:30:00+01:00', new Set(['checkin', 'github'])),
-		tileOf('xerrada3')
-	);
-	assert.equal(reach('2026-11-14T16:30:00+01:00'), tileOf('vr'));
+	// Done or not changes nothing: at 16:15 the map reaches the VR for all,
+	// and at 16:30 the third talk.
+	assert.equal(reach('2026-11-14T16:15:00+01:00'), tileOf('vr'));
+	assert.equal(reach('2026-11-14T16:15:00+01:00', new Set(['checkin', 'github'])), tileOf('vr'));
+	assert.equal(reach('2026-11-14T16:30:00+01:00'), tileOf('xerrada3'));
 	// A mission done ahead of its time (opened by hand) pulls the map along.
 	assert.equal(reach('2026-11-14T09:30:00+01:00', new Set(['wikirace'])), tileOf('snack'));
-	assert.equal(reach('2026-11-15T09:30:00+01:00'), elements.length - 1);
+	assert.equal(reach('2026-11-15T15:00:00+01:00'), elements.length - 1);
 });
 
 test('more missions than tiles extends the grid', () => {

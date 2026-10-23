@@ -13,8 +13,8 @@ export const MISSION_IDS = [
 	'github',
 	'xerrada1',
 	'xerrada2',
-	'xerrada3',
 	'vr',
+	'xerrada3',
 	'wikirace',
 	'snack',
 	'karaoke',
@@ -75,79 +75,81 @@ export type MissionStatus = 'done' | 'open' | 'scheduled' | 'inactive';
  */
 export const PRIZE = 'prize';
 
-// TODO: confirm against the final schedule. These keep the hours the activities
-// app had and move them one day earlier, onto the event's real dates (14-15 Nov).
+// The final schedule (docs/PLAN_DIA_D.md, 2026-10-23), in its order: the map
+// follows the clock, so the VR (16:30) comes before the third talk (19:00).
+// TODO(dia-D): the talks' hours may still move; the ceremony waits on how many
+// juries there are (docs/PLAN_DIA_D.md §2.2).
 export const MISSIONS: readonly Mission[] = [
 	{
 		id: 'checkin',
 		code: '01',
 		symbol: 'badge',
-		scheduledAt: '2026-11-14T09:00:00+01:00'
+		scheduledAt: '2026-11-14T08:30:00+01:00'
 	},
 	{
 		id: 'github',
 		code: '02',
 		symbol: 'terminal',
-		scheduledAt: '2026-11-14T11:00:00+01:00'
+		scheduledAt: '2026-11-14T12:00:00+01:00'
 	},
 	{
 		id: 'xerrada1',
 		code: '03',
 		symbol: 'talk',
-		scheduledAt: '2026-11-14T12:30:00+01:00'
+		scheduledAt: '2026-11-14T15:00:00+01:00'
 	},
 	{
 		id: 'xerrada2',
 		code: '04',
 		symbol: 'ai',
-		scheduledAt: '2026-11-14T15:00:00+01:00',
+		scheduledAt: '2026-11-14T16:00:00+01:00',
 		bonus: true
 	},
 	{
-		// TODO(dia-D): the third talk's time; docs/DATOS_DIA_D.md.
-		id: 'xerrada3',
+		// The same start as VR_WINDOW in lib/tickets/vr.ts.
+		id: 'vr',
 		code: '05',
-		symbol: 'talk',
-		scheduledAt: '2026-11-14T16:00:00+01:00'
+		symbol: 'vr',
+		scheduledAt: '2026-11-14T16:30:00+01:00'
 	},
 	{
-		id: 'vr',
+		id: 'xerrada3',
 		code: '06',
-		symbol: 'vr',
-		scheduledAt: '2026-11-14T17:00:00+01:00'
+		symbol: 'talk',
+		scheduledAt: '2026-11-14T19:00:00+01:00'
 	},
 	{
 		id: 'wikirace',
 		code: '07',
 		symbol: 'network',
-		scheduledAt: '2026-11-14T18:30:00+01:00'
+		scheduledAt: '2026-11-14T22:00:00+01:00'
 	},
 	{
 		id: 'snack',
 		code: '08',
 		symbol: 'snack',
-		scheduledAt: '2026-11-14T22:00:00+01:00'
+		scheduledAt: '2026-11-15T00:00:00+01:00'
 	},
 	{
 		id: 'karaoke',
 		code: '09',
 		symbol: 'mic',
-		scheduledAt: '2026-11-14T23:30:00+01:00'
+		scheduledAt: '2026-11-15T00:30:00+01:00'
 	},
 	{
-		// Each team presents its project to its jury. TODO(dia-D): the start of the
-		// presentations, the same as PITCH_START in lib/tickets/pitch.ts.
+		// Each team presents its project to its jury, from PITCH_START in
+		// lib/tickets/pitch.ts.
 		id: 'presentacions',
 		code: '10',
 		symbol: 'brain',
-		scheduledAt: '2026-11-15T09:00:00+01:00'
+		scheduledAt: '2026-11-15T14:30:00+01:00'
 	},
 	{
-		// The winners are announced. TODO(dia-D): after the last presentation.
+		// The winners are announced.
 		id: 'ceremonia',
 		code: '11',
 		symbol: 'trophy',
-		scheduledAt: '2026-11-15T10:00:00+01:00'
+		scheduledAt: '2026-11-15T17:00:00+01:00'
 	}
 ];
 
