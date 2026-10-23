@@ -125,7 +125,7 @@ Cómo comprobar que están apagados:
   - turno con jurado, sala, hora y grupos delante, sin nombres de otros equipos.
 - **Staff** (`/admin/tickets/pitch`):
   - jurados por challenge;
-  - **sorteo con semilla**: primero side challenge, después "sí" a sponsors, después el resto. El bloque "Draw the order" está **arriba del panel**, en escritorio y en móvil;
+  - **sorteo con semilla**: primero side challenge, después "sí" a sponsors, después el resto. El bloque "Draw the order" está **arriba del panel** (debajo del estado), en escritorio y en móvil, hasta que se publica el orden;
   - borradores numerados y publicar;
   - mover, saltar o reencolar (motivo opcional, "Motiu (opcional però recomanat)"; vacío se guarda como `(sense motiu)`; quién, cuándo y qué, siempre en el log);
   - escáner por jurado.
@@ -389,20 +389,20 @@ La cámara del navegador solo funciona en `https` o en `localhost`.
 - [ ] **Imprimir el horario** (Ctrl+P): mira si se lee el texto (no hay estilos de impresión).
 - [ ] **Concurrencia casera**: 3–4 ventanas con cuentas distintas pidiendo a la vez la última plaza de una franja → solo una la consigue.
 
-### 4.6 Resultados ya comprobados (2026-10-23, BD temporales, 0 correos)
+### 4.6 Resultados ya comprobados (2026-10-24, BD temporales, 0 correos)
 
 | Batería | Resultado |
 |---|---|
-| Go | 83 PASS |
-| Web (`bun test`) | 92 PASS |
+| Go | 85 PASS |
+| Web (`bun test`) | 96 PASS |
 | `check` / `build` | 0 errores / OK |
-| `test-local.sh` | 133 PASS (incluye que ninguna persona participante lee respuestas ni segundos turnos) |
+| `test-local.sh` | 140 PASS (incluye que ninguna persona participante lee respuestas ni segundos turnos, el challenge fijo y el turno que sigue al challenge nuevo) |
 | `test-notify.sh` | 13 PASS |
 | Carga | 33 PASS |
-| Rutas sin sesión | 26/26 → 401. Ninguna fila visible sin sesión en las 14 colecciones, ni siquiera filas con el dueño vacío |
+| Rutas sin sesión | 27/27 → 401. Ninguna fila visible sin sesión en las 14 colecciones, ni siquiera filas con el dueño vacío |
 
 Detalle de la carga:
-- **450 turnos de VR a la vez**: 160 plazas asignadas, nunca más de 16 por franja, 0 errores, p95 621 ms.
+- **450 turnos de VR a la vez**: 160 plazas asignadas, nunca más de 16 por franja, 0 errores, p95 620 ms.
 - **450 tickets a la vez**: 129, uno por equipo; p95 537 ms.
 - **40 staff en el borrador**: sin pisarse.
 - **800 escaneos sobre 20 QR**: 20 visitas.
