@@ -124,7 +124,7 @@ func TestDecideVisit(t *testing.T) {
 }
 
 func TestTiersAreFourSevenTen(t *testing.T) {
-	for done, want := range map[int]string{0: "", 3: "", 4: "explorer", 6: "explorer", 7: "runner", 9: "runner", 10: "master"} {
+	for done, want := range map[int]string{0: "", 3: "", 4: "explorer", 6: "explorer", 7: "runner", 9: "runner", 10: "master", 11: "master", 15: "master"} {
 		if got := missionTier(done); got != want {
 			t.Errorf("%d done: got %q, want %q", done, got, want)
 		}
