@@ -13,7 +13,7 @@
  * With tickets off neither is ever called: no screen that uses them mounts.
  */
 
-import { TICKETS_MODE } from '$lib/config/site';
+import { PITCH_ROUNDS_MOCK, TICKETS_MODE } from '$lib/config/site';
 import type { TicketsAdminSource, TicketsSource } from './contract';
 import { liveAdminSource, liveSource } from './live';
 import { createTicketsMock } from './mock';
@@ -22,7 +22,7 @@ import { createTicketsMock } from './mock';
 // the participant screen shows in the same tab. Built only when rehearsing:
 // with tickets off this module is still loaded by the missions screen, and
 // it should not set up an invented world nobody will look at.
-const mock = TICKETS_MODE === 'mock' ? createTicketsMock() : null;
+const mock = TICKETS_MODE === 'mock' ? createTicketsMock({ rounds: PITCH_ROUNDS_MOCK }) : null;
 
 /**
  * Stands in while tickets are off. No screen calls it — they do not mount —

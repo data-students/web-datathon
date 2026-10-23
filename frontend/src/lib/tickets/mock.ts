@@ -16,6 +16,7 @@
 import type {
 	AuditEntry,
 	PitchOverride,
+	PitchRegisterChange,
 	PitchSchedule,
 	PitchScanResult,
 	PitchView,
@@ -37,6 +38,7 @@ import {
 	PITCH_AUTO_MINUTES,
 	PITCH_MINUTES_PER_TEAM,
 	PITCH_ON_TIME_TOLERANCE_MINUTES,
+	SIDE_CHALLENGES,
 	ahead,
 	decidePitchScan,
 	estimatedAt,
@@ -46,12 +48,15 @@ import {
 	rebalance,
 	onTime,
 	pitchSlotChanged,
+	requestChanged,
+	requestProblem,
 	windowOpen,
 	type Exclusion,
 	type IntN,
 	type PitchJury,
 	type PitchSlot,
-	type PitchTeam
+	type PitchTeam,
+	type SideChallenge
 } from './pitch';
 import {
 	VR_SEATS,
@@ -112,12 +117,15 @@ export interface MockOptions {
 	intn?: IntN;
 	/** Where the `vr` mission stands for the participant (missions.ts `status`). */
 	vrMissionStatus?: () => string;
+	/** The side rounds (PUBLIC_PITCH_ROUNDS_ENABLED): the ticket's extra questions. Off by default. */
+	rounds?: boolean;
 }
 
 export function createTicketsMock(options: MockOptions = {}) {
 	const now = options.now ?? (() => new Date());
 	const intn: IntN = options.intn ?? ((n) => Math.floor(Math.random() * n));
 	const vrMissionStatus = options.vrMissionStatus ?? (() => 'open');
+	const rounds = options.rounds ?? false;
 	const opened = now().getTime();
 
 	/* ---------------------------- people ---------------------------- */
@@ -148,25 +156,41 @@ export function createTicketsMock(options: MockOptions = {}) {
 			]
 		}
 	];
-	const invented: [id: string, name: string, challenge: string, checkedIn: boolean][] = [
-		['t-ona', 'Ona', 'c1', true],
-		['t-pau', 'Pau', 'c1', true],
-		['t-mar', 'Mar', 'c1', true],
-		['t-riu', 'Riu', 'c2', true],
-		['t-sol', 'Sol', 'c3', true],
-		['t-nit', 'Nit', 'c2', true],
-		['t-buit', 'Buit', 'c3', false],
-		['t-sense', 'Sense challenge', '', true]
+	// The side challenge each one opted for, and whether it asked for the
+	// sponsors' jury: only read with the rounds on.
+	const invented: [
+		id: string,
+		name: string,
+		challenge: string,
+		checkedIn: boolean,
+		side: string | null,
+		sponsor: boolean
+	][] = [
+		['t-ona', 'Ona', 'c1', true, 'tukey', false],
+		['t-pau', 'Pau', 'c1', true, null, true],
+		['t-mar', 'Mar', 'c1', true, 'tinybird', false],
+		['t-riu', 'Riu', 'c2', true, 'tukey', true],
+		['t-sol', 'Sol', 'c3', true, null, false],
+		['t-nit', 'Nit', 'c2', true, null, true],
+		['t-buit', 'Buit', 'c3', false, null, false],
+		['t-sense', 'Sense challenge', '', true, null, false]
 	];
-	for (const [id, name, challenge, checkedIn] of invented) {
+	for (const [id, name, challenge, checkedIn, side, sponsor] of invented) {
 		teamNames.set(id, name);
 		const members = [`${id}-1`, `${id}-2`].map((uid, n) => {
 			names.set(uid, `${name} ${n + 1}`);
 			return { uid, checkedIn };
 		});
 		// Every invented team signed up: the order in the scene is already out.
-		teams.push({ id, challenge, registered: true, members });
+		teams.push({
+			id,
+			challenge,
+			registered: true,
+			members,
+			...(rounds ? { request: { side, sponsor } } : {})
+		});
 	}
+	if (rounds) teams[0].request = { side: null, sponsor: false };
 	const teamOf = (uid: string) => teams.find((t) => t.members.some((m) => m.uid === uid));
 	const teamById = (id: string) => teams.find((t) => t.id === id);
 
@@ -480,17 +504,42 @@ export function createTicketsMock(options: MockOptions = {}) {
 		return pitchView();
 	}
 
-	/** Signing up to present. The scene's teams all did, the participant's included. */
+	/** The ticket to present. The scene's teams all asked for it, the participant's included. */
 	let registrationManual: Manual = 'auto';
 	const registrationOpen = (at: Date) =>
 		windowOpen(registrationManual, REGISTRATION_OPEN, REGISTRATION_CLOSE, at);
+	let sides: SideChallenge[] = SIDE_CHALLENGES.map((s) => ({ ...s }));
+	/** Who in the team asked for the ticket, or last changed it. */
+	const ticketBy = new Map<string, string>([[MY_TEAM, MOCK_ME]]);
 
-	function registerPitch(register: boolean): PitchView {
+	function registerPitch(change: PitchRegisterChange): PitchView {
 		const team = teamOf(MOCK_ME);
 		if (!team) throw new TicketsError('no-team');
 		if (!registrationOpen(now())) throw new TicketsError('registration-closed');
-		if (register && !team.challenge) throw new TicketsError('no-challenge');
-		team.registered = register;
+		if (
+			change.expect &&
+			requestChanged(change.expect, {
+				registered: team.registered,
+				request: team.request ?? null
+			})
+		) {
+			throw new TicketsError('changed');
+		}
+		if (!change.register) {
+			team.registered = false;
+			delete team.request;
+			ticketBy.delete(team.id);
+			return pitchView();
+		}
+		if (!team.challenge) throw new TicketsError('no-challenge');
+		if (rounds) {
+			const request = { side: change.request?.side ?? null, sponsor: !!change.request?.sponsor };
+			const problem = requestProblem(request, sides);
+			if (problem) throw new TicketsError(problem);
+			team.request = request;
+		}
+		team.registered = true;
+		ticketBy.set(team.id, MOCK_ME);
 		return pitchView();
 	}
 
@@ -542,7 +591,13 @@ export function createTicketsMock(options: MockOptions = {}) {
 					opensAt: new Date(REGISTRATION_OPEN).toISOString(),
 					closesAt: new Date(REGISTRATION_CLOSE).toISOString(),
 					registered: team.registered,
-					by: team.registered ? nameOf(MOCK_ME) : null
+					by: team.registered ? nameOf(ticketBy.get(team.id) ?? MOCK_ME) : null,
+					rounds,
+					request:
+						rounds && team.registered
+							? { ...(team.request ?? { side: null, sponsor: false }) }
+							: null,
+					sides: sides.map(({ id, name }) => ({ id, name }))
 				}
 			: null;
 		return { published, turn, challenge, registration, serverNow: at.toISOString() };
@@ -813,8 +868,8 @@ export function createTicketsMock(options: MockOptions = {}) {
 		async pickChallenge(challenge) {
 			return pickChallenge(challenge);
 		},
-		async registerPitch(register) {
-			return registerPitch(register);
+		async registerPitch(change) {
+			return registerPitch(change);
 		}
 	};
 

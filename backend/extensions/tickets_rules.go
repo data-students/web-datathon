@@ -628,6 +628,35 @@ func pitchWindowOpen(manual string, opens, closes, now time.Time) bool {
 	return (opens.IsZero() || !now.Before(opens)) && now.Before(closes)
 }
 
+// pitchRequest is what a team answers when it asks for its ticket, besides its
+// challenge: one side challenge at most ("" for none), and whether it thinks
+// the sponsors' jury should see it — a wish, never binding. Mirrors PitchRequest
+// in pitch.ts.
+type pitchRequest struct {
+	Side    string `json:"side"`
+	Sponsor bool   `json:"sponsor"`
+}
+
+// pitchRequestProblem: a side challenge that does not exist. Mirrors
+// requestProblem in pitch.ts.
+func pitchRequestProblem(r pitchRequest, sides []sideChallenge) string {
+	if r.Side != "" && !slices.ContainsFunc(sides, func(s sideChallenge) bool { return s.ID == r.Side }) {
+		return "unknown-side"
+	}
+	return ""
+}
+
+// pitchRequestChanged: another member changed the ticket since this one's
+// screen loaded it, so the change is refused rather than one member's answers
+// quietly replacing the other's. `current` is nil without a ticket. Mirrors
+// requestChanged in pitch.ts.
+func pitchRequestChanged(seenRegistered bool, seenRequest pitchRequest, current *pitchRequest) bool {
+	if seenRegistered != (current != nil) {
+		return true
+	}
+	return current != nil && *current != seenRequest
+}
+
 // pitchSlotChanged: another staff member changed the turn since the screen
 // loaded it. Positions are left out on purpose: they shift whenever any team of
 // the jury moves, and that does not make a skip or a start any less meant.
