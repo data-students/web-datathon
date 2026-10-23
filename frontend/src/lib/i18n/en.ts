@@ -400,12 +400,8 @@ export const en: Dictionary = {
 		qr: {
 			title: 'QR',
 			personal: 'Personal QR',
-			body: 'Our team will ask for this code at the door.',
-			generate: 'Generate the QR',
-			regenerate: 'Generate a new one',
-			expiresIn: (minutes: number) => `Expires in ${minutes} min`,
-			renews: 'It renews itself while this page stays open.',
-			expired: 'This code has expired',
+			body: 'Our team will ask for this code at the door, at every activity and at the final presentation.',
+			always: 'The same code all weekend',
 			alt: 'Personal QR code for entry control'
 		},
 
