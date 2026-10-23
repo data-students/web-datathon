@@ -2,13 +2,14 @@
 	/**
 	 * How far along the route somebody is: the count, the level it earns, how
 	 * many more the next level takes, and the one prize that level is worth.
-	 * Without a talk no level is collected, so until one is done that is said
-	 * right where the prize is.
+	 * Without a talk no level is collected, so the talk notice sits right where
+	 * the prize is, always, and weighs more until a talk is done.
 	 * The bar repeats the count for the eye; the sentence beside it is what a
 	 * screen reader gets.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { rank, TIERS, type Tier } from '$lib/missions/missions';
+	import TalkNotice from './TalkNotice.svelte';
 
 	let {
 		done,
@@ -51,10 +52,6 @@
 			<p class="text-[0.9375rem] text-slate">{p.nextTier(next[0] - done, tiers[next[1]])}</p>
 		{/if}
 		<p class="measure text-pretty text-graphite">{p.prizeRule}</p>
-		{#if !talk}
-			<p class="measure text-pretty text-graphite">
-				<span class="font-medium">{p.needsTalk}</span>
-			</p>
-		{/if}
 	{/if}
+	<TalkNotice missing={!talk} />
 </div>

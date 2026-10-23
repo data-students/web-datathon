@@ -599,9 +599,9 @@ export const en: Dictionary = {
 				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
 				prizeRule:
 					'One prize, the one for your level. Collect it at the end, at the prize stand, with your QR.',
-				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`,
-				needsTalk: "You're missing a talk: without one, you can't collect a prize."
+				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`
 			},
+			talkNotice: 'To collect the prizes you have to go to at least one of the three talks.',
 			mapTitle: 'Unlock the Eixample',
 			slogan: {
 				lead: 'Win prizes by joining the activities!',

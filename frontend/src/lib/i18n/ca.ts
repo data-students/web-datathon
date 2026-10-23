@@ -677,9 +677,12 @@ export const ca = {
 				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
 				prizeRule:
 					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
-				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`,
-				needsTalk: 'Et falta una xerrada: sense cap, no pots recollir premi.'
+				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`
 			},
+			// Always on, never behind a flag. The reminder email carries the same
+			// sentence (backend/extensions/templates/talk_notice.html) and a Go test
+			// fails if the two drift apart. No talk times here: they can move.
+			talkNotice: "Per recollir els premis has d'anar com a mínim a una de les tres xerrades.",
 			mapTitle: "Desbloqueja l'Eixample",
 			slogan: {
 				lead: 'Aconsegueix premis participant a les activitats!',
