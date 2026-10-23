@@ -602,7 +602,7 @@ export const en: Dictionary = {
 				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`,
 				needsTalk: "You're missing a talk: without one, you can't collect a prize."
 			},
-			mapTitle: 'The Eixample',
+			mapTitle: 'Unlock the Eixample',
 			map: 'Eixample missions map',
 			tileLabel: (code: string, name: string, state: string) =>
 				`Mission ${code}: ${name}, ${state}`,
