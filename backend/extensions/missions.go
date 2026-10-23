@@ -172,7 +172,7 @@ func scanMission(re *core.RequestEvent) error {
 
 	if prize {
 		done := doneCount(p.Done)
-		outcome := decidePrize(done, !p.PrizeAt.IsZero(), standOpenNow(states, stand, now))
+		outcome := decidePrize(done, attendedTalk(p.Done), !p.PrizeAt.IsZero(), standOpenNow(states, stand, now))
 		tier := missionTier(done)
 		if outcome == "claimed" {
 			if err := saveMissionScan(re.App, uid, missionPrize, re.Auth.Id); err != nil {

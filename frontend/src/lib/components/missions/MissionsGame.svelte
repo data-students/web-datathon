@@ -13,6 +13,7 @@
 	import { tick } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
 	import {
+		attendedTalk,
 		doneCount,
 		status,
 		withSettings,
@@ -155,7 +156,12 @@
 	<p class="text-graphite" role="status">{t.portal.common.loading}</p>
 {:else}
 	<Card title={m.progress.title}>
-		<MissionProgress done={doneCount(done)} total={missions.length} prize={progress.prize} />
+		<MissionProgress
+			done={doneCount(done)}
+			total={missions.length}
+			talk={attendedTalk(done)}
+			prize={progress.prize}
+		/>
 
 		<div class="mt-8 border-t border-black/8 pt-6">
 			<label class="flex items-start gap-3 text-graphite">

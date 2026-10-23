@@ -599,7 +599,8 @@ export const en: Dictionary = {
 				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
 				prizeRule:
 					'One prize, the one for your level. Collect it at the end, at the prize stand, with your QR.',
-				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`
+				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`,
+				needsTalk: "You're missing a talk: without one, you can't collect a prize."
 			},
 			mapTitle: 'The Eixample',
 			map: 'Eixample missions map',
@@ -631,6 +632,10 @@ export const en: Dictionary = {
 				xerrada2: {
 					name: 'Talk 2',
 					desc: 'A talk on machine learning and generative models.'
+				},
+				xerrada3: {
+					name: 'Talk 3',
+					desc: 'The third talk. Its topic is coming soon.'
 				},
 				vr: {
 					name: 'VR Experience',
@@ -705,7 +710,7 @@ export const en: Dictionary = {
 			pitch: {
 				title: 'Final presentation',
 				everyone:
-					'Everyone in the team who presents shows their own QR to the jury: that records who presented and counts for mission 09.',
+					'Everyone in the team who presents shows their own QR to the jury: that records who presented and counts for mission 10.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
 				noTurn:
 					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",

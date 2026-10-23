@@ -666,7 +666,7 @@ func pitchScan(re *core.RequestEvent) error {
 			if err := tx.Save(row); err != nil {
 				return err
 			}
-			// Who presented, and their mission 09. Already there (scanned at the
+			// Who presented, and their mission 10. Already there (scanned at the
 			// mission's own scanner) is fine.
 			if existing, _ := findMissionScan(tx, uid, missionPresentations); existing == nil {
 				return saveMissionScan(tx, uid, missionPresentations, re.Auth.Id)

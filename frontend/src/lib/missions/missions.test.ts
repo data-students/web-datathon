@@ -5,6 +5,8 @@ import {
 	MISSIONS,
 	MISSION_IDS,
 	PRIZE,
+	TALKS,
+	attendedTalk,
 	decidePrize,
 	decideScan,
 	doneCount,
@@ -130,10 +132,23 @@ test('the prize stand opens at the closing ceremony unless staff say otherwise',
 });
 
 test('one prize each, for the level reached, and only at an open stand', () => {
-	assert.equal(decidePrize(3, false, true), 'not-earned');
-	assert.equal(decidePrize(4, false, true), 'claimed');
-	assert.equal(decidePrize(10, false, true), 'claimed');
-	assert.equal(decidePrize(10, false, false), 'closed');
-	assert.equal(decidePrize(10, true, false), 'already-claimed');
-	assert.equal(decidePrize(10, true, true), 'already-claimed');
+	assert.equal(decidePrize(3, true, false, true), 'not-earned');
+	assert.equal(decidePrize(4, true, false, true), 'claimed');
+	assert.equal(decidePrize(10, true, false, true), 'claimed');
+	assert.equal(decidePrize(10, true, false, false), 'closed');
+	assert.equal(decidePrize(10, true, true, false), 'already-claimed');
+	assert.equal(decidePrize(10, true, true, true), 'already-claimed');
+});
+
+test('no prize at any level without at least one of the three talks', () => {
+	assert.equal(decidePrize(4, false, false, true), 'needs-talk');
+	assert.equal(decidePrize(10, false, false, true), 'needs-talk');
+	assert.equal(decidePrize(3, false, false, true), 'not-earned', 'the level is missing first');
+	assert.equal(decidePrize(10, false, true, true), 'already-claimed');
+	assert.equal(TALKS.length, 3);
+	for (const talk of TALKS) {
+		assert.ok(MISSION_IDS.includes(talk), talk);
+		assert.equal(attendedTalk(new Set([talk])), true, talk);
+	}
+	assert.equal(attendedTalk(new Set(['vr', 'snack', 'karaoke'])), false);
 });

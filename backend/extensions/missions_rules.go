@@ -85,6 +85,8 @@ var missionCatalog = []missionDef{
 	{"github", "GitHub 101", mustTime("2026-11-14T11:00:00+01:00")},
 	{"xerrada1", "Xerrada 1", mustTime("2026-11-14T12:30:00+01:00")},
 	{"xerrada2", "Xerrada 2", mustTime("2026-11-14T15:00:00+01:00")},
+	// TODO(dia-D): the third talk's time; docs/DATOS_DIA_D.md.
+	{"xerrada3", "Xerrada 3", mustTime("2026-11-14T16:00:00+01:00")},
 	{"vr", "VR Experience", mustTime("2026-11-14T17:00:00+01:00")},
 	{"wikirace", "Wikirace", mustTime("2026-11-14T18:30:00+01:00")},
 	{"snack", "Ressopó nocturn", mustTime("2026-11-14T22:00:00+01:00")},
@@ -191,10 +193,24 @@ func prizeStandOpen(setting missionSetting, ceremony, now time.Time) bool {
 	return !now.Before(at)
 }
 
+// missionTalks: collecting any prize takes at least one of them, verified by
+// its scan. There is no switch to turn the rule off. Mirrors TALKS in missions.ts.
+var missionTalks = []string{"xerrada1", "xerrada2", "xerrada3"}
+
+func attendedTalk(done map[string]bool) bool {
+	for _, id := range missionTalks {
+		if done[id] {
+			return true
+		}
+	}
+	return false
+}
+
 // decidePrize is what a scan at the prize stand should do: already-claimed,
-// closed, not-earned or claimed. Already comes first, so whoever is at the
-// stand knows even when it is shut.
-func decidePrize(done int, claimed, open bool) string {
+// closed, not-earned, needs-talk or claimed. Already comes first, so whoever
+// is at the stand knows even when it is shut; the talk comes after the level,
+// so the stand names the one thing that is missing.
+func decidePrize(done int, talk, claimed, open bool) string {
 	switch {
 	case claimed:
 		return "already-claimed"
@@ -202,6 +218,8 @@ func decidePrize(done int, claimed, open bool) string {
 		return "closed"
 	case missionTier(done) == "":
 		return "not-earned"
+	case !talk:
+		return "needs-talk"
 	default:
 		return "claimed"
 	}

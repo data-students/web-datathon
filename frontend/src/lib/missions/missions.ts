@@ -13,6 +13,7 @@ export const MISSION_IDS = [
 	'github',
 	'xerrada1',
 	'xerrada2',
+	'xerrada3',
 	'vr',
 	'wikirace',
 	'snack',
@@ -103,26 +104,33 @@ export const MISSIONS: readonly Mission[] = [
 		bonus: true
 	},
 	{
-		id: 'vr',
+		// TODO(dia-D): the third talk's time; docs/DATOS_DIA_D.md.
+		id: 'xerrada3',
 		code: '05',
+		symbol: 'talk',
+		scheduledAt: '2026-11-14T16:00:00+01:00'
+	},
+	{
+		id: 'vr',
+		code: '06',
 		symbol: 'vr',
 		scheduledAt: '2026-11-14T17:00:00+01:00'
 	},
 	{
 		id: 'wikirace',
-		code: '06',
+		code: '07',
 		symbol: 'network',
 		scheduledAt: '2026-11-14T18:30:00+01:00'
 	},
 	{
 		id: 'snack',
-		code: '07',
+		code: '08',
 		symbol: 'snack',
 		scheduledAt: '2026-11-14T22:00:00+01:00'
 	},
 	{
 		id: 'karaoke',
-		code: '08',
+		code: '09',
 		symbol: 'mic',
 		scheduledAt: '2026-11-14T23:30:00+01:00'
 	},
@@ -130,14 +138,14 @@ export const MISSIONS: readonly Mission[] = [
 		// Each team presents its project to its jury. TODO(dia-D): the start of the
 		// presentations, the same as PITCH_START in lib/tickets/pitch.ts.
 		id: 'presentacions',
-		code: '09',
+		code: '10',
 		symbol: 'brain',
 		scheduledAt: '2026-11-15T09:00:00+01:00'
 	},
 	{
 		// The winners are announced. TODO(dia-D): after the last presentation.
 		id: 'ceremonia',
-		code: '10',
+		code: '11',
 		symbol: 'trophy',
 		scheduledAt: '2026-11-15T10:00:00+01:00'
 	}
@@ -205,7 +213,15 @@ export function onMap(
 export type ScanMode = 'visit' | 'prize';
 
 export type VisitOutcome = 'recorded' | 'already' | 'scheduled' | 'inactive';
-export type PrizeOutcome = 'claimed' | 'already-claimed' | 'not-earned' | 'closed';
+export type PrizeOutcome = 'claimed' | 'already-claimed' | 'not-earned' | 'needs-talk' | 'closed';
+
+/**
+ * The talks. Collecting any prize takes at least one of them, verified by its
+ * scan; there is no switch to turn the rule off.
+ */
+export const TALKS: readonly MissionId[] = ['xerrada1', 'xerrada2', 'xerrada3'];
+
+export const attendedTalk = (done: ReadonlySet<string>) => TALKS.some((id) => done.has(id));
 export type ScanOutcome = VisitOutcome | PrizeOutcome;
 
 /**
@@ -244,10 +260,17 @@ export function standOpen(settings: readonly MissionSetting[], now: Date = new D
 /**
  * What a scan at the prize stand should do. One prize each, for the level
  * reached when it is collected; "already" comes first, so whoever is at the
- * stand knows even when it is shut.
+ * stand knows even when it is shut. A level without a talk is not enough:
+ * the talk is checked last, so the stand says the one thing that is missing.
  */
-export function decidePrize(done: number, claimed: boolean, open: boolean): PrizeOutcome {
+export function decidePrize(
+	done: number,
+	talk: boolean,
+	claimed: boolean,
+	open: boolean
+): PrizeOutcome {
 	if (claimed) return 'already-claimed';
 	if (!open) return 'closed';
-	return rank(done) ? 'claimed' : 'not-earned';
+	if (!rank(done)) return 'not-earned';
+	return talk ? 'claimed' : 'needs-talk';
 }

@@ -21,6 +21,7 @@ import { MissionSettingsActiveOverrideOptions as Override } from '$lib/utils/poc
 import {
 	MISSION_IDS,
 	PRIZE,
+	attendedTalk,
 	decidePrize,
 	decideScan,
 	doneCount,
@@ -157,7 +158,12 @@ export const mockAdminSource: MissionsAdminSource = {
 
 		if (mode === 'prize' || target === PRIZE) {
 			const claimed = player.prize !== undefined;
-			const outcome = decidePrize(doneCount(player.done), claimed, standOpen(mockSettings));
+			const outcome = decidePrize(
+				doneCount(player.done),
+				attendedTalk(player.done),
+				claimed,
+				standOpen(mockSettings)
+			);
 			if (outcome === 'claimed') player.prize = rank(doneCount(player.done));
 			return { outcome, ...reply(), ...(claimed ? { tier: player.prize ?? ('' as const) } : {}) };
 		}

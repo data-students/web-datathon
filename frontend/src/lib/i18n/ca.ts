@@ -677,7 +677,8 @@ export const ca = {
 				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
 				prizeRule:
 					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
-				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`
+				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`,
+				needsTalk: 'Et falta una xerrada: sense cap, no pots recollir premi.'
 			},
 			mapTitle: "L'Eixample",
 			map: "Mapa de missions de l'Eixample",
@@ -709,6 +710,10 @@ export const ca = {
 				xerrada2: {
 					name: 'Xerrada 2',
 					desc: 'Xerrada sobre machine learning i models generatius.'
+				},
+				xerrada3: {
+					name: 'Xerrada 3',
+					desc: 'Tercera xerrada. Aviat en sabràs el tema.'
 				},
 				vr: {
 					name: 'VR Experience',
@@ -785,7 +790,7 @@ export const ca = {
 			pitch: {
 				title: 'Presentació final',
 				everyone:
-					"Cadascú de l'equip que presenti ensenya el seu QR al jurat: així queda registrat qui ha presentat i compta per a la missió 09.",
+					"Cadascú de l'equip que presenti ensenya el seu QR al jurat: així queda registrat qui ha presentat i compta per a la missió 10.",
 				unpublished:
 					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
 				noTurn:

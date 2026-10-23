@@ -354,7 +354,7 @@ export function createTicketsMock(options: MockOptions = {}) {
 	let excluded: Exclusion[] = [];
 	let published = true;
 	let autoAdvance = false;
-	/** Who has presented: the members whose QR a jury scanned (their mission 09). */
+	/** Who has presented: the members whose QR a jury scanned (their mission 10). */
 	const presentedBy = new Set<string>();
 
 	const seedSlot = (
