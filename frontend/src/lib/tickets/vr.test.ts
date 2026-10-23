@@ -42,11 +42,10 @@ test('the VR window does not open before the vr mission', () => {
 	assert.ok(Date.parse(VR_WINDOW.end) > Date.parse(VR_WINDOW.start));
 });
 
-test('a turn can be asked for as soon as the mission is unlocked, and not once done', () => {
+test('anybody can ask for a turn until the mission is done', () => {
 	assert.equal(canRequest('scheduled'), true);
 	assert.equal(canRequest('open'), true);
 	assert.equal(canRequest('inactive'), true);
-	assert.equal(canRequest('locked'), false);
 	assert.equal(canRequest('done'), false);
 });
 

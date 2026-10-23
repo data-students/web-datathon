@@ -671,7 +671,7 @@ export const ca = {
 			mockNotice: 'Dades de prova: aquest progrés és inventat i no es guarda enlloc.',
 			reminders: {
 				label: "Avisa'm per correu 5 minuts abans de cada activitat",
-				hint: 'Només de les que tinguis desbloquejades. Ho pots desactivar quan vulguis.',
+				hint: 'Només de les que encara no hagis fet. Ho pots desactivar quan vulguis.',
 				failed: "No s'ha pogut desar. Torna-ho a provar."
 			},
 			progress: {
@@ -697,8 +697,6 @@ export const ca = {
 				scheduled: (day: string, time: string) =>
 					`S'obre ${day} a les ${time} (hora de Barcelona).`,
 				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
-				locked: (names: string) => `Encara està bloquejada. La desbloqueges fent ${names}.`,
-				or: ' o ',
 				qr: 'Obre el meu QR'
 			},
 			items: {
@@ -759,8 +757,7 @@ export const ca = {
 				done: 'Feta',
 				open: 'Oberta',
 				scheduled: 'Programada',
-				inactive: 'Aturada',
-				locked: 'Bloquejada'
+				inactive: 'Aturada'
 			},
 			tiers: {
 				explorer: 'Data Explorer',
@@ -788,7 +785,7 @@ export const ca = {
 				used: 'Torn fet.',
 				full: "Ja no queden franges lliures. Parla amb l'organització.",
 				closed: 'Ara mateix no es poden demanar torns.',
-				locked: 'Encara no pots demanar torn.',
+				locked: 'Ja has fet la VR: no cal demanar torn.',
 				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
 			},
 			pitch: {

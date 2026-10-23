@@ -32,13 +32,9 @@
 		};
 	});
 
-	const unlockedBy = $derived(mission.from.map((id) => m.items[id].name).join(d.or));
-
-	// The VR runs on turns: once unlocked, the way in is asking for one rather
-	// than walking up with the QR. Done, its prize is collected like any other.
-	const vrTurn = $derived(
-		TICKETS_ENABLED && mission.id === 'vr' && state !== 'locked' && state !== 'done'
-	);
+	// The VR runs on turns: the way in is asking for one rather than walking up
+	// with the QR. Done, its prize is collected like any other.
+	const vrTurn = $derived(TICKETS_ENABLED && mission.id === 'vr' && state !== 'done');
 
 	const explanation = $derived(
 		state === 'done'
@@ -51,9 +47,7 @@
 					: d.open
 				: state === 'scheduled'
 					? d.scheduled(opens.day, opens.time)
-					: state === 'inactive'
-						? d.inactive
-						: d.locked(unlockedBy)
+					: d.inactive
 	);
 </script>
 

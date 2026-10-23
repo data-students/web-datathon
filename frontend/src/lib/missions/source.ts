@@ -112,8 +112,8 @@ function readUnverified(token: string): string | null {
 export const mockSource: MissionsSource = {
 	mock: true,
 	async myProgress() {
-		// Rehearsing tickets too, the first talk is done as well, which unlocks
-		// the VR mission and its turn (lib/tickets/mock.ts).
+		// Rehearsing tickets too, the first talk is done as well (the VR turn
+		// itself is in lib/tickets/mock.ts).
 		const done = ['checkin', 'github', ...(TICKETS_MODE === 'mock' ? ['xerrada1'] : [])];
 		return { done, claimed: ['checkin'] };
 	},

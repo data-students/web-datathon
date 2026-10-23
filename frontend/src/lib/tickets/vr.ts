@@ -91,11 +91,11 @@ export function shiftSlots(slots: readonly VrSlot[], from: string, minutes: numb
 }
 
 /**
- * Whether the `vr` mission lets somebody ask for a turn. Unlocked and not done
- * is enough, even before the VR opens: the point is that the queue forms early.
+ * Whether the `vr` mission lets somebody ask for a turn: anybody who has not
+ * done it yet, even before the VR opens — the point is that the queue forms
+ * early. Refused, the answer is still called `locked` in the contract.
  */
-export const canRequest = (missionStatus: string) =>
-	missionStatus !== 'locked' && missionStatus !== 'done';
+export const canRequest = (missionStatus: string) => missionStatus !== 'done';
 
 export type Assignment =
 	| { kind: 'existing'; ticket: VrTicket }
