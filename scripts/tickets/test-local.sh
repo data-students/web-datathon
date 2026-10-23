@@ -5,6 +5,7 @@
 # or written, no SMTP is configured, and the seeded accounts are @datathon.test.
 #
 #   ./scripts/tickets/test-local.sh
+#   ./scripts/tickets/test-local.sh --load    the load test instead (load.mjs)
 #
 # Needs go, bun and python3. Takes about a minute.
 #
@@ -67,6 +68,21 @@ rm "$WORK/prod/pb_migrations/1790000700_data_missions.js" "$WORK/prod/pb_migrati
 (cd "$WORK/prod" && "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data") >"$WORK/migrate-prod.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" migrate up --dir "$WORK/pb_data" >"$WORK/migrate.log" 2>&1
 "${clean_env[@]}" "$WORK/pb" superuser upsert su@datathon.test superprueba123 --dir "$WORK/pb_data" >/dev/null 2>&1
+
+if [ "${1:-}" = "--load" ]; then
+	# The day's size: 450 participants, 129 teams, 40 staff (seed-load.py), and
+	# no email possible (no SMTP, notifications off). LOAD_SECONDS, LOAD_OUT.
+	step "Load test: seed at the event's size"
+	python3 "$HERE/seed-load.py" "$WORK/pb_data/data.db"
+	serve TICKETS_ENABLED=true
+	bun "$HERE/load.mjs"
+	stop
+	mails=$(grep -ci "Failed to send\|Mail sent" "$WORK/server.log" || true)
+	echo "  mail attempts in the server log: $mails"
+	[ "$mails" = "0" ]
+	printf '\nLOAD TEST DONE (the temporary database is deleted now)\n'
+	exit 0
+fi
 
 step "2. Seed (SQL only, no hooks)"
 python3 "$HERE/seed.py" "$WORK/pb_data/data.db"
