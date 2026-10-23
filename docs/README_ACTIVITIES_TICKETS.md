@@ -1,6 +1,8 @@
 # Activities & Tickets · Data Missions, turnos de VR y presentaciones
 
-Rama `feature/activities-tickets` · 2026-10-23.
+Rama `feature/activities-tickets` · 2026-10-23 (revisado contra el código el 2026-10-23, noche).
+
+Es el "README de la rama" (en las notas y prompts, `README_RAMA`). Lo que no se ha podido verificar en el código va marcado **A COMPROBAR**.
 
 Este documento cuenta tres cosas:
 1. qué añade la rama;
@@ -46,6 +48,8 @@ Si en el paso 3 o 4 algo falla, se para ahí. La rama vuelve a Lucía y producci
 ### 0.3 Los interruptores: cuáles son, quién los toca y en qué orden
 
 Son 9 y todos empiezan **apagados**. Apagado = la variable no está puesta o vale `false` (o, en `DISCORD_WEBHOOK_URL`, está vacía).
+- En la web, solo cuentan los valores exactos `true` y `mock` (`site.ts`); cualquier otro valor es apagado.
+- En el backend, encienden `true`, `1`, `yes` y `on` (`EnvBool`, `backend/extensions/env.go`); cualquier otro valor es apagado.
 - **Web (4)**: `PUBLIC_SCHEDULE_ENABLED`, `PUBLIC_MISSIONS_ENABLED`, `PUBLIC_TICKETS_ENABLED`, `PUBLIC_PITCH_ROUNDS_ENABLED`.
 - **Backend (5)**: `TICKETS_ENABLED`, `TICKETS_NOTIFY_ENABLED`, `MISSIONS_NOTIFY_ENABLED`, `PITCH_ROUNDS_ENABLED`, `DISCORD_WEBHOOK_URL`.
 - Además, dos modos de prueba que acompañan a los avisos: `TICKETS_NOTIFY_DRY_RUN` y `MISSIONS_NOTIFY_DRY_RUN`. Encendidos, los avisos solo se escriben en el log.
@@ -70,7 +74,7 @@ Son 9 y todos empiezan **apagados**. Apagado = la variable no está puesta o val
 
 **Prohibido**:
 - poner `true` en las variables de **Preview**: escribiría en la BD de producción desde una URL pública. Como mucho, `mock`;
-- poner `DISCORD_WEBHOOK_URL` sin haberlo decidido: publica un mensaje por cada misión en el canal.
+- poner `DISCORD_WEBHOOK_URL` sin haberlo decidido: con `MISSIONS_NOTIFY_ENABLED` encendido, publica un mensaje por cada misión en el canal (sin él, la URL no se lee).
 
 Cómo comprobar que están apagados:
 - **Web**: en Cloudflare, ninguna de las 4 aparece (o vale `false`) en Production ni en Preview.
@@ -103,7 +107,8 @@ Cómo comprobar que están apagados:
 - 16 plazas por franja de 15 min. El QR vale desde 2 min antes hasta 5 min después; si no se usa, cuenta como no-show.
 - Staff (`/admin/tickets`):
   - dibujar franjas, cerrar la cola, "Running late";
-  - cambios por persona, con motivo **opcional** ("Motiu (opcional però recomanat)"): quién, cuándo y qué quedan en el log siempre;
+  - cambios por persona, con motivo **opcional** ("Motiu (opcional però recomanat)"): quién, cuándo y qué quedan en el log siempre. Si se deja vacío, el log guarda `(sense motiu)`;
+  - "Draw the slots" está abajo, en el bloque de tareas poco frecuentes. **A COMPROBAR** con Lucía: el cambio "botón arriba" que se hizo (`a864d91`) es el de "Draw the order" en presentaciones (§1.4), no este;
   - todo queda en el log (`/admin/tickets/log`).
 - Puntuación VR (`/admin/tickets/scores`): **solo con datos de prueba**. Su backend necesita colecciones que todavía no están aprobadas.
 
@@ -114,27 +119,32 @@ Cómo comprobar que están apagados:
 
 ### 1.4 Presentaciones del domingo
 - **Equipo** (`/teams`, tarjeta "Presentació final", al final de la página, solo con plaza):
-  - elección de challenge hasta el sábado 14:00;
-  - **ticket de presentación** de 9:00 a 12:00: challenge, una side challenge y si quieren que los vea el jurado de sponsors. Editable hasta las 12:00;
+  - elección de challenge hasta el sábado 14:00. **Se elige una sola vez**: después es fija y solo la cambia el staff (el servidor responde `challenge-locked`, también desde el ticket y desde el PATCH del líder);
+  - **ticket de presentación** de 9:00 a 12:00. Muestra el challenge del equipo como dato fijo (no se elige ahí). Con las rondas side encendidas pregunta además una side challenge **opcional** (como máximo una, de la lista configurada en el panel) y si quieren que los vea el jurado de sponsors. Editable hasta las 12:00;
+  - si el staff cambia el challenge de un equipo después del sorteo, su turno pendiente pasa al final de la cola del jurado del challenge nuevo, en la misma operación, y queda en el log como `challenge_follow`;
   - turno con jurado, sala, hora y grupos delante, sin nombres de otros equipos.
 - **Staff** (`/admin/tickets/pitch`):
   - jurados por challenge;
-  - **sorteo con semilla**: primero side challenge, después "sí" a sponsors, después el resto;
+  - **sorteo con semilla**: primero side challenge, después "sí" a sponsors, después el resto. El bloque "Draw the order" está **arriba del panel**, en escritorio y en móvil;
   - borradores numerados y publicar;
-  - mover, saltar o reencolar (motivo opcional, siempre en el log);
+  - mover, saltar o reencolar (motivo opcional, "Motiu (opcional però recomanat)"; vacío se guarda como `(sense motiu)`; quién, cuándo y qué, siempre en el log);
   - escáner por jurado.
 - **Cola por aula**:
   - cuenta grupos y la arranca **el primer miembro escaneado**;
   - aviso de retraso a +2 min y avance automático opcional a +4;
   - turnos de 6 min (5 de presentación + 1 de cambio) desde las 14:00.
-- **Segundos turnos**: ronda de side challenge en las aulas 4 y 5 (finalistas cargados a mano) y equipos subidos por la AED al final de una cola. Los solapes se rechazan si no hay 6 min de margen, salvo que se fuercen con motivo.
+- **Segundos turnos**: ronda de side challenge en las aulas 4 y 5 del plan (los números de aula se configuran en el panel; finalistas cargados a mano) y equipos subidos por la AED al final de una cola. Los solapes se rechazan si no hay 6 min de margen, salvo que se fuercen con motivo.
 - **Correos opcionales**: al publicar el orden y cuando queda 1 grupo delante. Uno por miembro, nunca dos veces.
 - **Dos personas cambiando lo mismo a la vez**: gana la primera y la otra ve el aviso "changed".
 
 ### 1.5 Landing
 - Programa del domingo en el panel "Horari" (con su interruptor): 09:00 esmorzar · 12:00 entregas · 13:00 dinar · 14:00–17:00 demos · 17:30 cerimònia.
 
-### 1.6 Base de datos: 4 migraciones, solo añaden
+### 1.6 Textos
+- Catalán más natural en el portal, las FAQ y los correos (`a4330b3`), sin frases técnicas de relleno. El aviso de las xerrades no cambia.
+- El panel de staff está en inglés, salvo la etiqueta del motivo ("Motiu (opcional però recomanat)"), que se dejó en catalán a propósito (`2d7c999`).
+
+### 1.7 Base de datos: 4 migraciones, solo añaden
 | Migración | Crea (colecciones vacías) |
 |---|---|
 | `1790000700_data_missions.js` | `mission_scans`, `mission_settings`, `mission_subscriptions`, `mission_notifications` |
@@ -165,7 +175,7 @@ Cómo comprobar que están apagados:
 | `PITCH_ROUNDS_ENABLED` | backend | Ticket con side challenge y segundos turnos |
 | `TICKETS_NOTIFY_ENABLED` · `TICKETS_NOTIFY_DRY_RUN` | backend | Correos de presentaciones · solo al log |
 | `MISSIONS_NOTIFY_ENABLED` · `MISSIONS_NOTIFY_DRY_RUN` | backend | Recordatorios de misiones · solo al log |
-| `DISCORD_WEBHOOK_URL` | backend | Un post por misión al canal |
+| `DISCORD_WEBHOOK_URL` | backend | Un post por misión al canal. Solo se lee con `MISSIONS_NOTIFY_ENABLED` encendido |
 
 Dónde se encienden:
 - **Web**: Cloudflare Pages → *Settings → Variables* (Production o Preview) → redeploy. Se leen al hacer el build.
@@ -355,6 +365,8 @@ La cámara del navegador solo funciona en `https` o en `localhost`.
   - cancelar con motivo (sale en el log).
 - [ ] **Ticket de presentación**:
   - uno por equipo;
+  - el challenge sale como dato fijo, sin desplegable; la side challenge se puede dejar vacía;
+  - el staff cambia el challenge después del sorteo → el turno pasa al jurado nuevo (`challenge_follow` en el log);
   - dos miembros a la vez → "changed";
   - después de cerrar no se puede editar;
   - sin ticket → fuera del sorteo.
@@ -364,7 +376,8 @@ La cámara del navegador solo funciona en `https` o en `localhost`.
   - publicar, y que el equipo vea sala, hora y grupos delante.
 - [ ] **Cola**:
   - el primer escaneo arranca el turno;
-  - "Start presentation (no scan)" con motivo;
+  - "Start presentation (no scan)" con motivo y sin motivo (el log dice `(sense motiu)`);
+  - "Draw the order" está arriba del panel, también a 360 px;
   - saltar o mover;
   - aviso a +2 min;
   - correos "queda 1" una sola vez (en el buzón falso).
@@ -626,7 +639,8 @@ docker compose -f deploy/compose.yaml up -d
 | Programa del domingo | `frontend/src/lib/config/program.ts` |
 | Pantallas | `routes/(app)/data-missions`, `routes/(app)/teams`, `routes/(app)/(verified)/qr`, `routes/admin/missions/**`, `routes/admin/tickets/**` |
 | Textos | `frontend/src/lib/i18n/ca.ts` y `en.ts` |
-| Migraciones | `backend/pb_migrations/1790000700_*`, `1790000800_*`, `1790001400_*` |
+| Migraciones | `backend/pb_migrations/1790000700_*`, `1790000800_*`, `1790001400_*`, `1790001500_*` |
+| Formularios del equipo | `frontend/src/lib/components/tickets/` (`ChallengePick.svelte`, `PitchSignup.svelte`) |
 | Pruebas de integración y carga | `scripts/tickets/` |
 
 ## 7. Decisiones
