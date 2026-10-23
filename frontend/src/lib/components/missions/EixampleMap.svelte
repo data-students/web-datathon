@@ -38,7 +38,8 @@
 	const m = $derived(t.portal.missions);
 
 	const geo = $derived(layout(missions));
-	const viewBox = $derived(bounds(geo.elements).join(' '));
+	const box = $derived(bounds(geo.elements));
+	const viewBox = $derived(box.join(' '));
 	const statusOf = $derived(new Map(missions.map((x) => [x.id, status(x, done, now)])));
 	const missionAt = $derived(new Map(missions.map((x) => [geo.assign.get(x.id)!.id, x])));
 	const shown = $derived(onMap(missions, done, now));
@@ -65,6 +66,53 @@
 		pts.reduce((a, p) => a + p[1], 0) / pts.length
 	];
 
+	// The tiles drawn so far, by where their labels go: in % of the drawing, so
+	// the labels sit on the SVG at a fixed type size whatever it is scaled to.
+	const tiles = $derived(
+		missions.flatMap((mission) => {
+			const e = geo.assign.get(mission.id)!;
+			if (e.i > reach) return [];
+			const [cx, cy] = centroid(e.parts![0]);
+			const [x, y, w, h] = box;
+			return [
+				{
+					mission,
+					cx,
+					cy,
+					row: e.row,
+					left: ((cx - x) / w) * 100,
+					top: ((cy - y) / h) * 100,
+					// Under the icon, from 640 px up.
+					below: ((cy + 4.5 - y) / h) * 100
+				}
+			];
+		})
+	);
+
+	/*
+	 * A tap on the drawing goes to the nearest tile. On a 360 px phone the top
+	 * rows are ~25 px tall and ~26 px apart, so no tile can have a 44 px target
+	 * of its own; this way the whole map is target, and every tile gets the area
+	 * closer to it than to any other. Touch only: a mouse points precisely, and
+	 * a click on blank paper should do nothing. The list below is the full-size
+	 * way in, and the keyboard reaches each tile as before.
+	 */
+	let touch = false;
+	function nearest(event: MouseEvent) {
+		if (!touch || (event.target as Element).closest('.mission')) return;
+		const svg = event.currentTarget as SVGSVGElement;
+		const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+			svg.getScreenCTM()!.inverse()
+		);
+		let best: MissionId | null = null;
+		let distance = 30;
+		for (const t of tiles) {
+			const d = Math.hypot(t.cx - at.x, t.cy - at.y);
+			if (d < distance) [best, distance] = [t.mission.id, d];
+		}
+		if (best) onselect(best);
+	}
+
 	function choose(event: KeyboardEvent, id: MissionId) {
 		if (event.key !== 'Enter' && event.key !== ' ') return;
 		event.preventDefault();
@@ -84,113 +132,155 @@
 		{/each}
 	</ul>
 
-	<svg {viewBox} class="mt-4 block h-auto w-full overflow-visible" role="group" aria-label={m.map}>
-		{#each geo.elements as e (e.id)}
-			{#if e.i <= reach}
-				{@const mission = missionAt.get(e.id)}
-				{@const enter = e.i >= start}
-				{#if mission && e.parts}
-					{@const s = statusOf.get(mission.id) ?? 'scheduled'}
-					{@const b = block(e.parts[0])}
-					{@const [cx, cy] = centroid(e.parts[0])}
-					{@const [mx, my] = corner(b.top)}
-					{@const name = m.items[mission.id].name}
-					<g
-						class="el mission {s}"
-						class:enter
-						class:selected={selectedId === mission.id}
-						style={enter ? `--i:${e.i - start}` : null}
-						role="button"
-						tabindex="0"
-						aria-label={m.tileLabel(mission.code, name, m.status[s])}
-						aria-pressed={selectedId === mission.id}
-						onclick={() => onselect(mission.id)}
-						onkeydown={(event) => choose(event, mission.id)}
-					>
-						<title>{mission.code} · {name}</title>
-						<!-- An invisible margin round the tile: a thumb on a phone needs
+	<!-- Below 640 px the drawing runs to the card's edges (its padding is
+	     1.25rem there): every unit of width is tile size. -->
+	<div class="relative mt-4 max-sm:-mx-5">
+		<!-- Touch only: tiles take keys and clicks themselves; see nearest(). -->
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+		<svg
+			{viewBox}
+			class="block h-auto w-full overflow-visible"
+			role="group"
+			aria-label={m.map}
+			onpointerdown={(event) => (touch = event.pointerType !== 'mouse')}
+			onclick={nearest}
+		>
+			{#each geo.elements as e (e.id)}
+				{#if e.i <= reach}
+					{@const mission = missionAt.get(e.id)}
+					{@const enter = e.i >= start}
+					{#if mission && e.parts}
+						{@const s = statusOf.get(mission.id) ?? 'scheduled'}
+						{@const b = block(e.parts[0])}
+						{@const [cx, cy] = centroid(e.parts[0])}
+						{@const [mx, my] = corner(b.top)}
+						{@const name = m.items[mission.id].name}
+						<g
+							class="el mission {s}"
+							class:enter
+							class:selected={selectedId === mission.id}
+							style={enter ? `--i:${e.i - start}` : null}
+							role="button"
+							tabindex="0"
+							aria-label={m.tileLabel(mission.code, name, m.status[s])}
+							aria-pressed={selectedId === mission.id}
+							onclick={() => onselect(mission.id)}
+							onkeydown={(event) => choose(event, mission.id)}
+						>
+							<title>{mission.code} · {name}</title>
+							<!-- An invisible margin round the tile: a thumb on a phone needs
 						     more than the 20-odd pixels the drawing gives it. -->
-						<polygon class="hit" points={b.top.map((p) => p.join(',')).join(' ')} />
-						<polygon class="face" points={b.top.map((p) => p.join(',')).join(' ')} />
-						<path class="draw" d={b.d} pathLength="1" />
-						{#each b.dots as [x, y], k (k)}
-							<circle class="dot" cx={x} cy={y} r="1.5" />
-						{/each}
-						<g class="content" transform="translate({cx} {cy})">
-							<g transform="translate(-5 -10)">
-								<MissionIcon symbol={mission.symbol} size={10} />
-							</g>
-							<text class="code" y="7">{mission.code}</text>
-						</g>
-						{#if s !== 'open'}
-							<g class="content" transform="translate({mx - MARK / 2} {my - MARK / 2})">
-								<StateMark state={s} size={MARK} />
-							</g>
-						{/if}
-					</g>
-				{:else if e.type === 'casella' || e.type === 'altre'}
-					<g class="el" class:enter style={enter ? `--i:${e.i - start}` : null} aria-hidden="true">
-						{#each (e.parts ?? []).map( (p) => block( p, { flat: e.flat, skip: (k) => k === e.skip } ) ) as part, k (k)}
-							<path class="draw" d={part.d} pathLength="1" />
-							{#each part.dots as [x, y], j (j)}
+							<polygon class="hit" points={b.top.map((p) => p.join(',')).join(' ')} />
+							<polygon class="face" points={b.top.map((p) => p.join(',')).join(' ')} />
+							<path class="draw" d={b.d} pathLength="1" />
+							{#each b.dots as [x, y], k (k)}
 								<circle class="dot" cx={x} cy={y} r="1.5" />
 							{/each}
-						{/each}
-					</g>
-				{:else if e.type === 'sagrada-familia'}
-					<g class="el" class:enter style={enter ? `--i:${e.i - start}` : null} aria-hidden="true">
-						{#each e.towers ?? [] as tower, j (j)}
-							<g class="tower" style="--j:{j}">
-								{#each tower.shapes as d, k (k)}
-									<path class="solid" {d} />
-								{/each}
-								{#each tower.lines as [a, z], k (k)}
-									<line x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} />
-								{/each}
-								{#each tower.rings as [rcx, rcy, rx, ry], k (k)}
-									<ellipse cx={rcx} cy={rcy} {rx} {ry} />
-								{/each}
-								{#each tower.dots as [dx, dy], k (k)}
-									<circle cx={dx} cy={dy} r="1.2" />
-								{/each}
-								{#each tower.pins as [dx, dy], k (k)}
-									<circle cx={dx} cy={dy} r="0.8" />
-								{/each}
+							<!-- The icon only has room from 640 px up; the name is the HTML
+						     label laid over the drawing below. -->
+							<g class="content icon" transform="translate({cx - 5} {cy - 11})">
+								<MissionIcon symbol={mission.symbol} size={10} />
 							</g>
-						{/each}
-					</g>
+							{#if s !== 'open'}
+								<g class="content" transform="translate({mx - MARK / 2} {my - MARK / 2})">
+									<StateMark state={s} size={MARK} />
+								</g>
+							{/if}
+						</g>
+					{:else if e.type === 'casella' || e.type === 'altre'}
+						<g
+							class="el"
+							class:enter
+							style={enter ? `--i:${e.i - start}` : null}
+							aria-hidden="true"
+						>
+							{#each (e.parts ?? []).map( (p) => block( p, { flat: e.flat, skip: (k) => k === e.skip } ) ) as part, k (k)}
+								<path class="draw" d={part.d} pathLength="1" />
+								{#each part.dots as [x, y], j (j)}
+									<circle class="dot" cx={x} cy={y} r="1.5" />
+								{/each}
+							{/each}
+						</g>
+					{:else if e.type === 'sagrada-familia'}
+						<g
+							class="el"
+							class:enter
+							style={enter ? `--i:${e.i - start}` : null}
+							aria-hidden="true"
+						>
+							{#each e.towers ?? [] as tower, j (j)}
+								<g class="tower" style="--j:{j}">
+									{#each tower.shapes as d, k (k)}
+										<path class="solid" {d} />
+									{/each}
+									{#each tower.lines as [a, z], k (k)}
+										<line x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} />
+									{/each}
+									{#each tower.rings as [rcx, rcy, rx, ry], k (k)}
+										<ellipse cx={rcx} cy={rcy} {rx} {ry} />
+									{/each}
+									{#each tower.dots as [dx, dy], k (k)}
+										<circle cx={dx} cy={dy} r="1.2" />
+									{/each}
+									{#each tower.pins as [dx, dy], k (k)}
+										<circle cx={dx} cy={dy} r="0.8" />
+									{/each}
+								</g>
+							{/each}
+						</g>
+					{:else}
+						<!-- The Diagonal: the wall of the upper piece, drawn on its own. -->
+						<g
+							class="el"
+							class:enter
+							style={enter ? `--i:${e.i - start}` : null}
+							aria-hidden="true"
+						>
+							<path class="draw" d={e.d} pathLength="1" />
+							{#each e.dots ?? [] as [x, y], k (k)}
+								<circle class="dot" cx={x} cy={y} r="1.5" />
+							{/each}
+						</g>
+					{/if}
 				{:else}
-					<!-- The Diagonal: the wall of the upper piece, drawn on its own. -->
-					<g class="el" class:enter style={enter ? `--i:${e.i - start}` : null} aria-hidden="true">
-						<path class="draw" d={e.d} pathLength="1" />
-						{#each e.dots ?? [] as [x, y], k (k)}
-							<circle class="dot" cx={x} cy={y} r="1.5" />
-						{/each}
-					</g>
-				{/if}
-			{:else}
-				<!-- Not reached yet: the outline of the route still ahead, faint and
+					<!-- Not reached yet: the outline of the route still ahead, faint and
 				     dashed, so the card reads as a map in progress rather than a
 				     drawing with a hole in it. No code or icon: what is ahead stays a
 				     surprise until the clock reaches it and it draws itself in. -->
-				<g class="ghost" aria-hidden="true">
-					{#if e.type === 'sagrada-familia'}
-						{#each e.towers ?? [] as tower, j (j)}
-							{#each tower.shapes as d, k (`${j}-${k}`)}
-								<path {d} />
+					<g class="ghost" aria-hidden="true">
+						{#if e.type === 'sagrada-familia'}
+							{#each e.towers ?? [] as tower, j (j)}
+								{#each tower.shapes as d, k (`${j}-${k}`)}
+									<path {d} />
+								{/each}
 							{/each}
-						{/each}
-					{:else if e.d}
-						<path d={e.d} />
-					{:else}
-						{#each e.parts ?? [] as part, k (k)}
-							<path d={block(part, { flat: true }).d} />
-						{/each}
-					{/if}
-				</g>
-			{/if}
-		{/each}
-	</svg>
+						{:else if e.d}
+							<path d={e.d} />
+						{:else}
+							{#each e.parts ?? [] as part, k (k)}
+								<path d={block(part, { flat: true }).d} />
+							{/each}
+						{/if}
+					</g>
+				{/if}
+			{/each}
+		</svg>
+
+		<!-- Names, not codes: the tile's accessible name already says both. -->
+		<div aria-hidden="true">
+			{#each tiles as t (t.mission.id)}
+				{@const s = statusOf.get(t.mission.id) ?? 'scheduled'}
+				<span
+					class="label {s}"
+					class:first={t.row === 0}
+					class:selected={selectedId === t.mission.id}
+					style="left: {t.left}%; --top: {t.top}%; --below: {t.below}%"
+				>
+					{m.items[t.mission.id].short}
+				</span>
+			{/each}
+		</div>
+	</div>
 </div>
 
 <style>
@@ -252,13 +342,56 @@
 		fill: white;
 		stroke: none;
 	}
-	.code {
-		font-family: var(--font-mono);
-		font-size: 7px;
+	@media (max-width: 639.98px) {
+		.icon {
+			display: none;
+		}
+	}
+
+	/* The tile names, at a type size of their own rather than the drawing's. */
+	.label {
+		position: absolute;
+		top: var(--top);
+		translate: -50% -50%;
+		font-family: var(--font-display);
+		font-size: 0.6875rem;
 		font-weight: 500;
-		fill: var(--ink);
-		text-anchor: middle;
+		line-height: 1;
+		white-space: nowrap;
 		pointer-events: none;
+		/* graphite/75, not slate: slate is 3.4:1 on the hover and selection blue. */
+		color: color-mix(in srgb, var(--color-graphite) 75%, white);
+		/* A halo in the tile's own colour, as maps do: where a tower of the
+		   Sagrada Família crosses a name (Check-in, at 360 px), the name wins. */
+		--halo: white;
+		-webkit-text-stroke: 3px var(--halo);
+		paint-order: stroke fill;
+	}
+	/* The back row is the narrowest: Check-in has to fit ~44 px. */
+	.label.first {
+		font-size: 0.65625rem;
+	}
+	@media (min-width: 640px) {
+		.label,
+		.label.first {
+			top: var(--below);
+			font-size: 0.75rem;
+		}
+	}
+	.label.open {
+		font-weight: 600;
+		color: var(--color-graphite);
+	}
+	.label.done {
+		color: var(--color-success);
+		--halo: color-mix(in srgb, var(--color-success) 14%, white);
+	}
+	.label.inactive {
+		color: var(--color-danger);
+	}
+	.label.selected {
+		color: var(--color-night);
+		--halo: var(--color-sky-300);
 	}
 
 	.mission.done {
@@ -291,8 +424,7 @@
 	.mission.inactive path {
 		stroke: var(--color-danger);
 	}
-	.mission.inactive circle,
-	.mission.inactive .code {
+	.mission.inactive circle {
 		fill: var(--color-danger);
 	}
 
