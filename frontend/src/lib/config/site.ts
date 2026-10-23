@@ -105,6 +105,14 @@ export const TICKETS_ENABLED = TICKETS_MODE !== 'off';
 export const PITCH_ROUNDS_MOCK = env.PUBLIC_PITCH_ROUNDS_ENABLED === 'true';
 
 /**
+ * Whether the landing's schedule plate shows Sunday's programme
+ * (config/program.ts), from `PUBLIC_SCHEDULE_ENABLED`, fixed when the site is
+ * built. Off unless `true`: off, the plate says the programme is on its way, as
+ * before. `main` is production, so it is switched on there on purpose.
+ */
+export const SCHEDULE_PUBLISHED = env.PUBLIC_SCHEDULE_ENABLED === 'true';
+
+/**
  * The public address of this deployment, from `PUBLIC_APP_URL`, without a
  * trailing slash. Empty in a development setup that does not state one; the
  * things that cannot work without it — robots.txt, the sitemap — say so.
