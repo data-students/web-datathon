@@ -1,13 +1,14 @@
 <script lang="ts">
 	/**
-	 * How far along the route somebody is: the count, the rank it earns, and how
-	 * many more the next rank takes. The bar repeats the count for the eye; the
-	 * sentence beside it is what a screen reader gets.
+	 * How far along the route somebody is: the count, the level it earns, how
+	 * many more the next level takes, and the one prize that level is worth.
+	 * The bar repeats the count for the eye; the sentence beside it is what a
+	 * screen reader gets.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { rank, TIERS } from '$lib/missions/missions';
+	import { rank, TIERS, type Tier } from '$lib/missions/missions';
 
-	let { done, total, specialClaimed }: { done: number; total: number; specialClaimed: boolean } =
+	let { done, total, prize }: { done: number; total: number; prize: { tier: Tier | null } | null } =
 		$props();
 
 	const p = $derived(locale.t.portal.missions.progress);
@@ -35,9 +36,14 @@
 		<div class="h-full rounded-full bg-teal-700" style="width: {percent}%"></div>
 	</div>
 
-	{#if done >= total}
-		<p class="measure text-graphite">{specialClaimed ? p.specialClaimed : p.specialPending}</p>
-	{:else if next}
-		<p class="text-[0.9375rem] text-slate">{p.nextTier(next[0] - done, tiers[next[1]])}</p>
+	{#if prize}
+		<p class="measure text-graphite">
+			{p.prizeClaimed(prize.tier ? tiers[prize.tier] : '')}
+		</p>
+	{:else}
+		{#if next}
+			<p class="text-[0.9375rem] text-slate">{p.nextTier(next[0] - done, tiers[next[1]])}</p>
+		{/if}
+		<p class="measure text-pretty text-graphite">{p.prizeRule}</p>
 	{/if}
 </div>

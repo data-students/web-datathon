@@ -11,13 +11,47 @@ import "time"
 // is a change to both, and missions_rules_test.go repeats the frontend's cases
 // to catch them drifting.
 
-// missionSpecial is the whole-route prize. It is only ever claimed, never done.
-const missionSpecial = "special"
+// missionPrize is the one prize somebody collects at the end, recorded as a
+// row of its own in mission_scans (so its unique index allows one each), and
+// the mission_settings row that opens and closes the prize stand.
+const missionPrize = "prize"
 
 const (
 	scanVisit = "visit"
-	scanClaim = "claim"
+	scanPrize = "prize"
 )
+
+// missionTiers runs highest first: the first threshold met is the level.
+// Mirrors TIERS in missions.ts.
+var missionTiers = []struct {
+	Min  int
+	Tier string
+}{
+	{10, "master"},
+	{7, "runner"},
+	{4, "explorer"},
+}
+
+// missionTier is the level a number of missions done earns, or "" for none.
+func missionTier(done int) string {
+	for _, t := range missionTiers {
+		if done >= t.Min {
+			return t.Tier
+		}
+	}
+	return ""
+}
+
+// doneCount counts only the missions in the catalogue.
+func doneCount(done map[string]bool) int {
+	n := 0
+	for _, m := range missionCatalog {
+		if done[m.ID] {
+			n++
+		}
+	}
+	return n
+}
 
 type missionDef struct {
 	ID string
@@ -116,30 +150,9 @@ func missionStatus(m missionState, done map[string]bool, now time.Time) string {
 	return "open"
 }
 
-// decideScan is what a staff scan should do. The outcomes are the ones the
-// scanner screen knows: recorded, already, scheduled, inactive for a visit;
-// claimed, already-claimed, not-earned for a prize.
-func decideScan(missions []missionState, done, claimed map[string]bool, target, mode string, now time.Time) string {
-	if mode == scanClaim {
-		earned := done[target]
-		if target == missionSpecial {
-			earned = true
-			for _, m := range missions {
-				if !done[m.ID] {
-					earned = false
-					break
-				}
-			}
-		}
-		if !earned {
-			return "not-earned"
-		}
-		if claimed[target] {
-			return "already-claimed"
-		}
-		return "claimed"
-	}
-
+// decideScan is what a staff scan should do with a visit: recorded, already,
+// scheduled or inactive.
+func decideScan(missions []missionState, done map[string]bool, target string, now time.Time) string {
 	for _, m := range missions {
 		if m.ID != target {
 			continue
@@ -157,24 +170,35 @@ func decideScan(missions []missionState, done, claimed map[string]bool, target, 
 	return "inactive"
 }
 
-// unclaimedPrizes is what somebody has earned and not yet collected, in route
-// order, the whole-route prize last. The scanner shows it after a visit, so
-// whoever is at the door can send them to the prize table. Mirrors unclaimed()
-// in missions.ts.
-func unclaimedPrizes(done, claimed map[string]bool) []string {
-	owed := []string{}
-	all := true
-	for _, m := range missionCatalog {
-		if !done[m.ID] {
-			all = false
-			continue
-		}
-		if !claimed[m.ID] {
-			owed = append(owed, m.ID)
-		}
+// prizeStandOpen: staff's override wins; on auto the stand opens at its saved
+// time or, with none, when the closing ceremony starts — the prize is only
+// collected at the end. Mirrors standOpen in missions.ts.
+func prizeStandOpen(setting missionSetting, ceremony, now time.Time) bool {
+	switch setting.Override {
+	case "active":
+		return true
+	case "inactive":
+		return false
 	}
-	if all && !claimed[missionSpecial] {
-		owed = append(owed, missionSpecial)
+	at := ceremony
+	if !setting.ScheduledAt.IsZero() {
+		at = setting.ScheduledAt
 	}
-	return owed
+	return !now.Before(at)
+}
+
+// decidePrize is what a scan at the prize stand should do: already-claimed,
+// closed, not-earned or claimed. Already comes first, so whoever is at the
+// stand knows even when it is shut.
+func decidePrize(done int, claimed, open bool) string {
+	switch {
+	case claimed:
+		return "already-claimed"
+	case !open:
+		return "closed"
+	case missionTier(done) == "":
+		return "not-earned"
+	default:
+		return "claimed"
+	}
 }

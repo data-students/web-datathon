@@ -102,8 +102,21 @@ r = await scanVr(holderToken);
 check('VR door after force_on -> recorded', r.outcome === 'recorded', j(r));
 r = await call('GET', '/api/tickets/vr/me', undefined, holderToken);
 check('ticket now checked in', r.json.ticket.status === 'checked_in', j(r.json.ticket));
-r = await scanVr(holderToken, 'claim');
-check('VR prize claim never goes through the gate', r.outcome === 'claimed', j(r));
+const scanStand = async (token) =>
+	(await call('POST', `/api/missions/scan/${encodeURIComponent(await qr(token))}`, { mission: 'prize', mode: 'prize' }, staff)).json;
+r = await scanStand(holderToken);
+check('prize stand shut until the ceremony -> closed', r.outcome === 'closed' && r.done === 2, j(r));
+await call('POST', '/api/collections/mission_settings/records', { mission: 'prize', active_override: 'active' }, staff);
+r = await scanStand(holderToken);
+check('stand open, 2 missions -> not-earned, no gate', r.outcome === 'not-earned' && r.tier === '', j(r));
+for (const mission of ['checkin', 'github']) {
+	await call('POST', '/api/collections/mission_settings/records', { mission, active_override: 'active' }, staff);
+	await call('POST', `/api/missions/scan/${encodeURIComponent(await qr(holderToken))}`, { mission, mode: 'visit' }, staff);
+}
+r = await scanStand(holderToken);
+check('4 missions -> claimed as Data Explorer', r.outcome === 'claimed' && r.tier === 'explorer' && r.done === 4, j(r));
+r = await scanStand(holderToken);
+check('a second prize -> already-claimed, for the level given', r.outcome === 'already-claimed' && r.tier === 'explorer', j(r));
 
 r = await call('POST', '/api/tickets/vr/slots/generate', { start: iso(start), end: iso(start + q), minutes: 15, capacity: 16 }, staff);
 check('redraw with tickets -> tickets-exist', r.status === 409 && r.json.code === 'tickets-exist', j(r));

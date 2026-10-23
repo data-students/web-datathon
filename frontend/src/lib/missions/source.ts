@@ -20,21 +20,25 @@ import type { VrGateOutcome } from '$lib/tickets/vr';
 import { MissionSettingsActiveOverrideOptions as Override } from '$lib/utils/pocketbase-types';
 import {
 	MISSION_IDS,
-	SPECIAL,
+	PRIZE,
+	decidePrize,
 	decideScan,
-	unclaimed,
+	doneCount,
+	rank,
+	standOpen,
 	withSettings,
 	type MissionId,
 	type MissionSetting,
 	type ScanMode,
-	type ScanOutcome
+	type ScanOutcome,
+	type Tier
 } from './missions';
 
 export interface MissionProgress {
-	/** Mission ids done, plus `special` once the whole-route prize is recorded. */
+	/** Mission ids done, only those in the programme. */
 	done: string[];
-	/** Ids whose prize has been handed over. */
-	claimed: string[];
+	/** The prize collected, with the level it was given for; null until then. */
+	prize: { tier: Tier | null } | null;
 }
 
 export interface MissionsSource {
@@ -54,15 +58,18 @@ export interface ScanResult {
 	outcome: ScanOutcome | 'invalid' | Exclude<VrGateOutcome, 'ok'>;
 	/** Who was scanned, for the person on the door to read back. */
 	who: string;
-	/** After a visit: prizes earned and not collected yet, in route order. */
-	unclaimed?: (MissionId | typeof SPECIAL)[];
+	/** Missions done, and their level: at the stand, the prize to hand over. */
+	done?: number;
+	tier?: Tier | '';
 }
 
 export interface MissionsOverview {
 	/** Participants with at least one mission recorded. */
 	players: number;
-	perMission: Record<MissionId, { done: number; claimed: number }>;
-	specialClaimed: number;
+	perMission: Record<MissionId, { done: number }>;
+	/** People at each level now, and prizes given by the level given for. */
+	reached: Record<Tier, number>;
+	given: Record<Tier, number>;
 }
 
 export interface MissionsAdminSource {
@@ -70,7 +77,7 @@ export interface MissionsAdminSource {
 	settings(): Promise<MissionSetting[]>;
 	saveSetting(setting: MissionSetting): Promise<void>;
 	/** `token` is what the participant's entry QR encodes. */
-	scan(token: string, target: MissionId | typeof SPECIAL, mode: ScanMode): Promise<ScanResult>;
+	scan(token: string, target: MissionId | typeof PRIZE, mode: ScanMode): Promise<ScanResult>;
 	overview(): Promise<MissionsOverview>;
 }
 
@@ -83,7 +90,7 @@ export interface MissionsAdminSource {
 let mockSettings: MissionSetting[] = [
 	{ mission: 'xerrada1', scheduledAt: null, activeOverride: true }
 ];
-const mockPlayers = new Map<string, { done: Set<string>; claimed: Set<string> }>();
+const mockPlayers = new Map<string, { done: Set<string>; prize: Tier | null | undefined }>();
 
 /**
  * The participant id inside an entry QR, without checking its signature.
@@ -106,8 +113,8 @@ function readUnverified(token: string): string | null {
 }
 
 /**
- * Two missions done and one prize collected, the next talk opened by hand
- * and the rest still ahead: enough to see every state the map draws.
+ * Two missions done, the next talk opened by hand and the rest still ahead:
+ * enough to see every state the map draws.
  */
 export const mockSource: MissionsSource = {
 	mock: true,
@@ -115,7 +122,7 @@ export const mockSource: MissionsSource = {
 		// Rehearsing tickets too, the first talk is done as well (the VR turn
 		// itself is in lib/tickets/mock.ts).
 		const done = ['checkin', 'github', ...(TICKETS_MODE === 'mock' ? ['xerrada1'] : [])];
-		return { done, claimed: ['checkin'] };
+		return { done, prize: null };
 	},
 	async settings() {
 		return mockSettings.map((s) => ({ ...s }));
@@ -140,37 +147,50 @@ export const mockAdminSource: MissionsAdminSource = {
 		const uid = readUnverified(token);
 		if (!uid) return { outcome: 'invalid', who: '' };
 
-		const player = mockPlayers.get(uid) ?? { done: new Set<string>(), claimed: new Set<string>() };
+		const player = mockPlayers.get(uid) ?? { done: new Set<string>(), prize: undefined };
+		mockPlayers.set(uid, player);
+		const reply = () => ({
+			who: uid,
+			done: doneCount(player.done),
+			tier: rank(doneCount(player.done)) ?? ('' as const)
+		});
+
+		if (mode === 'prize' || target === PRIZE) {
+			const claimed = player.prize !== undefined;
+			const outcome = decidePrize(doneCount(player.done), claimed, standOpen(mockSettings));
+			if (outcome === 'claimed') player.prize = rank(doneCount(player.done));
+			return { outcome, ...reply(), ...(claimed ? { tier: player.prize ?? ('' as const) } : {}) };
+		}
+
 		// With Turns rehearsing too, the VR door checks the turn before the
-		// mission rules, as the server will. Prizes never go through it.
-		const vrDoor = target === 'vr' && mode === 'visit' ? ticketsRehearsal : null;
+		// mission rules, as the server will.
+		const vrDoor = target === 'vr' ? ticketsRehearsal : null;
 		if (vrDoor && !player.done.has('vr')) {
 			const gate = vrDoor.vrGate(uid);
 			if (gate !== 'ok') return { outcome: gate, who: uid };
 		}
-		const outcome = decideScan(withSettings(mockSettings), player, target, mode);
-
-		if (outcome === 'recorded') vrDoor?.checkInVr(uid);
-		if (outcome === 'recorded') player.done.add(target);
-		if (outcome === 'claimed') player.claimed.add(target);
-		if (player.done.size) mockPlayers.set(uid, player);
-
-		const visited = outcome === 'recorded' || outcome === 'already';
-		return { outcome, who: uid, ...(visited ? { unclaimed: unclaimed(player) } : {}) };
+		const outcome = decideScan(withSettings(mockSettings), player.done, target);
+		if (outcome === 'recorded') {
+			vrDoor?.checkInVr(uid);
+			player.done.add(target);
+		}
+		return { outcome, ...reply() };
 	},
 	async overview() {
 		const perMission = Object.fromEntries(
-			MISSION_IDS.map((id) => [id, { done: 0, claimed: 0 }])
+			MISSION_IDS.map((id) => [id, { done: 0 }])
 		) as MissionsOverview['perMission'];
-		let specialClaimed = 0;
-		for (const { done, claimed } of mockPlayers.values()) {
-			for (const id of MISSION_IDS) {
-				if (done.has(id)) perMission[id].done += 1;
-				if (claimed.has(id)) perMission[id].claimed += 1;
-			}
-			if (claimed.has(SPECIAL)) specialClaimed += 1;
+		const reached = { explorer: 0, runner: 0, master: 0 };
+		const given = { explorer: 0, runner: 0, master: 0 };
+		let players = 0;
+		for (const { done, prize } of mockPlayers.values()) {
+			if (done.size) players += 1;
+			for (const id of MISSION_IDS) if (done.has(id)) perMission[id].done += 1;
+			const tier = rank(doneCount(done));
+			if (tier) reached[tier] += 1;
+			if (prize) given[prize] += 1;
 		}
-		return { players: mockPlayers.size, perMission, specialClaimed };
+		return { players, perMission, reached, given };
 	}
 };
 
@@ -191,9 +211,11 @@ const signedInId = () => {
 async function liveSettings(): Promise<MissionSetting[]> {
 	const rows = await pb.collection('mission_settings').getFullList();
 	return rows
-		.filter((row) => (MISSION_IDS as readonly string[]).includes(row.mission))
+		.filter(
+			(row) => row.mission === PRIZE || (MISSION_IDS as readonly string[]).includes(row.mission)
+		)
 		.map((row) => ({
-			mission: row.mission as MissionId,
+			mission: row.mission as MissionId | typeof PRIZE,
 			scheduledAt: isoOrNull(row.scheduled_at),
 			activeOverride:
 				row.active_override === Override.active
@@ -212,13 +234,15 @@ export const pocketbaseSource: MissionsSource = {
 		const rows = await pb
 			.collection('mission_scans')
 			.getFullList({ filter: pb.filter('uid = {:uid}', { uid: signedInId() }) });
+		// A row for a mission since dropped from the catalogue (challenges) is
+		// kept in the database, but is no longer progress.
+		const missions = rows.filter((row) => (MISSION_IDS as readonly string[]).includes(row.mission));
+		const prize = rows.find((row) => row.mission === PRIZE);
+		// The level it was given for: what was done by the time it was collected.
+		const atPrize = prize ? missions.filter((row) => row.created <= prize.created).length : 0;
 		return {
-			// A row for a mission since dropped from the catalogue (challenges) is
-			// kept in the database, but is no longer progress.
-			done: rows
-				.map((row) => row.mission)
-				.filter((id) => id === SPECIAL || (MISSION_IDS as readonly string[]).includes(id)),
-			claimed: rows.filter((row) => row.claimed_at).map((row) => row.mission)
+			done: missions.map((row) => row.mission),
+			prize: prize ? { tier: rank(atPrize) } : null
 		};
 	},
 	settings: liveSettings,

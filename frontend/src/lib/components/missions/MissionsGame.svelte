@@ -13,7 +13,7 @@
 	import { tick } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
 	import {
-		SPECIAL,
+		doneCount,
 		status,
 		withSettings,
 		type MissionId,
@@ -100,8 +100,7 @@
 	});
 
 	const missions = $derived(withSettings(settings));
-	const done = $derived(new Set((progress?.done ?? []).filter((id) => id !== SPECIAL)));
-	const claimed = $derived(new Set(progress?.claimed ?? []));
+	const done = $derived(new Set(progress?.done ?? []));
 	const statusOf = (id: MissionId): MissionStatus =>
 		status(missions.find((x) => x.id === id) ?? missions[0], done, now);
 
@@ -156,11 +155,7 @@
 	<p class="text-graphite" role="status">{t.portal.common.loading}</p>
 {:else}
 	<Card title={m.progress.title}>
-		<MissionProgress
-			done={done.size}
-			total={missions.length}
-			specialClaimed={claimed.has(SPECIAL)}
-		/>
+		<MissionProgress done={doneCount(done)} total={missions.length} prize={progress.prize} />
 
 		<div class="mt-8 border-t border-black/8 pt-6">
 			<label class="flex items-start gap-3 text-graphite">
@@ -217,6 +212,6 @@
 				{m.detail.kicker(selected.code)} · {m.status[selectedState]}
 			</span>
 		{/snippet}
-		<MissionDetail mission={selected} state={selectedState} claimed={claimed.has(selected.id)} />
+		<MissionDetail mission={selected} state={selectedState} />
 	</Card>
 {/if}

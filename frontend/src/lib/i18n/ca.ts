@@ -677,11 +677,11 @@ export const ca = {
 			progress: {
 				title: 'El teu progrés',
 				count: (done: number, total: number) => `${done} de ${total} fetes`,
-				noTier: 'Encara sense rang',
+				noTier: 'Encara sense nivell',
 				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
-				specialPending:
-					'Has fet tota la ruta! Passa per recepció amb el teu QR i recull el premi especial.',
-				specialClaimed: 'Has fet tota la ruta i ja tens el premi especial.'
+				prizeRule:
+					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
+				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`
 			},
 			mapTitle: "L'Eixample",
 			map: "Mapa de missions de l'Eixample",
@@ -690,9 +690,7 @@ export const ca = {
 			detail: {
 				kicker: (code: string) => `Missió ${code}`,
 				what: 'Què has de fer',
-				prize: 'Premi',
-				done: 'Feta! Passa per recepció amb el teu QR per recollir el premi.',
-				claimed: 'Feta, i el premi ja és teu.',
+				done: 'Feta! Compta per al teu nivell.',
 				open: "Ja hi pots anar. Ensenya el teu QR a l'organització.",
 				scheduled: (day: string, time: string) =>
 					`S'obre ${day} a les ${time} (hora de Barcelona).`,
@@ -702,56 +700,45 @@ export const ca = {
 			items: {
 				checkin: {
 					name: 'Check-in',
-					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació.",
-					prize: 'Sticker de benvinguda'
+					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació."
 				},
 				github: {
 					name: 'GitHub 101',
-					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.',
-					prize: "Marxandatge d'edicions anteriors"
+					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.'
 				},
 				xerrada1: {
 					name: 'Xerrada 1',
-					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori.",
-					prize: 'Sticker exclusiu de la xerrada'
+					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori."
 				},
 				xerrada2: {
 					name: 'Xerrada 2',
-					desc: 'Xerrada sobre machine learning i models generatius.',
-					prize: 'Pack bonus de marxandatge'
+					desc: 'Xerrada sobre machine learning i models generatius.'
 				},
 				vr: {
 					name: 'VR Experience',
-					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.',
-					prize: 'Passi de cua ràpida per a les activitats'
+					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.'
 				},
 				wikirace: {
 					name: 'Wikirace',
-					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles.",
-					prize: 'Marxandatge Datathon'
+					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles."
 				},
 				snack: {
 					name: 'Ressopó nocturn',
-					desc: 'Carrega piles amb el ressopó de mitjanit a la zona de menjador.',
-					prize: 'Snack extra de mitjanit'
+					desc: 'Carrega piles amb el ressopó de mitjanit a la zona de menjador.'
 				},
 				karaoke: {
 					name: 'Karaoke',
-					desc: 'Canta sol o amb el teu equip per desconnectar una estona.',
-					prize: "Sticker d'honor de cantant"
+					desc: 'Canta sol o amb el teu equip per desconnectar una estona.'
 				},
 				presentacions: {
 					name: 'Presentació final',
-					desc: "Presenta el projecte del teu equip davant del jurat. Quan us toqui, ensenya el teu QR a l'organització.",
-					prize: 'Pack de stickers Datathon'
+					desc: "Presenta el projecte del teu equip davant del jurat. Quan us toqui, ensenya el teu QR a l'organització."
 				},
 				ceremonia: {
 					name: 'Cerimònia final',
-					desc: 'Anunci dels equips guanyadors i entrega dels premis de la Datathon.',
-					prize: 'Premi de cloenda'
+					desc: 'Anunci dels equips guanyadors i entrega dels premis de la Datathon.'
 				}
 			},
-			specialPrize: 'Premi especial per completar tota la ruta',
 			bonus: 'Bonus',
 			status: {
 				done: 'Feta',
@@ -775,7 +762,7 @@ export const ca = {
 				request: 'Demana torn',
 				slot: (day: string, from: string, to: string) => `${day}, de ${from} a ${to}`,
 				window: (from: string, until: string) => `El teu QR val per a la VR de ${from} a ${until}.`,
-				prizes: 'Això només afecta la VR: els premis els reculls quan vulguis.',
+				prizes: 'Això només afecta la VR: compta per al teu nivell com qualsevol altra missió.',
 				inMinutes: (n: number) =>
 					n <= 1 ? "Comença d'aquí a un minut." : `Comença d'aquí a ${n} minuts.`,
 				inHours: (h: number, min: number) => `Comença d'aquí a ${h} h ${min} min.`,

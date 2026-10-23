@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import {
 	MISSIONS,
 	MISSION_IDS,
-	SPECIAL,
+	PRIZE,
+	decidePrize,
 	decideScan,
+	doneCount,
 	rank,
+	standOpen,
 	status,
-	unclaimed,
 	withSettings
 } from './missions';
 import { parseMadridDateTime, toMadridDateTimeInput } from './time';
@@ -67,13 +69,17 @@ test('settings move a mission and override it; missing settings keep the default
 	assert.equal(states.find((m) => m.id === 'vr')?.activeOverride, null);
 });
 
-test('rank thresholds', () => {
+test('levels: 4 Data Explorer, 7 Data Runner, 10 Data Master', () => {
 	assert.equal(rank(0), null);
-	assert.equal(rank(2), null);
-	assert.equal(rank(3), 'explorer');
-	assert.equal(rank(5), 'runner');
-	assert.equal(rank(7), 'master');
+	assert.equal(rank(3), null);
+	assert.equal(rank(4), 'explorer');
+	assert.equal(rank(6), 'explorer');
+	assert.equal(rank(7), 'runner');
+	assert.equal(rank(9), 'runner');
 	assert.equal(rank(10), 'master');
+	assert.equal(rank(MISSION_IDS.length), 'master', 'every mission done is the top level');
+	// Only the programme counts: an old row for a dropped mission does not.
+	assert.equal(doneCount(new Set(['checkin', 'github', 'challenges', PRIZE])), 2);
 });
 
 test('Barcelona time round-trips, including across the October clock change', () => {
@@ -89,53 +95,45 @@ test('Barcelona time round-trips, including across the October clock change', ()
 
 test('a visit is recorded whenever the mission is open, whatever came before', () => {
 	const missions = withSettings([]);
-	const fresh = { done: new Set<string>(), claimed: new Set<string>() };
+	const fresh = new Set<string>();
 	const early = at('2026-11-14T08:00:00+01:00');
 	const later = at('2026-11-14T11:15:00+01:00');
 
-	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', early), 'scheduled');
-	assert.equal(decideScan(missions, fresh, 'checkin', 'visit', later), 'recorded');
-	assert.equal(decideScan(missions, fresh, 'github', 'visit', later), 'recorded');
-	assert.equal(decideScan(missions, fresh, 'karaoke', 'visit', later), 'scheduled');
-	assert.equal(
-		decideScan(missions, { ...fresh, done: new Set(['checkin']) }, 'checkin', 'visit', later),
-		'already'
-	);
+	assert.equal(decideScan(missions, fresh, 'checkin', early), 'scheduled');
+	assert.equal(decideScan(missions, fresh, 'checkin', later), 'recorded');
+	assert.equal(decideScan(missions, fresh, 'github', later), 'recorded');
+	assert.equal(decideScan(missions, fresh, 'karaoke', later), 'scheduled');
+	assert.equal(decideScan(missions, new Set(['checkin']), 'checkin', later), 'already');
 	const paused = withSettings([{ mission: 'github', scheduledAt: null, activeOverride: false }]);
+	assert.equal(decideScan(paused, new Set(['checkin']), 'github', later), 'inactive');
+});
+
+test('the prize stand opens at the closing ceremony unless staff say otherwise', () => {
+	const ceremony = Date.parse(MISSIONS.find((m) => m.id === 'ceremonia')!.scheduledAt);
+	const before = new Date(ceremony - 60_000);
+	const after = new Date(ceremony + 60_000);
+	const stand = (activeOverride: boolean | null, scheduledAt: string | null = null) => [
+		{ mission: PRIZE, scheduledAt, activeOverride } as const
+	];
+
+	assert.equal(standOpen([], before), false);
+	assert.equal(standOpen([], after), true);
+	assert.equal(standOpen(stand(true), before), true);
+	assert.equal(standOpen(stand(false), after), false);
+	assert.equal(standOpen(stand(null, new Date(ceremony - 3_600_000).toISOString()), before), true);
+	// Moving the ceremony moves the stand with it.
+	const later = new Date(ceremony + 3_600_000).toISOString();
 	assert.equal(
-		decideScan(paused, { ...fresh, done: new Set(['checkin']) }, 'github', 'visit', later),
-		'inactive'
+		standOpen([{ mission: 'ceremonia', scheduledAt: later, activeOverride: null }], after),
+		false
 	);
 });
 
-test('a prize is handed over once, and only once the mission is done', () => {
-	const missions = withSettings([]);
-	const did = (ids: string[], claimed: string[] = []) => ({
-		done: new Set(ids),
-		claimed: new Set(claimed)
-	});
-
-	assert.equal(decideScan(missions, did([]), 'checkin', 'claim'), 'not-earned');
-	// The activities app answered this first claim with "already handed over".
-	assert.equal(decideScan(missions, did(['checkin']), 'checkin', 'claim'), 'claimed');
-	assert.equal(
-		decideScan(missions, did(['checkin'], ['checkin']), 'checkin', 'claim'),
-		'already-claimed'
-	);
-
-	const all = MISSIONS.map((m) => m.id);
-	assert.equal(decideScan(missions, did(all.slice(0, -1)), SPECIAL, 'claim'), 'not-earned');
-	assert.equal(decideScan(missions, did(all), SPECIAL, 'claim'), 'claimed');
-	assert.equal(decideScan(missions, did(all, [SPECIAL]), SPECIAL, 'claim'), 'already-claimed');
-});
-
-test('unclaimed prizes come in route order, the whole-route prize last', () => {
-	const all = new Set<string>(MISSION_IDS);
-	assert.deepEqual(unclaimed({ done: new Set(), claimed: new Set() }), []);
-	assert.deepEqual(
-		unclaimed({ done: new Set(['github', 'checkin']), claimed: new Set(['checkin']) }),
-		['github']
-	);
-	assert.deepEqual(unclaimed({ done: all, claimed: all }), [SPECIAL]);
-	assert.deepEqual(unclaimed({ done: all, claimed: new Set([...all, SPECIAL]) }), []);
+test('one prize each, for the level reached, and only at an open stand', () => {
+	assert.equal(decidePrize(3, false, true), 'not-earned');
+	assert.equal(decidePrize(4, false, true), 'claimed');
+	assert.equal(decidePrize(10, false, true), 'claimed');
+	assert.equal(decidePrize(10, false, false), 'closed');
+	assert.equal(decidePrize(10, true, false), 'already-claimed');
+	assert.equal(decidePrize(10, true, true), 'already-claimed');
 });

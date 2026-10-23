@@ -599,11 +599,11 @@ export const en: Dictionary = {
 			progress: {
 				title: 'Your progress',
 				count: (done: number, total: number) => `${done} of ${total} done`,
-				noTier: 'No rank yet',
+				noTier: 'No level yet',
 				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
-				specialPending:
-					"You've done the whole route! Bring your QR to reception and collect the special prize.",
-				specialClaimed: "You've done the whole route and collected the special prize."
+				prizeRule:
+					'One prize, the one for your level. Collect it at the end, at the prize stand, with your QR.',
+				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`
 			},
 			mapTitle: 'The Eixample',
 			map: 'Eixample missions map',
@@ -613,9 +613,7 @@ export const en: Dictionary = {
 			detail: {
 				kicker: (code: string) => `Mission ${code}`,
 				what: 'What to do',
-				prize: 'Prize',
-				done: 'Done! Bring your QR to reception to collect your prize.',
-				claimed: 'Done, and the prize is yours.',
+				done: 'Done! It counts towards your level.',
 				open: "It's open. Show your QR to the organisers.",
 				scheduled: (day: string, time: string) => `Opens ${day} at ${time} (Barcelona time).`,
 				inactive: "It's paused right now. Check back later.",
@@ -624,56 +622,45 @@ export const en: Dictionary = {
 			items: {
 				checkin: {
 					name: 'Check-in',
-					desc: 'Check in when you arrive at the faculty and pick up your badge.',
-					prize: 'Welcome sticker'
+					desc: 'Check in when you arrive at the faculty and pick up your badge.'
 				},
 				github: {
 					name: 'GitHub 101',
-					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape.",
-					prize: 'Merch from past editions'
+					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape."
 				},
 				xerrada1: {
 					name: 'Talk 1',
-					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.',
-					prize: 'Exclusive talk sticker'
+					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.'
 				},
 				xerrada2: {
 					name: 'Talk 2',
-					desc: 'A talk on machine learning and generative models.',
-					prize: 'Bonus merch pack'
+					desc: 'A talk on machine learning and generative models.'
 				},
 				vr: {
 					name: 'VR Experience',
-					desc: 'Try the virtual reality headsets in the interactive area.',
-					prize: 'Fast-track pass for activities'
+					desc: 'Try the virtual reality headsets in the interactive area.'
 				},
 				wikirace: {
 					name: 'Wikirace',
-					desc: 'Get from one Wikipedia article to another in as few clicks as you can.',
-					prize: 'Datathon merch'
+					desc: 'Get from one Wikipedia article to another in as few clicks as you can.'
 				},
 				snack: {
 					name: 'Midnight snack',
-					desc: 'Recharge with the midnight snack in the dining area.',
-					prize: 'Extra midnight snack'
+					desc: 'Recharge with the midnight snack in the dining area.'
 				},
 				karaoke: {
 					name: 'Karaoke',
-					desc: 'Sing solo or with your team and switch off for a while.',
-					prize: 'Honorary singer sticker'
+					desc: 'Sing solo or with your team and switch off for a while.'
 				},
 				presentacions: {
 					name: 'Final presentation',
-					desc: "Present your team's project to the jury. When it's your turn, show your QR to the organisers.",
-					prize: 'Datathon sticker pack'
+					desc: "Present your team's project to the jury. When it's your turn, show your QR to the organisers."
 				},
 				ceremonia: {
 					name: 'Closing ceremony',
-					desc: 'The winning teams are announced and the Datathon prizes handed out.',
-					prize: 'Closing prize'
+					desc: 'The winning teams are announced and the Datathon prizes handed out.'
 				}
 			},
-			specialPrize: 'Special prize for completing the whole route',
 			bonus: 'Bonus',
 			status: {
 				done: 'Done',
@@ -698,7 +685,7 @@ export const en: Dictionary = {
 				slot: (day: string, from: string, to: string) => `${day}, ${from} to ${to}`,
 				window: (from: string, until: string) =>
 					`Your QR works for the VR from ${from} to ${until}.`,
-				prizes: 'This only applies to the VR: collect your prizes whenever you like.',
+				prizes: 'This only applies to the VR: it counts towards your level like any other mission.',
 				inMinutes: (n: number) => (n <= 1 ? 'Starts in a minute.' : `Starts in ${n} minutes.`),
 				inHours: (h: number, min: number) => `Starts in ${h} h ${min} min.`,
 				now: "It's your turn. Show your QR at the VR entrance.",

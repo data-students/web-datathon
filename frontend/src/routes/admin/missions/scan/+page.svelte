@@ -8,8 +8,9 @@
 	 * phone already set up cannot scan into the wrong mission by accident, and
 	 * the strip at the top says which one it is at all times.
 	 *
-	 * A result fills the screen in one colour and sounds: teal when something was
-	 * recorded, amber when it already had been, red when nothing happened.
+	 * A result fills the screen in one colour and sounds: green when something was
+	 * recorded, amber when it already had been, red when nothing happened. Under
+	 * the name, the missions done and the level: at the prize stand, the prize.
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -18,7 +19,8 @@
 	import { en } from '$lib/i18n/en';
 	import {
 		MISSION_IDS,
-		SPECIAL,
+		MISSIONS,
+		PRIZE,
 		withSettings,
 		type MissionId,
 		type MissionSetting,
@@ -33,17 +35,18 @@
 	/** How long a result holds the screen before the camera comes back. */
 	const HOLD_MS = 2600;
 
-	type Target = MissionId | typeof SPECIAL;
+	type Target = MissionId | typeof PRIZE;
 
 	const isTarget = (value: string | null): value is Target =>
-		value === SPECIAL || (MISSION_IDS as readonly string[]).includes(value ?? '');
+		value === PRIZE || (MISSION_IDS as readonly string[]).includes(value ?? '');
 	const isMode = (value: string | null): value is ScanMode =>
-		value === 'visit' || value === 'claim';
+		value === 'visit' || value === 'prize';
 
 	const rawTarget = page.url.searchParams.get('mission');
 	const rawMode = page.url.searchParams.get('mode');
+	// The stand only hands over prizes; a mission only records visits.
 	const valid =
-		isTarget(rawTarget) && isMode(rawMode) && !(rawTarget === SPECIAL && rawMode === 'visit');
+		isTarget(rawTarget) && isMode(rawMode) && (rawTarget === PRIZE) === (rawMode === 'prize');
 	const target: Target = valid ? (rawTarget as Target) : 'checkin';
 	const mode: ScanMode = valid ? (rawMode as ScanMode) : 'visit';
 
@@ -52,7 +55,8 @@
 		if (!valid) goto('/admin/missions', { replaceState: true });
 	});
 
-	const targetName = target === SPECIAL ? a.scan.special : en.portal.missions.items[target].name;
+	const targetName = target === PRIZE ? a.stand.title : en.portal.missions.items[target].name;
+	const tierNames = en.portal.missions.tiers;
 
 	let settings = $state<MissionSetting[]>([]);
 	onMount(async () => {
@@ -61,11 +65,9 @@
 
 	type Shown = Omit<ScanResult, 'outcome'> & { outcome: ScanResult['outcome'] | 'offline' };
 
-	/** The prizes still owed, by name, for the line under a visit. */
-	const owed = (r: Shown) =>
-		(r.unclaimed ?? [])
-			.map((id) => (id === SPECIAL ? a.scan.special : en.portal.missions.items[id].name))
-			.join(', ');
+	/** "7/10 · Data Runner": at the stand, the prize to hand over. */
+	const level = (r: Shown) =>
+		r.done === undefined ? '' : a.level(r.done, MISSIONS.length, r.tier ? tierNames[r.tier] : '');
 
 	let result = $state<Shown | null>(null);
 	let tally = $state(0);
@@ -134,10 +136,15 @@
 	});
 
 	const opensAt = $derived.by(() => {
-		if (target === SPECIAL) return '';
-		const mission = withSettings(settings).find((m) => m.id === target);
-		return mission
-			? new Date(mission.scheduledAt).toLocaleString('en-GB', {
+		const states = withSettings(settings);
+		// The stand opens at its own time or, with none, the ceremony's.
+		const at =
+			target === PRIZE
+				? (settings.find((s) => s.mission === PRIZE)?.scheduledAt ??
+					states.find((m) => m.id === 'ceremonia')?.scheduledAt)
+				: states.find((m) => m.id === target)?.scheduledAt;
+		return at
+			? new Date(at).toLocaleString('en-GB', {
 					timeZone: 'Europe/Madrid',
 					weekday: 'short',
 					hour: '2-digit',
@@ -170,7 +177,7 @@
 		<p class="flex min-w-0 flex-1 flex-col text-[0.9375rem] leading-snug">
 			<span class="font-medium">{targetName}</span>
 			<span class="text-[0.8125rem] text-white/70">
-				{mode === 'visit' ? a.scan.visit : a.scan.claim}
+				{mode === 'visit' ? a.scan.visit : a.scan.prize}
 			</span>
 		</p>
 		<p class="text-[0.875rem] text-white/80">
@@ -216,17 +223,19 @@
 							{whoLabel(result.who)}
 						</p>
 					{/if}
+					{#if level(result)}
+						<!-- At the stand this is the prize itself, so it is the size of the name. -->
+						<p
+							class="rounded-md bg-white/15 px-4 py-2 tabular-nums {mode === 'prize'
+								? 'text-[clamp(1.125rem,5vw,1.75rem)] font-medium'
+								: 'text-[1rem]'}"
+						>
+							{level(result)}
+						</p>
+					{/if}
 					{#if a.outcomeBody[result.outcome]}
 						<p class="max-w-[32ch] text-[1rem] leading-[1.4] text-white/85">
 							{a.outcomeBody[result.outcome].replace('{time}', opensAt)}
-						</p>
-					{/if}
-					<!-- A visit at a door that also hands out prizes: what they can collect. -->
-					{#if result.unclaimed?.length}
-						<p
-							class="mt-2 max-w-[32ch] rounded-md bg-white/15 px-4 py-2 text-[1rem] leading-[1.4] text-white"
-						>
-							{a.unclaimed(owed(result))}
 						</p>
 					{/if}
 					<span class="mt-6 text-[0.875rem] text-white/70">{admin.door.reset}</span>
