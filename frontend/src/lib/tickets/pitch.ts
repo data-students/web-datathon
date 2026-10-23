@@ -599,6 +599,25 @@ export type RebalanceResult =
 	  };
 
 /**
+ * A team's challenge changed after the draw — staff fixed it, or the choice
+ * was open again. Its turn was drawn into the jury of the old challenge, which
+ * does not hear the new one: the turn follows the team to the end of the queue
+ * of the jury that does. Answers that jury, or null when the turn stays where
+ * it is: no turn, already presented (it is history), already in the right
+ * jury, or no jury hears the new challenge yet (staff see it in the panel).
+ */
+export function challengeFollowJury(
+	slot: PitchSlot | undefined,
+	juries: readonly PitchJury[],
+	challenge: string
+): number | null {
+	if (!slot || slot.status !== 'pending') return null;
+	const target = juries.find((j) => j.challenges.includes(challenge));
+	if (!target || target.number === slot.jury) return null;
+	return target.number;
+}
+
+/**
  * Staff change the juries after the schedule is out — one more jury turned up,
  * or one fewer. Whole challenges move, never single teams, and only challenges
  * none of whose teams has presented yet: a jury that has heard part of a

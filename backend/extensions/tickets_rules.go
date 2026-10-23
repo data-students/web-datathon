@@ -1065,6 +1065,26 @@ func rebalancePitch(
 	return pitchRebalance{OK: true, Slots: out, Moved: moved}
 }
 
+// challengeFollowJury: a team's challenge changed after the draw, and its turn
+// is still in the jury of the old one, which does not hear the new one. The
+// turn follows the team to the end of the jury that does; 0 is "it stays" — no
+// turn, already presented (history), already in the right jury, or no jury
+// hears the new challenge yet. Mirrors challengeFollowJury in pitch.ts.
+func challengeFollowJury(slot *pitchSlot, juries []pitchJury, challenge string) int {
+	if slot == nil || slot.Status != pitchPending {
+		return 0
+	}
+	for _, j := range juries {
+		if slices.Contains(j.Challenges, challenge) {
+			if j.Number == slot.Jury {
+				return 0
+			}
+			return j.Number
+		}
+	}
+	return 0
+}
+
 // movePitchSlot puts one team at a place in a jury's queue — the same jury or
 // another — and renumbers both queues without gaps, replanning their pending
 // turns from each jury's first. A place past the end is the end, which is how

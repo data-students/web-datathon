@@ -305,6 +305,27 @@ check('automatic advance on', r.json?.ok === true && (await call('GET', '/api/ti
 r = await call('POST', '/api/tickets/pitch/auto', { on: false, reason: 'Ja hi som' }, staff);
 check('and off again', (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.autoAdvance === false, j(r));
 
+// Staff change a team's challenge after the order is out (the PocketBase
+// dashboard, as a superuser): its turn follows it to the jury that hears the
+// new one, at the end, and back again. Before the fix it stayed in jury 1.
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+const mover = sched.rows.find((x) => x.jury === 1 && x.status === 'pending');
+const jurySize = (n) => sched.rows.filter((x) => x.jury === n).length;
+const [size1, size2] = [jurySize(1), jurySize(2)];
+r = await call('PATCH', `/api/collections/teams/records/${mover.team}`, { challenge: 'chal00000000002' }, su);
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+let moverRow = sched.rows.find((x) => x.team === mover.team);
+check('challenge A -> B by staff: the turn goes to the end of jury 2',
+	r.status === 200 && moverRow.jury === 2 && moverRow.position === size2 + 1 && moverRow.challenge === 'Challenge B', j(moverRow));
+check('jury 1 closes the gap', [1, 2].every((n) => sched.rows.filter((x) => x.jury === n).sort((a, b) => a.position - b.position).every((x, i) => x.position === i + 1)) && jurySize(1) === size1 - 1);
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(Number(mover.team.slice(4))));
+check('the team\'s card sends it to jury 2', r.json.turn?.jury === 2, j(r.json.turn));
+r = await call('PATCH', `/api/collections/teams/records/${mover.team}`, { challenge: 'chal00000000001' }, su);
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+moverRow = sched.rows.find((x) => x.team === mover.team);
+check('and back to A: back to the end of jury 1', moverRow.jury === 1 && moverRow.position === size1, j(moverRow));
+check('both moves are in the log', (await call('GET', '/api/tickets/audit', undefined, staff)).json.filter((e) => e.action === 'challenge_follow' && e.targetId === mover.team).length === 2);
+
 const three = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
 	{ number: 2, label: 'Jurat 2', room: 'A2', challenges: ['chal00000000002'] },
@@ -320,7 +341,7 @@ check('three juries, every queue numbered without gaps',
 
 const log = (await call('GET', '/api/tickets/audit', undefined, staff)).json;
 check('the log has every staff change with a reason and an actor',
-	log.length >= 12 && log.every((e) => e.reason && (e.actor || e.action === 'auto_start')), j(log.slice(0, 3)));
+	log.length >= 12 && log.every((e) => e.reason && (e.actor || ['auto_start', 'challenge_follow'].includes(e.action))), j(log.slice(0, 3)));
 check('the log names people and teams', log.some((e) => e.targetLabel?.includes('@datathon.test')) && log.some((e) => e.targetLabel?.startsWith('Equip')));
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -69,6 +69,7 @@ func registerTickets(app *pocketbase.PocketBase) {
 		return e.Next()
 	})
 	log.Print("tickets: on")
+	registerChallengeFollow(app)
 	registerTicketNotifyRetry(app)
 }
 

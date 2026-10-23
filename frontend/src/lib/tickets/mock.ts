@@ -33,6 +33,7 @@ import type {
 } from './contract';
 import {
 	CHALLENGE_CLOSE,
+	challengeFollowJury,
 	REGISTRATION_CLOSE,
 	REGISTRATION_OPEN,
 	PITCH_ALERT_MINUTES,
@@ -536,8 +537,38 @@ export function createTicketsMock(options: MockOptions = {}) {
 		if (!team) throw new TicketsError('no-team');
 		if (!challengeOpen(now())) throw new TicketsError('challenge-closed');
 		if (!challenges.has(challenge)) throw new TicketsError('not-found');
+		if (team.challenge === challenge) return pitchView();
+		const before = team.challenge;
 		team.challenge = challenge;
+		record({
+			action: 'challenge_pick',
+			targetType: 'pitch_slot',
+			targetId: team.id,
+			reason: 'chosen by a team member',
+			actor: nameOf(MOCK_ME)
+		});
+		followChallenge(team.id, before);
 		return pitchView();
+	}
+
+	/**
+	 * After a team's challenge changes, its drawn turn goes to the end of the
+	 * jury that hears the new one (challengeFollowJury). The server does the
+	 * same on every save of a team, staff's included.
+	 */
+	function followChallenge(teamId: string, before: string) {
+		const slot = slotOfTeam(teamId);
+		const jury = challengeFollowJury(slot, juries, teamById(teamId)?.challenge ?? '');
+		if (!slot || jury === null) return;
+		const from = slot.jury;
+		moveTeam(teamId, jury, Infinity);
+		record({
+			action: 'challenge_follow',
+			targetType: 'pitch_slot',
+			targetId: teamId,
+			reason: `challenge ${before || '—'} → ${teamById(teamId)?.challenge}: jury ${from} → ${jury}`,
+			actor: ''
+		});
 	}
 
 	/** The ticket to present. The scene's teams all asked for it, the participant's included. */
