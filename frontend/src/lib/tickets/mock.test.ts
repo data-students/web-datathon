@@ -510,3 +510,61 @@ test('with the side rounds on, the ticket asks for a side challenge and the spon
 	assert.equal(view.registration?.registered, false);
 	assert.equal(view.registration?.request, null);
 });
+
+test('the draft: a redraw makes older screens stale, a seed replays it, and a left-out team is added by hand', async () => {
+	// No fixed draw: every draft comes from its seed, as on the day.
+	const { admin, unpublish } = createTicketsMock({ now: () => new Date(OPENED), rounds: true });
+	unpublish();
+	const input = { startAt: '2026-11-15T14:00:00+01:00', minutesPerTeam: 6 };
+	const first = await admin.generatePitch({ ...input, seed: 7, draft: 0 });
+	assert.equal(first.draft, 1);
+	assert.equal(first.seed, 7);
+	const order = (s: typeof first) => s.rows.map((r) => `${r.jury}/${r.team}`);
+	// Jury 1 hears c1: side challenges first (t-ona Tukey, t-mar Tinybird), then t-pau (sponsors).
+	assert.deepEqual(
+		first.rows.filter((r) => r.jury === 1).map((r) => r.team),
+		['t-ona', 't-mar', 't-pau', 'mock-team']
+	);
+
+	const replay = await admin.generatePitch({ ...input, seed: 7, draft: 1 });
+	assert.equal(replay.draft, 2);
+	assert.deepEqual(order(replay), order(first), 'the same seed, the same order');
+	// A screen still on draft 1 is told somebody redrew it.
+	await refuses(admin.generatePitch({ ...input, draft: 1 }), 'changed');
+	await refuses(
+		admin.pitchOverride({
+			action: 'move',
+			team: 't-ona',
+			jury: 1,
+			position: 2,
+			reason: 'x',
+			draft: 1
+		}),
+		'changed'
+	);
+	await refuses(admin.publishPitch(1), 'changed');
+
+	const left = replay.excluded.find((e) => e.team === 't-sense')!;
+	assert.equal(left.reason, 'no-challenge');
+	await admin.pitchOverride({
+		action: 'add',
+		team: 't-sense',
+		jury: 2,
+		reason: 've tard',
+		draft: 2
+	});
+	const added = await admin.pitchSchedule();
+	const row = added.rows.find((r) => r.team === 't-sense')!;
+	assert.equal(row.position, added.rows.filter((r) => r.jury === 2).length, 'at the end');
+	assert.ok(!added.excluded.some((e) => e.team === 't-sense'));
+	await refuses(
+		admin.pitchOverride({ action: 'add', team: 't-sense', jury: 1, reason: 'x', draft: 2 }),
+		'already-scheduled'
+	);
+	await admin.publishPitch(2);
+	assert.equal((await admin.pitchSchedule()).published, true);
+	await refuses(
+		admin.pitchOverride({ action: 'add', team: 't-buit', jury: 1, reason: 'x' }),
+		'published'
+	);
+});

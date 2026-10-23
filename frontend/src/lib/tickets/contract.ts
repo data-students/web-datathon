@@ -20,7 +20,8 @@ import type {
 	PitchRequestSeen,
 	PitchScanOutcome,
 	PitchSlotSeen,
-	PitchStatus
+	PitchStatus,
+	SideChallenge
 } from './pitch';
 import type { Game, ScoreEntry, VrFinal } from './vrScores';
 
@@ -238,14 +239,20 @@ export type VrScoreChange =
 	| { action: 'final_decide'; uid: string; reason: string }
 	| { action: 'close' | 'reopen'; reason: string };
 
-/** `expect` as in VrOverride. */
-export type PitchOverride = { reason: string; expect?: PitchSlotSeen } & (
+/**
+ * `expect` as in VrOverride. `draft` is the draft the panel showed: before the
+ * order is published, a change to a draft somebody has redrawn since is refused
+ * with `changed`.
+ */
+export type PitchOverride = { reason: string; expect?: PitchSlotSeen; draft?: number } & (
 	| {
 			/** `start` is "Comença presentació": the turn stops holding the queue. */
 			action: 'start' | 'force_on' | 'force_off' | 'auto' | 'skip' | 'requeue';
 			team: string;
 	  }
 	| { action: 'move'; team: string; jury: number; position: number }
+	/** A team left out of the draw, at the end of a jury. Only before publishing. */
+	| { action: 'add'; team: string; jury: number }
 );
 
 export interface PitchScheduleRow {
@@ -265,10 +272,20 @@ export interface PitchScheduleRow {
 	overdue: number | null;
 	manual: Manual;
 	startedAt: string | null;
+	/** The ticket's answers, with the side rounds on. */
+	side: string | null;
+	sponsor: boolean;
 }
 
 export interface PitchSchedule {
 	published: boolean;
+	/** Counts the drafts; sent back on a move or a publish (PitchOverride.draft). */
+	draft: number;
+	/** The latest draft's seed, from the log: giving it again replays the draw. */
+	seed: number | null;
+	/** The side rounds are on (PITCH_ROUNDS_ENABLED). */
+	rounds: boolean;
+	sides: SideChallenge[];
 	juries: PitchJury[];
 	/** Every challenge, with how many teams picked it: what juries are made of. */
 	challenges: { id: string; name: string; teams: number }[];
@@ -318,9 +335,18 @@ export interface TicketsAdminSource {
 
 	pitchSchedule(): Promise<PitchSchedule>;
 	saveJuries(juries: PitchJury[], reason: string): Promise<void>;
-	/** A new draft. Refused once the schedule is published. */
-	generatePitch(input: { startAt: string; minutesPerTeam: number }): Promise<PitchSchedule>;
-	publishPitch(): Promise<void>;
+	/**
+	 * A new draft. Refused once the schedule is published, and with `changed`
+	 * when `draft` is not the one there is. Without `seed`, a new random draw.
+	 */
+	generatePitch(input: {
+		startAt: string;
+		minutesPerTeam: number;
+		seed?: number;
+		draft?: number;
+	}): Promise<PitchSchedule>;
+	/** Refused with `changed` when `draft` is not the one there is. */
+	publishPitch(draft?: number): Promise<void>;
 	/**
 	 * New juries for a published schedule. Moves whole challenges that have not
 	 * started; refused (`challenge-started`, `unassigned-challenge`,

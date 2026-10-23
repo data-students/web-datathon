@@ -15,6 +15,11 @@
 	 * server refuses anything else.
 	 *
 	 * Every change asks for a reason and goes to the log with the staff account.
+	 *
+	 * Several staff work the draft between 12:00 and 12:40 (docs/PLAN_DIA_D_V2.md
+	 * §4): every move, add and publish carries the draft this screen showed, so
+	 * nobody acts on an order somebody else has just redrawn. A draw is replayed
+	 * from its seed, which the log keeps.
 	 */
 	import { onMount } from 'svelte';
 	import { admin } from '$lib/content/admin';
@@ -153,13 +158,41 @@
 			drawNote = admin.missions.schedule.invalidTime;
 			return;
 		}
+		const seed = String(form.get('seed') ?? '').trim();
 		try {
 			schedule = await ticketsAdminSource.generatePitch({
 				startAt: new Date(start).toISOString(),
-				minutesPerTeam: Number(form.get('minutes'))
+				minutesPerTeam: Number(form.get('minutes')),
+				...(seed ? { seed: Number(seed) } : {}),
+				draft: schedule?.draft
 			});
 		} catch (e) {
 			drawNote = errorText(e);
+			if (e instanceof TicketsError && e.code === 'changed') await load();
+		}
+	}
+
+	/* ---- A team left out, put in by hand before publishing ---- */
+
+	let adding = $state<string | null>(null);
+	let addNote = $state('');
+	async function addTeam(event: SubmitEvent, team: string) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		addNote = '';
+		try {
+			await ticketsAdminSource.pitchOverride({
+				action: 'add',
+				team,
+				jury: Number(form.get('jury')),
+				reason: String(form.get('reason') ?? ''),
+				draft: schedule?.draft
+			});
+			adding = null;
+			await load();
+		} catch (e) {
+			addNote = errorText(e);
+			if (e instanceof TicketsError && e.code === 'changed') await load();
 		}
 	}
 
@@ -168,10 +201,11 @@
 		if (!confirm(p.confirmPublish)) return;
 		publishNote = '';
 		try {
-			await ticketsAdminSource.publishPitch();
+			await ticketsAdminSource.publishPitch(schedule?.draft);
 			await load();
 		} catch (e) {
 			publishNote = errorText(e);
+			if (e instanceof TicketsError && e.code === 'changed') await load();
 		}
 	}
 
@@ -245,6 +279,7 @@
 		// What this screen showed, so a change somebody else made meanwhile is
 		// refused instead of overwritten.
 		change.expect = { jury: shown.jury, status: shown.status, manual: shown.manual };
+		if (!schedule?.published) change.draft = schedule?.draft;
 		saving = true;
 		formError = '';
 		try {
@@ -273,6 +308,9 @@
 		'h-10 rounded-md border border-border-subtle px-4 text-[0.875rem] transition-colors hover:border-ink/25 hover:bg-surface disabled:opacity-50';
 	const primary =
 		'h-10 rounded-md bg-night px-4 text-[0.875rem] font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-50';
+
+	const sideName = (id: string | null) =>
+		schedule?.sides.find((s) => s.id === id)?.name ?? id ?? '';
 
 	const statusTone = {
 		pending: 'text-ink-muted',
@@ -378,7 +416,11 @@
 							: 'bg-caution'}"
 						aria-hidden="true"
 					></span>
-					{schedule.published ? p.state.published : p.state.draft}
+					{schedule.published
+						? p.state.published
+						: schedule.draft
+							? p.state.draftN(schedule.draft)
+							: p.state.draft}
 				</p>
 				{#if !schedule.published}
 					<div class="flex flex-wrap items-center gap-3">
@@ -500,6 +542,8 @@
 											<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted tabular-nums">
 												{[
 													row.challenge,
+													...(row.side ? [p.queue.side(sideName(row.side))] : []),
+													...(row.sponsor ? [p.queue.sponsor] : []),
 													`${p.queue.planned} ${time(row.scheduledAt)}`,
 													// The estimate only earns a place once it differs from the plan.
 													...(row.status === 'pending' &&
@@ -712,7 +756,9 @@
 			{#if !schedule.published}
 				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5 sm:p-6">
 					<h2 class="text-[1.125rem] font-medium">{p.draw.title}</h2>
-					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">{p.draw.lead}</p>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
+						{schedule.rounds ? p.draw.leadRounds : p.draw.lead}
+					</p>
 					<form onsubmit={draw} class="mt-5 flex flex-wrap items-end gap-3">
 						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
 							{p.draw.start}
@@ -736,16 +782,74 @@
 								class="{field} w-28"
 							/>
 						</label>
-						<button type="submit" disabled={juriesDirty} class={button}>{p.draw.submit}</button>
+						<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+							{p.draw.seed}
+							<input
+								name="seed"
+								type="number"
+								min="0"
+								max="4294967295"
+								autocomplete="off"
+								aria-describedby="draw-seed-hint"
+								class="{field} w-40"
+							/>
+						</label>
+						<button type="submit" disabled={juriesDirty} class={button}>
+							{schedule.rows.length ? p.draw.again : p.draw.submit}
+						</button>
 						{#if drawNote}<span role="alert" class="text-[0.8125rem] text-danger">{drawNote}</span
 							>{/if}
 					</form>
+					<p id="draw-seed-hint" class="mt-2 text-[0.75rem] text-ink-muted">
+						{p.draw.seedHint}
+						{#if schedule.seed !== null}{p.draw.lastSeed(schedule.seed)}{/if}
+					</p>
 					{#if schedule.excluded.length}
 						<div class="mt-5">
 							<h3 class="text-[0.875rem] font-medium">{p.draw.excluded}</h3>
-							<ul class="mt-2 flex flex-col gap-1 text-[0.875rem] text-ink-muted">
+							<ul class="mt-2 flex flex-col gap-2 text-[0.875rem] text-ink-muted">
 								{#each schedule.excluded as e (e.team)}
-									<li>{e.teamName} — {p.draw.reasons[e.reason]}</li>
+									<li>
+										<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+											<span>{e.teamName} — {p.draw.reasons[e.reason]}</span>
+											{#if schedule.juries.length && adding !== e.team}
+												<button
+													type="button"
+													onclick={() => {
+														adding = e.team;
+														addNote = '';
+													}}
+													aria-label="{p.draw.add}: {e.teamName}"
+													class="underline underline-offset-2 hover:text-ink"
+												>
+													{p.draw.add}…
+												</button>
+											{/if}
+										</div>
+										{#if adding === e.team}
+											<form
+												onsubmit={(event) => addTeam(event, e.team)}
+												class="mt-2 flex flex-wrap items-end gap-3 rounded-md bg-surface p-4"
+											>
+												<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+													{p.draw.add}
+													<select name="jury" class={field}>
+														{#each schedule.juries as j (j.number)}
+															<option value={j.number}>{j.label}</option>
+														{/each}
+													</select>
+												</label>
+												{@render reasonField(`add-${e.team}`)}
+												<button type="submit" class={primary}>{p.draw.addSubmit}</button>
+												<button type="button" onclick={() => (adding = null)} class={button}>
+													{a.cancel}
+												</button>
+												{#if addNote}<span role="alert" class="text-[0.8125rem] text-danger"
+														>{addNote}</span
+													>{/if}
+											</form>
+										{/if}
+									</li>
 								{/each}
 							</ul>
 						</div>

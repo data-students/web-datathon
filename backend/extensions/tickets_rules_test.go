@@ -343,7 +343,7 @@ func TestPitchSchedule(t *testing.T) {
 		testTeam("t7", "c1", false), testTeam("t8", "c1", true),
 	}
 	teams[len(teams)-1].Registered = false
-	slots, excluded := generatePitchSchedule(teams, testJuries, mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0))
+	slots, excluded := generatePitchSchedule(teams, testJuries, mustTime("2026-11-15T09:00:00+01:00"), 8, draw(0), nil)
 
 	wantExcluded := []pitchExclusion{{"t5", "no-challenge"}, {"t6", "no-jury"}, {"t7", "no-checked-in"}, {"t8", "not-registered"}}
 	if !slices.Equal(excluded, wantExcluded) {
@@ -877,5 +877,63 @@ func TestPitchRequestChangedByAnotherMember(t *testing.T) {
 	// Two members asking for it at once: the second saw no ticket, and now there is one.
 	if pitchRequestChanged(false, pitchRequest{}, nil) || !pitchRequestChanged(false, pitchRequest{}, same) {
 		t.Error("asking for a ticket somebody else just asked for is a change")
+	}
+}
+
+func TestSeededDrawMatchesTheWeb(t *testing.T) {
+	draws := func(seed uint32, ns ...int) []int {
+		r := seededIntN(seed)
+		out := make([]int, len(ns))
+		for i, n := range ns {
+			out[i] = r(n)
+		}
+		return out
+	}
+	if got := draws(42, 1000, 1000, 1000, 1000, 7, 129); !slices.Equal(got, []int{601, 448, 852, 669, 1, 67}) {
+		t.Errorf("seed 42: %v", got)
+	}
+	if got := draws(0, 1000, 1000, 1000); !slices.Equal(got, []int{266, 0, 223}) {
+		t.Errorf("seed 0: %v", got)
+	}
+	if got := draws(4294967295, 1000, 1000, 1000); !slices.Equal(got, []int{896, 189, 715}) {
+		t.Errorf("seed max: %v", got)
+	}
+}
+
+func TestPitchScheduleBlocks(t *testing.T) {
+	asked := func(id, side string, sponsor bool) pitchTeam {
+		team := testTeam(id, "c1", true)
+		team.Request = &pitchRequest{Side: side, Sponsor: sponsor}
+		return team
+	}
+	teams := []pitchTeam{
+		asked("a", "", false), asked("b", "", true), asked("c", "tinybird", false), asked("d", "tukey", true),
+		asked("e", "", false), asked("f", "tukey", false), asked("g", "", true),
+	}
+	sides := []sideChallenge{{"tukey", "FME Tukey", 4}, {"tinybird", "Tinybird", 5}}
+	juries := []pitchJury{{Number: 1, Challenges: []string{"c1"}}}
+	order := func(seed uint32) []string {
+		slots, _ := generatePitchSchedule(teams, juries, mustTime("2026-11-15T14:00:00+01:00"), 6, seededIntN(seed), sides)
+		var out []string
+		for _, s := range slots {
+			out = append(out, s.Team)
+		}
+		return out
+	}
+	if got := order(7); !slices.Equal(got, []string{"f", "d", "c", "g", "b", "a", "e"}) {
+		t.Errorf("seed 7: %v", got)
+	}
+}
+
+func TestAppendPitchSlot(t *testing.T) {
+	slots := []pitchSlot{testPitch("a", 1, 1), testPitch("b", 1, 2), testPitch("x", 2, 1)}
+	after := appendPitchSlot(slots, "late", 1, 6, mustTime("2026-11-15T14:00:00+01:00"))
+	late := after[len(after)-1]
+	if late.Position != 3 || late.ScheduledAt.Sub(slots[0].ScheduledAt) != 12*time.Minute || late.Status != pitchPending {
+		t.Errorf("late: %+v", late)
+	}
+	alone := appendPitchSlot(nil, "late", 3, 6, mustTime("2026-11-15T14:00:00+01:00"))[0]
+	if alone.Position != 1 || !alone.ScheduledAt.Equal(mustTime("2026-11-15T14:00:00+01:00")) {
+		t.Errorf("alone: %+v", alone)
 	}
 }

@@ -63,8 +63,8 @@ export const liveAdminSource: TicketsAdminSource = {
 		await call('/api/tickets/pitch/juries', 'POST', { juries, reason });
 	},
 	generatePitch: (input) => call<PitchSchedule>('/api/tickets/pitch/generate', 'POST', input),
-	publishPitch: async () => {
-		await call('/api/tickets/pitch/publish', 'POST', {});
+	publishPitch: async (draft) => {
+		await call('/api/tickets/pitch/publish', 'POST', draft === undefined ? {} : { draft });
 	},
 	rebalancePitch: (juries, reason) =>
 		call<{ moved: string[] }>('/api/tickets/pitch/rebalance', 'POST', { juries, reason }),

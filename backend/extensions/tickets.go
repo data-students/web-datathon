@@ -143,6 +143,11 @@ type pitchSettings struct {
 	Excluded       []pitchExclusion `json:"excluded"`
 	// Automatic advance: off unless staff switch it on.
 	AutoAdvance bool `json:"autoAdvance"`
+	// Counts the drafts: every draw adds one. Staff screens send the one they
+	// saw when they move a team or publish, so nobody acts on a draft somebody
+	// else has just redrawn. The seed itself is only in the log (staff only):
+	// this row is readable by any participant with a session.
+	Draft int `json:"draft"`
 }
 
 // loadSetting reads one `ticket_settings` row into out, leaving out as it was
@@ -335,6 +340,13 @@ func teamName(team *core.Record) string {
 		return name
 	}
 	return team.GetString("code")
+}
+
+// cryptoSeed is a draw's seed when staff do not give one: crypto/rand, so
+// nobody can predict the order from the outside. It is kept in the log, so
+// staff can replay it (seededIntN).
+func cryptoSeed() uint32 {
+	return uint32(cryptoIntN(1 << 32))
 }
 
 // cryptoIntN draws the presentation order: crypto/rand, so nobody can predict
