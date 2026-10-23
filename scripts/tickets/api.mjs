@@ -135,14 +135,8 @@ check('shift moves the chosen slot and later ones only',
 const member = (t, k) => uid(3 * t + k);
 const teamToken = (t, k = 0) => tokens[3 * t + k];
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
-check('pitch/me before anything: unpublished, can pick presenter',
-	r.json.published === false && r.json.turn === null && r.json.presenterChoice?.members.length === 3, j(r));
-r = await call('POST', '/api/tickets/pitch/presenter', { uid: member(1, 0) }, teamToken(0));
-check('pick a presenter from another team -> not-a-member', r.status === 409 && r.json.code === 'not-a-member', j(r));
-// Team 0's leader asked for a VR turn moments ago: wait out the per-person cooldown.
-await new Promise((ok) => setTimeout(ok, 2100));
-r = await call('POST', '/api/tickets/pitch/presenter', { uid: member(0, 2) }, teamToken(0));
-check('pick own team member', r.json?.presenterChoice?.chosen === member(0, 2), j(r));
+check('pitch/me before anything: unpublished, no turn', r.json.published === false && r.json.turn === null, j(r));
+check('no presenter to pick any more', (await call('POST', '/api/tickets/pitch/presenter', { uid: member(0, 1) }, teamToken(0))).status === 404);
 
 const juries = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
@@ -158,7 +152,7 @@ r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() 
 check('draw: 11 teams placed, the one with nobody checked in left out',
 	r.json?.rows?.length === 11 && r.json.excluded?.[0]?.reason === 'no-checked-in', j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
 const rows0 = r.json.rows;
-check('team 0 presenter is their pick', rows0.find((x) => x.team === 'team00000000000')?.presenter.uid === member(0, 2));
+check('the schedule says automatic advance is off', r.json.autoAdvance === false && r.json.alertMinutes === 5 && r.json.autoMinutes === 10, j(r.json.autoAdvance));
 check('challenge A all in jury 1', rows0.filter((x) => x.challenge === 'Challenge A').every((x) => x.jury === 1));
 
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(0));
@@ -171,23 +165,31 @@ check('draw after publishing -> published', r.json?.code === 'published', j(r));
 const jury1 = rows0.filter((x) => x.jury === 1).sort((a, b) => a.position - b.position);
 const firstTeam = Number(jury1[0].team.slice(4));
 const secondTeam = Number(jury1[1].team.slice(4));
-const presenterIndex = (row) => Number(row.presenter.uid.slice(4));
+const thirdTeam = Number(jury1[2].team.slice(4));
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(secondTeam));
 check('pitch/me: one team ahead, no names of others', r.json.turn?.ahead === 1 && !JSON.stringify(r.json).includes(jury1[0].teamName), j(r.json.turn));
 
 const pitchScan = async (token, jury) =>
 	(await call('POST', `/api/tickets/pitch/scan/${encodeURIComponent(await qr(token))}`, { jury }, staff)).json;
-r = await pitchScan(tokens[presenterIndex(jury1[1])], 1);
+r = await pitchScan(teamToken(secondTeam), 1);
 check('second team scans too early -> not-yet with 1 ahead', r.outcome === 'not-yet' && r.ahead === 1, j(r));
-r = await pitchScan(tokens[presenterIndex(jury1[0])], 2);
+r = await pitchScan(teamToken(firstTeam), 2);
 check('wrong jury -> wrong-jury with the right one', r.outcome === 'wrong-jury' && r.jury === 1, j(r));
-const notPresenter = [0, 1, 2].map((k) => 3 * firstTeam + k).find((i) => uid(i) !== jury1[0].presenter.uid);
-r = await pitchScan(tokens[notPresenter], 1);
-check('a teammate who is not the presenter -> not-presenter', r.outcome === 'not-presenter' && !!r.presenter, j(r));
-r = await pitchScan(tokens[presenterIndex(jury1[0])], 1);
-check('first presenter -> recorded', r.outcome === 'recorded', j(r));
-r = await pitchScan(tokens[presenterIndex(jury1[0])], 1);
-check('scanning again -> already', r.outcome === 'already', j(r));
+r = await pitchScan(teamToken(firstTeam, 1), 1);
+check('any member starts the turn -> recorded', r.outcome === 'recorded', j(r));
+r = await pitchScan(teamToken(firstTeam, 1), 1);
+check('the same member again -> already', r.outcome === 'already', j(r));
+r = await pitchScan(teamToken(firstTeam, 2), 1);
+check('another member -> joined', r.outcome === 'joined', j(r));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(firstTeam, 2));
+check('a scanned member is down as having presented', r.json.turn?.meScanned === true && r.json.turn?.unconfirmed === false, j(r.json.turn));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(firstTeam, 0));
+check('a member not scanned is not', r.json.turn?.meScanned === false, j(r.json.turn));
+r = await call('GET', `/api/collections/mission_scans/records?filter=${encodeURIComponent("mission='presentacions'")}`, undefined, teamToken(firstTeam, 2));
+check('the jury scan completes mission 09', r.json?.items?.length === 1, j(r));
+let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+const firstRow = sched.rows.find((x) => x.team === jury1[0].team);
+check('staff see who presented, confirmed', firstRow.confirmed === true && firstRow.checkins.length === 2, j(firstRow));
 r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(secondTeam));
 check('second team: none ahead, active', r.json.turn?.ahead === 0 && r.json.turn?.active === true, j(r.json.turn));
 
@@ -196,7 +198,7 @@ check('override without reason -> reason-required',
 r = await call('POST', '/api/tickets/pitch/override', { action: 'skip', team: jury1[1].team, reason: 'No hi són' }, staff);
 check('skip', r.json?.ok === true, j(r));
 r = await call('POST', '/api/tickets/pitch/override', { action: 'requeue', team: jury1[1].team, reason: 'Ja han arribat' }, staff);
-let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
+sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 let q1 = sched.rows.filter((x) => x.jury === 1).sort((a, b) => a.position - b.position);
 check('requeue puts it last in its jury, positions without gaps',
 	q1.at(-1).team === jury1[1].team && q1.every((x, i) => x.position === i + 1), j(q1.map((x) => [x.team, x.position, x.status])));
@@ -204,10 +206,20 @@ r = await call('POST', '/api/tickets/pitch/override', { action: 'move', team: ju
 sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 const q2 = sched.rows.filter((x) => x.jury === 2).sort((a, b) => a.position - b.position);
 check('move to the head of jury 2', q2[0].team === jury1[1].team && q2.every((x, i) => x.position === i + 1), j(q2.map((x) => [x.team, x.position])));
-r = await call('POST', '/api/tickets/pitch/override', { action: 'change_presenter', team: jury1[2].team, uid: uid(0), reason: 'x' }, staff);
-check('presenter from another team -> not-a-member', r.json?.code === 'not-a-member', j(r));
-r = await call('POST', '/api/tickets/pitch/override', { action: 'mark_done', team: jury1[2].team, reason: 'Escàner sense connexió' }, staff);
-check('mark_done', r.json?.ok === true, j(r));
+r = await call('POST', '/api/tickets/pitch/override', { action: 'start', team: jury1[2].team, reason: 'Escàner sense connexió' }, staff);
+check('start (Comença presentació)', r.json?.ok === true, j(r));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(thirdTeam));
+check('started by staff -> pendent de confirmació', r.json.turn?.status === 'done' && r.json.turn?.unconfirmed === true, j(r.json.turn));
+r = await pitchScan(teamToken(thirdTeam), 1);
+check('then a member scans -> joined, confirmed', r.outcome === 'joined', j(r));
+r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(thirdTeam));
+check('no longer pending confirmation', r.json.turn?.unconfirmed === false, j(r.json.turn));
+
+check('auto without reason -> reason-required', (await call('POST', '/api/tickets/pitch/auto', { on: true, reason: '' }, staff)).json?.code === 'reason-required');
+r = await call('POST', '/api/tickets/pitch/auto', { on: true, reason: 'Jurats sense staff' }, staff);
+check('automatic advance on', r.json?.ok === true && (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.autoAdvance === true, j(r));
+r = await call('POST', '/api/tickets/pitch/auto', { on: false, reason: 'Ja hi som' }, staff);
+check('and off again', (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json.autoAdvance === false, j(r));
 
 const three = [
 	{ number: 1, label: 'Jurat 1', room: 'A1', challenges: ['chal00000000001'] },
@@ -224,7 +236,7 @@ check('three juries, every queue numbered without gaps',
 
 const log = (await call('GET', '/api/tickets/audit', undefined, staff)).json;
 check('the log has every staff change with a reason and an actor',
-	log.length >= 12 && log.every((e) => e.reason && e.actor), j(log.slice(0, 3)));
+	log.length >= 12 && log.every((e) => e.reason && (e.actor || e.action === 'auto_start')), j(log.slice(0, 3)));
 check('the log names people and teams', log.some((e) => e.targetLabel?.includes('@datathon.test')) && log.some((e) => e.targetLabel?.startsWith('Equip')));
 
 console.log(`\n${pass} passed, ${fail} failed`);

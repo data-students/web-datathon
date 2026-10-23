@@ -31,13 +31,16 @@ const (
 
 	pitchMinutesPerTeam  = 8
 	pitchOnTimeTolerance = 5 * time.Minute
+	// A turn this late and still not started is flagged to staff; this late,
+	// and with automatic advance on, it stops holding the queue.
+	pitchAlertAfter = 5 * time.Minute
+	pitchAutoAfter  = 10 * time.Minute
 )
 
 var (
-	vrWindowStart          = mustTime("2026-11-14T17:00:00+01:00")
-	vrWindowEnd            = mustTime("2026-11-14T20:00:00+01:00")
-	pitchStart             = mustTime("2026-11-15T09:00:00+01:00")
-	pitchPresenterDeadline = mustTime("2026-11-15T08:00:00+01:00")
+	vrWindowStart = mustTime("2026-11-14T17:00:00+01:00")
+	vrWindowEnd   = mustTime("2026-11-14T20:00:00+01:00")
+	pitchStart    = mustTime("2026-11-15T09:00:00+01:00")
 )
 
 // Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.
@@ -236,16 +239,21 @@ const (
 	pitchSkipped = "skipped"
 )
 
+// A turn is "done" once it has started: a member scanned, staff pressed
+// "Comença presentació", or automatic advance moved on. Only a member's scan
+// confirms it; until then the team reads "pendent de confirmació".
 type pitchSlot struct {
 	Team        string
 	Jury        int
 	Position    int
 	ScheduledAt time.Time
-	Presenter   string
 	Status      string
 	Manual      string
-	// Zero until the presenter is scanned.
+	// Zero until the turn starts.
 	StartedAt time.Time
+	// A member's QR has been scanned for it (done_by is set). Never saved from
+	// here: only the scan writes it.
+	Confirmed bool
 }
 
 // intN is a random integer in [0, n). Injected so tests, and the audit seed,
@@ -283,24 +291,6 @@ func pitchJuryProblems(juries []pitchJury) []string {
 	return problems
 }
 
-// pickPresenter: the team's own pick while that person is still in the team,
-// otherwise somebody who came through the door, drawn at random.
-func pickPresenter(team pitchTeam, chosen string, rnd intN) string {
-	var present []string
-	for _, m := range team.Members {
-		if chosen != "" && m.UID == chosen {
-			return chosen
-		}
-		if m.CheckedIn {
-			present = append(present, m.UID)
-		}
-	}
-	if len(present) == 0 {
-		return ""
-	}
-	return present[rnd(len(present))]
-}
-
 type pitchExclusion struct {
 	Team string
 	// "no-challenge", "no-jury" or "no-checked-in".
@@ -314,7 +304,6 @@ type pitchExclusion struct {
 func generatePitchSchedule(
 	teams []pitchTeam,
 	juries []pitchJury,
-	presenters map[string]string,
 	startAt time.Time,
 	minutesPerTeam int,
 	rnd intN,
@@ -360,10 +349,8 @@ func generatePitchSchedule(
 				Jury:        jury,
 				Position:    i + 1,
 				ScheduledAt: startAt.Add(time.Duration(i) * step),
-				// Never empty: teams with nobody checked in were excluded above.
-				Presenter: pickPresenter(t, presenters[t.ID], rnd),
-				Status:    pitchPending,
-				Manual:    manualAuto,
+				Status:      pitchPending,
+				Manual:      manualAuto,
 			})
 		}
 	}
@@ -430,20 +417,60 @@ func pitchOnTime(slot pitchSlot, estimate time.Time, tolerance time.Duration) bo
 	return estimate.IsZero() || !estimate.After(slot.ScheduledAt.Add(tolerance))
 }
 
+// pitchDue is when the next team of a jury should be on: its planned time, or
+// one turn after the last team that started, whichever is later.
+func pitchDue(slots []pitchSlot, team string, minutesPerTeam int) time.Time {
+	mine, ok := findPitchSlot(slots, team)
+	if !ok {
+		return time.Time{}
+	}
+	due := mine.ScheduledAt
+	step := time.Duration(minutesPerTeam) * time.Minute
+	for _, s := range slots {
+		if s.Jury == mine.Jury && !s.StartedAt.IsZero() && s.StartedAt.Add(step).After(due) {
+			due = s.StartedAt.Add(step)
+		}
+	}
+	return due
+}
+
+type pitchLate struct {
+	Team string
+	By   time.Duration
+}
+
+// pitchOverdue is, per jury, the team whose turn it is and that is more than
+// `after` past due without starting: the one holding the queue. A team staff
+// put on hold is waited for on purpose and never counted. Mirrors overdue()
+// in pitch.ts.
+func pitchOverdue(slots []pitchSlot, now time.Time, minutesPerTeam int, after time.Duration) []pitchLate {
+	var late []pitchLate
+	for _, s := range slots {
+		if s.Status != pitchPending || s.Manual == manualOff || pitchAhead(slots, s.Team) > 0 {
+			continue
+		}
+		if by := now.Sub(pitchDue(slots, s.Team, minutesPerTeam)); by > after {
+			late = append(late, pitchLate{s.Team, by})
+		}
+	}
+	return late
+}
+
 type pitchScanInput struct {
 	Published bool
 	Slots     []pitchSlot
 	// The scanned participant's team, or "" for none.
 	Team string
-	// Who is in that team now, so a presenter who left is caught.
-	Members []string
-	UID     string
-	Jury    int
+	Jury int
+	// This person is already recorded as having presented.
+	Scanned bool
 }
 
 // decidePitchScan runs from "this is not your queue at all" to "not yet", so
-// the screen names the most useful fix: the right room before the right
-// person, the right person before the wait. Staff's "on" skips the wait only.
+// the screen names the most useful fix: the right room before the wait. Any
+// member counts: the first one scanned starts the turn, and every other
+// member who presents is recorded on it ("joined"). Staff's "on" skips the
+// wait only.
 func decidePitchScan(in pitchScanInput) string {
 	if !in.Published {
 		return "not-published"
@@ -455,10 +482,10 @@ func decidePitchScan(in pitchScanInput) string {
 	switch {
 	case mine.Jury != in.Jury:
 		return "wrong-jury"
-	case mine.Presenter != in.UID || !slices.Contains(in.Members, in.UID):
-		return "not-presenter"
-	case mine.Status == pitchDone:
+	case mine.Status == pitchDone && in.Scanned:
 		return "already"
+	case mine.Status == pitchDone:
+		return "joined"
 	case mine.Status == pitchSkipped:
 		return "skipped"
 	case mine.Manual == manualOff:

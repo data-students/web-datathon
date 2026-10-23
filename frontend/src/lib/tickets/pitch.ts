@@ -2,9 +2,15 @@
  * Final presentations: several juries at once, each with its own queue.
  *
  * A group is a team. Juries take whole challenges, so the teams of a challenge
- * never split between juries; inside a jury the order is drawn at random. One
- * member per team — the presenter — shows their personal QR, and the jury's
- * scanner only takes it once every team ahead of them in that jury has gone.
+ * never split between juries; inside a jury the order is drawn at random.
+ * Every member who presents shows their personal QR: the first one scanned
+ * starts the turn (once every team ahead in that jury has started), and each
+ * one is recorded as having presented — their `presentacions` mission.
+ *
+ * A team stops holding the queue when a member is scanned, when staff press
+ * "Comença presentació" or skip it, or — with automatic advance on — when it is
+ * PITCH_AUTO_MINUTES late. Started without a scan, it is "pendent de
+ * confirmació" until a member's QR is read.
  *
  * Free of `$lib` imports so `bun test` can load it. The server's copy is in
  * backend/extensions/tickets_rules.go, with the same test cases.
@@ -17,9 +23,11 @@ import type { Manual } from './vr';
 export const PITCH_MINUTES_PER_TEAM = 8;
 /** How far behind the plan a team can be and still read "on time". */
 export const PITCH_ON_TIME_TOLERANCE_MINUTES = 5;
+/** A turn this late and not started is flagged to staff. */
+export const PITCH_ALERT_MINUTES = 5;
+/** This late, with automatic advance on, it stops holding the queue. */
+export const PITCH_AUTO_MINUTES = 10;
 export const PITCH_START = '2026-11-15T09:00:00+01:00';
-/** Until when a team may pick who shows the QR. */
-export const PITCH_PRESENTER_DEADLINE = '2026-11-15T08:00:00+01:00';
 
 const MINUTE = 60_000;
 
@@ -45,7 +53,7 @@ export interface PitchTeam {
 	members: PitchMember[];
 }
 
-/** pending: still to go. done: the presenter was scanned (or staff marked it). */
+/** pending: still to go. done: started — by a scan, by staff or automatically. */
 export type PitchStatus = 'pending' | 'done' | 'skipped';
 
 export interface PitchSlot {
@@ -55,11 +63,12 @@ export interface PitchSlot {
 	position: number;
 	/** ISO 8601: the plan, never rewritten by delays. */
 	scheduledAt: string;
-	presenter: string;
 	status: PitchStatus;
 	manual: Manual;
-	/** ISO 8601, when the presenter was scanned. */
+	/** ISO 8601, when the turn started. */
 	startedAt: string | null;
+	/** A member's QR has been scanned for it; staff or automatic starts are not. */
+	confirmed: boolean;
 }
 
 /** A random integer in [0, n). Injected so tests, and the audit seed, can replay a draw. */
@@ -97,20 +106,6 @@ export function juryProblems(juries: readonly PitchJury[]): string[] {
 export type Exclusion = { team: string; reason: 'no-challenge' | 'no-jury' | 'no-checked-in' };
 
 /**
- * The presenter a team ends up with: their own pick while that person is still
- * in the team, otherwise somebody who came through the door, drawn at random.
- */
-export function pickPresenter(
-	team: PitchTeam,
-	chosen: string | undefined,
-	intn: IntN
-): string | null {
-	if (chosen && team.members.some((m) => m.uid === chosen)) return chosen;
-	const present = team.members.filter((m) => m.checkedIn).map((m) => m.uid);
-	return present.length ? present[intn(present.length)] : null;
-}
-
-/**
  * A draft schedule. Teams are taken in id order before any draw, so the result
  * depends on the draw alone and not on how the database happened to list them.
  * A team with nobody checked in is left out and reported, not given a turn
@@ -119,8 +114,6 @@ export function pickPresenter(
 export function generateSchedule(input: {
 	teams: readonly PitchTeam[];
 	juries: readonly PitchJury[];
-	/** team id → the presenter the team picked. */
-	presenters: ReadonlyMap<string, string>;
 	startAt: string;
 	minutesPerTeam: number;
 	intn: IntN;
@@ -151,11 +144,10 @@ export function generateSchedule(input: {
 				jury,
 				position: index + 1,
 				scheduledAt: new Date(start + index * input.minutesPerTeam * MINUTE).toISOString(),
-				// Never null: teams with nobody checked in were excluded above.
-				presenter: pickPresenter(team, input.presenters.get(team.id), input.intn)!,
 				status: 'pending',
 				manual: 'auto',
-				startedAt: null
+				startedAt: null,
+				confirmed: false
 			});
 		});
 	}
@@ -207,13 +199,50 @@ export function onTime(
 	return estimate.getTime() <= Date.parse(slot.scheduledAt) + tolerance * MINUTE;
 }
 
+/**
+ * When the next team of a jury should be on: its planned time, or one turn
+ * after the last team that started, whichever is later.
+ */
+export function due(
+	slots: readonly PitchSlot[],
+	team: string,
+	minutesPerTeam: number
+): Date | null {
+	const mine = slots.find((s) => s.team === team);
+	if (!mine) return null;
+	const starts = slots
+		.filter((s) => s.jury === mine.jury && s.startedAt)
+		.map((s) => Date.parse(s.startedAt!) + minutesPerTeam * MINUTE);
+	return new Date(Math.max(Date.parse(mine.scheduledAt), ...starts));
+}
+
+/**
+ * Per jury, the team whose turn it is and that is more than `afterMinutes`
+ * past due without starting: the one holding the queue. A team staff put on
+ * hold is waited for on purpose and never counted. Minutes late, by team.
+ */
+export function overdue(
+	slots: readonly PitchSlot[],
+	now: Date,
+	minutesPerTeam: number,
+	afterMinutes: number
+): Map<string, number> {
+	const late = new Map<string, number>();
+	for (const s of slots) {
+		if (s.status !== 'pending' || s.manual === 'off' || ahead(slots, s.team) > 0) continue;
+		const by = now.getTime() - due(slots, s.team, minutesPerTeam)!.getTime();
+		if (by > afterMinutes * MINUTE) late.set(s.team, Math.floor(by / MINUTE));
+	}
+	return late;
+}
+
 export type PitchScanOutcome =
 	| 'recorded'
+	| 'joined'
 	| 'already'
 	| 'not-published'
 	| 'no-team'
 	| 'wrong-jury'
-	| 'not-presenter'
 	| 'skipped'
 	| 'forced-off'
 	| 'not-yet';
@@ -222,26 +251,25 @@ export type PitchScanOutcome =
  * What a jury's scanner should do with a QR.
  *
  * The checks run from "this is not your queue at all" to "not yet", so the
- * screen names the most useful fix: the right room before the right person,
- * the right person before the wait. Staff's `on` skips the wait only; it does
- * not let the wrong person or the wrong jury through.
+ * screen names the most useful fix: the right room before the wait. Any member
+ * counts: the first one scanned starts the turn (`recorded`), every other
+ * member who presents is recorded on it (`joined`). Staff's `on` skips the
+ * wait only; it does not let the wrong jury through.
  */
 export function decidePitchScan(input: {
 	published: boolean;
 	slots: readonly PitchSlot[];
 	/** The scanned participant's team, if any. */
 	team: string | null;
-	/** Who is in that team now, so a presenter who left is caught. */
-	members: readonly string[];
-	uid: string;
 	jury: number;
+	/** This person is already recorded as having presented. */
+	scanned: boolean;
 }): PitchScanOutcome {
 	if (!input.published) return 'not-published';
 	const mine = input.team ? input.slots.find((s) => s.team === input.team) : undefined;
 	if (!mine) return 'no-team';
 	if (mine.jury !== input.jury) return 'wrong-jury';
-	if (mine.presenter !== input.uid || !input.members.includes(input.uid)) return 'not-presenter';
-	if (mine.status === 'done') return 'already';
+	if (mine.status === 'done') return input.scanned ? 'already' : 'joined';
 	if (mine.status === 'skipped') return 'skipped';
 	if (mine.manual === 'off') return 'forced-off';
 	if (mine.manual === 'on') return 'recorded';

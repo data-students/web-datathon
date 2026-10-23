@@ -375,34 +375,56 @@ export const admin = {
 				next: 'Next',
 				planned: 'Planned',
 				expected: 'Now',
-				presenter: 'Shows the QR',
-				status: { pending: 'Waiting', done: 'Presented', skipped: 'Skipped' }
+				presented: 'Scanned',
+				nobody: 'nobody scanned yet',
+				status: { pending: 'Waiting', done: 'Started', skipped: 'Skipped' },
+				unconfirmed: 'Not confirmed: no QR scanned',
+				overdue: (min: number) => `${min} min late and holding the queue`,
+				start: 'Start presentation'
 			},
 			actions: {
-				mark_done: 'Mark as presented (no scan)',
+				start: 'Start presentation (no scan)',
 				skip: 'Skip',
 				requeue: 'Back in the queue, at the end',
 				force_on: 'Let them scan now',
 				force_off: 'Put on hold',
 				auto: 'Back to normal',
-				move: 'Move to another place',
-				change_presenter: 'Change who shows the QR'
+				move: 'Move to another place'
 			},
 			to: { jury: 'Jury', position: 'Place' },
-			newPresenter: 'Shows the QR'
+			auto: {
+				title: 'Automatic advance',
+				lead: (alert: number, auto: number) =>
+					`A team that has not started ${alert} min after it is due is flagged here and on its jury's scanner. With automatic advance on, after ${auto} min it stops holding the queue and reads "awaiting confirmation" until a member is scanned. Every automatic move is in the log.`,
+				on: 'On',
+				off: 'Off',
+				turnOn: 'Turn on',
+				turnOff: 'Turn off'
+			},
+			logNames: {
+				auto_start: 'Started automatically',
+				auto_advance_on: 'Automatic advance on',
+				auto_advance_off: 'Automatic advance off',
+				mark_done: 'Marked as presented (no scan)',
+				change_presenter: 'Changed who shows the QR',
+				choose_presenter: 'Picked who shows the QR'
+			},
+			automatic: 'Automatic'
 		},
 		pitchScan: {
 			jury: 'Jury',
 			back: 'Change jury',
-			next: (team: string, who: string) => `Next: ${team}, ${who} shows the QR`,
+			next: (team: string) => `Next: ${team}`,
+			overdue: (team: string, min: number) =>
+				`${team} is ${min} min late. Start them from Turns, or skip them.`,
 			none: 'Nobody left in this jury.',
 			tally: 'this session',
 			outcome: {
 				recorded: 'Go ahead',
-				already: 'Already presented',
+				joined: 'Recorded',
+				already: 'Already recorded',
 				'not-yet': 'Not their turn yet',
 				'wrong-jury': 'Wrong jury',
-				'not-presenter': 'Not the presenter',
 				'no-team': 'No turn',
 				skipped: 'Skipped',
 				'forced-off': 'On hold',
@@ -412,10 +434,10 @@ export const admin = {
 			},
 			outcomeBody: {
 				recorded: '',
+				joined: 'Their team has already started: they are down as presenting.',
 				already: 'Nothing changed.',
 				'not-yet': '{n} team(s) to go before them.',
 				'wrong-jury': 'They present to jury {jury}.',
-				'not-presenter': '{name} has to scan for this team.',
 				'no-team': 'Their team has no presentation turn.',
 				skipped: 'Put them back in the queue from Turns if they should present.',
 				'forced-off': 'Staff put this team on hold. Change it in Turns.',

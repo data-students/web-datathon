@@ -773,20 +773,8 @@ export const ca = {
 			},
 			pitch: {
 				title: 'Presentació final',
-				presenter: {
-					heading: 'Qui ensenya el QR',
-					lead: "Només una persona de l'equip escaneja el QR davant del jurat. Trieu-la vosaltres.",
-					until: (day: string, time: string) => `Ho podeu canviar fins ${day} a les ${time}.`,
-					closed: "Ja no es pot canviar. Si hi ha cap problema, parleu amb l'organització.",
-					none: "Encara no l'heu triat. Si no ho feu, en triarem una persona a l'atzar d'entre les que heu fet el check-in.",
-					save: 'Desa',
-					saved: 'Desat.',
-					errors: {
-						'deadline-passed': "Ja ha passat l'hora límit.",
-						'not-a-member': "Aquesta persona ja no és de l'equip.",
-						generic: "No s'ha pogut desar. Torna-ho a provar."
-					} as Record<string, string>
-				},
+				everyone:
+					"Cadascú de l'equip que presenti ensenya el seu QR al jurat: així queda registrat qui ha presentat i compta per a la missió 09.",
 				unpublished:
 					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
 				noTurn:
@@ -799,11 +787,12 @@ export const ca = {
 				ahead: (n: number) => `Queden ${n} grups davant vostre.`,
 				one: 'Només queda 1 grup davant vostre: aneu cap a la sala.',
 				now: 'Us toca!',
-				showYou: 'Ensenya el teu QR al jurat.',
-				show: (name: string) => `${name} ha d\'ensenyar el seu QR al jurat.`,
-				who: (name: string) => `Ensenya el QR: ${name}`,
-				whoYou: 'Ensenyes el QR tu.',
+				show: 'Ensenyeu el QR al jurat, cadascú el seu.',
 				done: 'Ja heu presentat. Bona feina!',
+				unconfirmed:
+					"Pendent de confirmació: l'organització ha donat pas al vostre torn, però encara no s'ha escanejat cap QR de l'equip.",
+				meScanned: 'El teu QR ja està registrat: has presentat.',
+				meMissing: 'El teu QR encara no està registrat. Si has presentat, ensenya-li al jurat.',
 				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
 				qr: 'Obre el meu QR',
 				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.'

@@ -60,7 +60,7 @@
 		publish: a.pitch.publish,
 		save_juries: a.pitch.juries.save,
 		rebalance: a.pitch.juries.rebalance,
-		choose_presenter: a.pitch.newPresenter
+		...a.pitch.logNames
 	};
 	const actionName = (entry: AuditEntry) =>
 		(entry.targetType.startsWith('pitch') ? pitchNames : vrNames)[entry.action] ?? entry.action;
@@ -124,7 +124,7 @@
 							<td class="text-ink-muted tabular-nums sm:py-3 sm:pr-4 sm:whitespace-nowrap">
 								{when(entry.at)}
 							</td>
-							<td class="sm:py-3 sm:pr-4">{entry.actor}</td>
+							<td class="sm:py-3 sm:pr-4">{entry.actor || a.pitch.automatic}</td>
 							<td class="font-medium sm:py-3 sm:pr-4">{actionName(entry)}</td>
 							<!-- The name staff know; the raw id only when there is nothing better. -->
 							{#if entry.targetLabel}

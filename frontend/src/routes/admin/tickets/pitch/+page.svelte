@@ -5,8 +5,9 @@
 	 * Before: decide the juries (how many, where, which challenges each one
 	 * hears), draw a random order inside each, look it over, publish. After:
 	 * one queue per jury, its scanner one tap away, and the manual fixes the
-	 * day will need — a team marked as presented when nobody scanned, skipped,
-	 * put back, moved, or given a different presenter.
+	 * day will need — a turn started when nobody scanned ("Comença
+	 * presentació"), skipped, put back or moved. A turn holding its jury past the
+	 * margin is flagged; automatic advance (off until switched on) moves it on.
 	 *
 	 * Juries are set challenge by challenge — each challenge picks one jury — so
 	 * a challenge in two juries cannot even be entered. Once published, changing
@@ -164,14 +165,29 @@
 	/* ---- One team's change ---- */
 
 	let editing = $state<string | null>(null);
-	let action = $state<PitchOverride['action']>('mark_done');
+	let action = $state<PitchOverride['action']>('start');
 	let saving = $state(false);
 	let formError = $state('');
 
-	function edit(team: string | null) {
+	function edit(team: string | null, first: PitchOverride['action'] = 'start') {
 		editing = team;
-		action = 'mark_done';
+		action = first;
 		formError = '';
+	}
+
+	/* ---- Automatic advance ---- */
+
+	let autoNote = $state('');
+	async function setAuto(event: SubmitEvent) {
+		event.preventDefault();
+		const reason = String(new FormData(event.currentTarget as HTMLFormElement).get('reason') ?? '');
+		autoNote = '';
+		try {
+			await ticketsAdminSource.setPitchAuto(!schedule?.autoAdvance, reason);
+			await load();
+		} catch (e) {
+			autoNote = errorText(e);
+		}
 	}
 
 	async function submitChange(event: SubmitEvent, team: string) {
@@ -187,9 +203,7 @@
 						position: Number(form.get('position')),
 						reason
 					}
-				: action === 'change_presenter'
-					? { action, team, uid: String(form.get('uid')), reason }
-					: { action, team, reason }
+				: { action, team, reason }
 		) as PitchOverride;
 		saving = true;
 		formError = '';
@@ -305,6 +319,33 @@
 				{/if}
 			</section>
 
+			{#if schedule.published}
+				<!-- Automatic advance: off until staff switch it on, with a reason. -->
+				<section class="rounded-lg border border-border-subtle bg-surface-raised p-5">
+					<div class="flex flex-wrap items-center gap-3">
+						<h2 class="text-[1.125rem] font-medium">{p.auto.title}</h2>
+						<span class="flex items-center gap-2 text-[0.875rem]">
+							<span
+								class="size-2.5 rounded-full {schedule.autoAdvance ? 'bg-success' : 'bg-ink-muted'}"
+								aria-hidden="true"
+							></span>
+							{schedule.autoAdvance ? p.auto.on : p.auto.off}
+						</span>
+					</div>
+					<p class="mt-1 text-[0.9375rem] text-pretty text-ink-muted">
+						{p.auto.lead(schedule.alertMinutes, schedule.autoMinutes)}
+					</p>
+					<form onsubmit={setAuto} class="mt-4 flex flex-wrap items-end gap-3">
+						{@render reasonField('auto')}
+						<button type="submit" class={button}>
+							{schedule.autoAdvance ? p.auto.turnOff : p.auto.turnOn}
+						</button>
+						{#if autoNote}<span role="alert" class="text-[0.8125rem] text-danger">{autoNote}</span
+							>{/if}
+					</form>
+				</section>
+			{/if}
+
 			<!-- Queues: the screen's job on the day, so it comes first once there is one. -->
 			{#if schedule.rows.length}
 				<div class="grid gap-4 xl:grid-cols-2">
@@ -348,6 +389,9 @@
 												<span class="text-[0.8125rem] {statusTone[row.status]}">
 													{p.queue.status[row.status]}
 												</span>
+												{#if row.status === 'done' && !row.confirmed}
+													<span class="text-[0.8125rem] text-caution">· {p.queue.unconfirmed}</span>
+												{/if}
 												{#if row.manual !== 'auto'}
 													<span class="text-[0.8125rem] text-ink-muted"
 														>· {a.vr.manual[row.manual]}</span
@@ -357,7 +401,6 @@
 											<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted tabular-nums">
 												{[
 													row.challenge,
-													`${p.queue.presenter}: ${row.presenter.name}`,
 													`${p.queue.planned} ${time(row.scheduledAt)}`,
 													// The estimate only earns a place once it differs from the plan.
 													...(row.status === 'pending' &&
@@ -367,10 +410,35 @@
 														: [])
 												].join(' · ')}
 											</p>
-											<div class="mt-2 pl-9">
+											{#if row.status !== 'pending'}
+												<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted">
+													{p.queue.presented}:
+													{row.checkins.map((c) => c.name).join(', ') || p.queue.nobody}
+												</p>
+											{/if}
+											{#if row.overdue !== null}
+												<p
+													role="alert"
+													class="mt-2 ml-9 flex items-center gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[0.8125rem] text-danger"
+												>
+													<Icon name="alert" size="1rem" />
+													{p.queue.overdue(row.overdue)}
+												</p>
+											{/if}
+											<div class="mt-2 flex flex-wrap gap-2 pl-9">
+												{#if isNext}
+													<button
+														type="button"
+														onclick={() => edit(row.team, 'start')}
+														aria-label="{p.queue.start}: {row.teamName}"
+														class={primary}
+													>
+														{p.queue.start}
+													</button>
+												{/if}
 												<button
 													type="button"
-													onclick={() => edit(row.team)}
+													onclick={() => edit(row.team, isNext ? 'skip' : 'start')}
 													aria-label="{a.change}: {row.teamName}"
 													class={button}
 												>
@@ -411,15 +479,6 @@
 																	value={row.position}
 																	class="{field} w-24"
 																/>
-															</label>
-														{:else if action === 'change_presenter'}
-															<label class="flex flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
-																{p.newPresenter}
-																<select name="uid" value={row.presenter.uid} class={field}>
-																	{#each row.members as member (member.uid)}
-																		<option value={member.uid}>{member.name}</option>
-																	{/each}
-																</select>
 															</label>
 														{/if}
 													</div>
