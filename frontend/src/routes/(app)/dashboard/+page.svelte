@@ -24,7 +24,7 @@
 		phaseProgress,
 		PHASES
 	} from '$lib/config/participant';
-	import { EMAILS, VENUE, landingSection } from '$lib/config/site';
+	import { EMAILS, VENUE } from '$lib/config/site';
 	import { withdrawApplication } from '$lib/application';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
@@ -34,6 +34,7 @@
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import VenueMap from '$lib/components/landing/VenueMap.svelte';
+	import SchedulePanel from '$lib/components/landing/SchedulePanel.svelte';
 
 	const t = $derived(locale.t);
 	const d = $derived(t.portal);
@@ -216,18 +217,29 @@
 	</div>
 </section>
 
-<!-- 2. Practical things -->
+<!-- 2. The weekend, to hand: where it is and what happens each hour -->
 <section class="bg-paper py-[clamp(3.5rem,8vw,7rem)]">
-	<div class="shell grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+	<div class="shell grid items-end gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+		<h2 class="text-cooling type-section text-balance">{d.logistics.title}</h2>
 		<div>
-			<h2 class="text-cooling type-section">
-				{d.logistics.title}
-			</h2>
+			<p class="measure text-[1rem] leading-[1.55] text-slate">{d.logistics.intro}</p>
+			<div class="mt-6">
+				<Pill
+					variant="outline"
+					href={t.sections.schedule.file}
+					download={t.sections.schedule.file.slice(1)}
+				>
+					{t.sections.schedule.cta}
+					<Icon name="download" size="0.95rem" />
+				</Pill>
+			</div>
 		</div>
-		<p class="measure text-[0.9375rem] leading-relaxed text-slate">{d.logistics.intro}</p>
 	</div>
 
-	<div class="shell mt-[clamp(2.5rem,6vw,4.5rem)] grid gap-4 sm:grid-cols-2">
+	<!-- The programme itself rather than a card pointing at it: the same plate as
+	     the landing, so the two can never disagree. The map stands beside it at
+	     its height, so the pair reads as one answer to "where and when". -->
+	<div class="shell mt-[clamp(2.5rem,6vw,4.5rem)] grid gap-4 lg:grid-cols-2">
 		<!-- Real destination: the venue opens in the visitor's own map app. The
 		     same map as the landing's "On?" tile, darkened from the bottom so the
 		     words sit on it rather than on the streets. -->
@@ -235,14 +247,14 @@
 			href={VENUE.mapUrl}
 			target="_blank"
 			rel="noreferrer"
-			class="rounded-card group relative flex min-h-[15rem] flex-col justify-end overflow-hidden bg-night p-6 text-white transition-transform duration-300 ease-out-expo hover:-translate-y-0.5"
+			class="rounded-card group relative flex min-h-[18rem] flex-col justify-end overflow-hidden bg-night p-6 text-white sm:p-9"
 		>
 			<VenueMap alt={t.factsheet.where.mapAlt} />
 			<span
 				class="pointer-events-none absolute inset-0 bg-gradient-to-t from-night/90 via-night/35 via-45% to-transparent to-75%"
 				aria-hidden="true"
 			></span>
-			<span class="relative flex items-start justify-between gap-4">
+			<span class="relative flex items-end justify-between gap-4">
 				<span>
 					<span class="block text-[1.5rem] tracking-[-0.02em]">{d.logistics.map.title}</span>
 					<span class="mt-2 block text-[0.875rem] text-white/75">{d.logistics.map.body}</span>
@@ -257,27 +269,7 @@
 			</span>
 		</a>
 
-		<!-- The programme lives on the landing page; there is no file to download. -->
-		<a
-			href={landingSection('schedule')}
-			class="group rounded-card flex min-h-[15rem] flex-col justify-end bg-paper-sunk p-6"
-		>
-			<p class="text-[1.5rem] tracking-[-0.02em] text-graphite">{d.logistics.schedule.title}</p>
-			<p class="measure mt-2 text-[0.875rem] text-slate">{d.logistics.schedule.body}</p>
-			<span class="kicker mt-5 flex items-center gap-2 text-slate group-hover:text-graphite">
-				{d.logistics.schedule.action}
-				<Icon name="arrow-right" size="0.9rem" />
-			</span>
-		</a>
-	</div>
-
-	<div class="shell mt-[clamp(4rem,10vw,8rem)] text-center">
-		<p class="kicker text-slate">{d.closing.kicker}</p>
-		<p
-			class="text-cooling mx-auto mt-6 max-w-3xl text-[clamp(1.5rem,4vw,3rem)] leading-[1.08] font-normal tracking-[-0.035em] text-balance"
-		>
-			{d.closing.statement}
-		</p>
+		<SchedulePanel />
 	</div>
 </section>
 
