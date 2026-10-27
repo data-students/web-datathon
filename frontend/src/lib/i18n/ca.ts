@@ -90,7 +90,6 @@ export const ca = {
 		label: 'Patrocinadors i col·laboradors',
 		sponsors: 'Patrocinadors',
 		collaborators: 'Col·laboradors',
-		past: "Col·laboradors d'edicions anteriors",
 		alt: (name: string) => `Logotip de ${name}`
 	},
 
@@ -146,9 +145,9 @@ export const ca = {
 						name: 'Dissabte',
 						date: '14/11',
 						items: [
-							{ time: '8:30–9:00', what: 'Check-in' },
+							{ time: '8:30', what: 'Check-in al Vèrtex' },
 							{ time: '9:00', what: 'Cerimònia inaugural' },
-							{ time: '10:00', what: 'Esmorzar al Vèrtex i presentació dels reptes' },
+							{ time: '10:00', what: 'Esmorzar i presentació dels reptes' },
 							{ time: '11:30', what: "Excursió a l'FME" },
 							{ time: '12:00', what: 'GitHub 101' },
 							{ time: '14:00', what: 'Dinar' },
@@ -169,9 +168,11 @@ export const ca = {
 						items: [
 							{ time: '9:00', what: 'Esmorzar' },
 							{ time: '12:00', what: 'Últim avís per a les entregues' },
-							{ time: '14:00', what: 'Dinar' },
-							{ time: '14:30–16:30', what: 'Demos' },
-							{ time: '17:00', what: 'Cerimònia de premis' }
+							{ time: '13:00', what: 'Dinar' },
+							{ time: '14:00', what: 'Demos' },
+							{ time: '17:00', what: "Deliberació del jurat i excursió a l'ETSEIB" },
+							{ time: '17:30', what: 'Cerimònia de premis' },
+							{ time: '18:30', what: 'Comiat' }
 						]
 					}
 				]

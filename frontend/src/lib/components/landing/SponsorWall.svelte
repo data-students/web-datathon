@@ -2,19 +2,17 @@
 	/**
 	 * The logo wall, running as two counter-drifting marquees like the comp.
 	 *
-	 * Three lanes, each under its own label so nobody reads a collaborator as a
-	 * sponsor: this year's sponsors, this year's collaborators, then the
-	 * companies behind earlier editions. The last lane is drawn a step smaller —
-	 * it is a record, and should not compete with the people paying for this
-	 * one. Replacing any list means editing SPONSORS, COLLABORATORS or
-	 * PAST_PARTNERS in `$lib/config/site`, nothing here.
+	 * Two lanes, each under its own label so nobody reads a collaborator as a
+	 * sponsor: this year's sponsors, then this year's collaborators. Replacing
+	 * either list means editing SPONSORS or COLLABORATORS in `$lib/config/site`,
+	 * nothing here.
 	 *
 	 * Logos are desaturated to sit inside the page's own palette and return to
 	 * their real colours on hover — a sponsor's mark should always be reachable in
 	 * its correct form.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { SPONSORS, COLLABORATORS, PAST_PARTNERS, ANCHORS } from '$lib/config/site';
+	import { SPONSORS, COLLABORATORS, ANCHORS } from '$lib/config/site';
 
 	/**
 	 * `night` is the participant dashboard, where the wall sits on the black
@@ -36,21 +34,19 @@
 
 	/**
 	 * One lane can only say who backs this edition; the full wall can say in what
-	 * capacity, and who came before. `scale` shrinks a lane's logos as a group,
-	 * keeping the optical balance `h` sets between them.
+	 * capacity.
 	 */
 	const rows = $derived(
 		laneCount === 1
-			? [{ label: t.sponsors.label, logos: [...SPONSORS, ...COLLABORATORS], scale: 1 }]
+			? [{ label: t.sponsors.label, logos: [...SPONSORS, ...COLLABORATORS] }]
 			: [
-					{ label: t.sponsors.sponsors, logos: SPONSORS, scale: 1 },
-					{ label: t.sponsors.collaborators, logos: COLLABORATORS, scale: 1 },
-					{ label: t.sponsors.past, logos: PAST_PARTNERS, scale: 0.8 }
+					{ label: t.sponsors.sponsors, logos: SPONSORS },
+					{ label: t.sponsors.collaborators, logos: COLLABORATORS }
 				]
 	);
 
 	/** Each lane drifts at its own pace and alternate lanes run backwards. */
-	const DRIFT = [46, 58, 70];
+	const DRIFT = [46, 58];
 </script>
 
 <section id={ANCHORS.sponsors} class="scroll-mt-28 overflow-hidden py-10 sm:py-14">
@@ -70,7 +66,7 @@
 										alt={copy === 0 ? t.sponsors.alt(sponsor.name) : ''}
 										loading="lazy"
 										decoding="async"
-										style="height: {Math.round(sponsor.h * row.scale)}px"
+										style="height: {sponsor.h}px"
 										class="w-auto max-w-[15rem] scale-[0.72] object-contain transition duration-300 sm:scale-100 {tone ===
 										'night'
 											? 'opacity-60 brightness-0 invert hover:opacity-100'
