@@ -15,7 +15,6 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
-<<<<<<< Updated upstream
 	import {
 		canWithdraw,
 		hasWithdrawn,
@@ -25,12 +24,8 @@
 		phaseProgress,
 		PHASES
 	} from '$lib/config/participant';
-	import { EMAILS, VENUE } from '$lib/config/site';
+	import { EMAILS, VENUE, landingSection } from '$lib/config/site';
 	import { withdrawApplication } from '$lib/application';
-=======
-	import { phaseActions, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
-	import { VENUE, landingSection } from '$lib/config/site';
->>>>>>> Stashed changes
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
