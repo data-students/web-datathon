@@ -74,7 +74,7 @@
 					<div class="text-left">
 						<dt class="sr-only">{stat.label}</dt>
 						<dd
-							class="text-[clamp(1.75rem,7.9vw,7.45rem)] leading-[1.05] font-normal tracking-[-0.03em] tabular-nums"
+							class="text-[6.6vw] leading-[1.05] font-normal tracking-[-0.03em] whitespace-nowrap tabular-nums sm:text-[clamp(1.75rem,7.9vw,7.45rem)]"
 						>
 							{stat.value}
 						</dd>

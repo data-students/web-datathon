@@ -4,7 +4,12 @@
 	 * itself, one day at a time.
 	 *
 	 * Saturday alone is fifteen rows, so the two days share the plate behind a
-	 * pair of tabs rather than stacking into a column twice its height. On the
+	 * pair of tabs rather than stacking into a column twice its height. The plate
+	 * hugs its content. From `md`, where the section's text is centred against
+	 * the plate, both days share one grid cell and only the chosen one is visible,
+	 * so the plate is as tall as the longer day and switching tabs never moves the
+	 * copy beside it. Below `md` nothing sits beside it, so each day takes only
+	 * its own height. On the
 	 * Sunday of the event the plate opens on Sunday — that is the day anyone
 	 * looking is in.
 	 *
@@ -51,7 +56,7 @@
 </script>
 
 <div
-	class="on-night relative isolate flex min-h-[21rem] flex-col overflow-hidden rounded-card bg-night p-6 text-white sm:min-h-[26rem] sm:p-9 lg:aspect-[662/758]"
+	class="on-night relative isolate flex flex-col overflow-hidden rounded-card bg-night p-6 text-white sm:p-9"
 >
 	<PlanDrawing class="-z-10 opacity-40" fade="to bottom left" />
 
@@ -63,7 +68,7 @@
 				role="tab"
 				id="schedule-tab-{i}"
 				aria-selected={day === i}
-				aria-controls="schedule-day"
+				aria-controls="schedule-day-{i}"
 				tabindex={day === i ? 0 : -1}
 				onclick={() => (day = i)}
 				onkeydown={step}
@@ -79,32 +84,41 @@
 		{/each}
 	</div>
 
-	<div id="schedule-day" role="tabpanel" aria-labelledby="schedule-tab-{day}" class="mt-5">
-		<ol class="flex flex-col">
-			{#each panel.days[day].items as item (item.time + item.what)}
-				{@const mark = sponsorMark(item.note)}
-				<li class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 py-[0.42rem] sm:gap-x-6">
-					<span
-						class="w-[6ch] font-mono text-[1rem] leading-[1.15] tracking-[-0.02em] whitespace-nowrap text-signal tabular-nums sm:text-[1.2rem]"
-						>{item.time}</span
-					>
-					<span
-						class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] leading-[1.3]"
-					>
-						{item.what}
-						{#if mark}
-							<img
-								src={mark.src}
-								alt={mark.name}
-								style="height: {Math.round(mark.h * LOGO_SCALE)}px"
-								class="w-auto opacity-75 brightness-0 invert"
-							/>
-						{:else if item.note}
-							<span class="text-white/60">{item.note}</span>
-						{/if}
-					</span>
-				</li>
-			{/each}
-		</ol>
+	<div class="mt-5 grid">
+		{#each panel.days as d, i (d.name)}
+			<div
+				id="schedule-day-{i}"
+				role="tabpanel"
+				aria-labelledby="schedule-tab-{i}"
+				class="col-start-1 row-start-1 {day === i ? '' : 'max-md:hidden md:invisible'}"
+			>
+				<ol class="flex flex-col">
+					{#each d.items as item (item.time + item.what)}
+						{@const mark = sponsorMark(item.note)}
+						<li class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 py-[0.42rem] sm:gap-x-6">
+							<span
+								class="w-[6ch] font-mono text-[1rem] leading-[1.15] tracking-[-0.02em] whitespace-nowrap text-signal tabular-nums sm:text-[1.2rem]"
+								>{item.time}</span
+							>
+							<span
+								class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] leading-[1.3]"
+							>
+								{item.what}
+								{#if mark}
+									<img
+										src={mark.src}
+										alt={mark.name}
+										style="height: {Math.round(mark.h * LOGO_SCALE)}px"
+										class="w-auto opacity-75 brightness-0 invert"
+									/>
+								{:else if item.note}
+									<span class="text-white/60">{item.note}</span>
+								{/if}
+							</span>
+						</li>
+					{/each}
+				</ol>
+			</div>
+		{/each}
 	</div>
 </div>

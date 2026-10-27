@@ -65,7 +65,7 @@ export const en: Dictionary = {
 		artAlt:
 			"Animated plan of Barcelona's Eixample in perspective: the grid swells in the distance and settles into chamfered blocks crossed by the Diagonal, on black",
 		stats: [
-			{ value: '€2000', label: 'In prizes' },
+			{ value: '+€2000', label: 'In prizes' },
 			{ value: '+400', label: 'Participants' },
 			{ value: 'Free', label: 'Entry and participation' }
 		]
@@ -342,22 +342,12 @@ export const en: Dictionary = {
 		logistics: {
 			title: 'Logistics and what comes next',
 			intro:
-				'Want to back young data science talent? Sponsor the event by dropping us an email. And if you have any question, or ideas and suggestions for future projects, we would love to hear them.',
+				"Where it is, when it starts and what happens each hour. Download the schedule to your phone: on the day you'll have it to hand even if the wifi lets you down.",
 			map: {
 				title: 'Map',
 				body: 'Faculty of Mathematics and Statistics (FME-UPC)',
 				action: 'Take me there'
-			},
-			schedule: {
-				title: 'Schedule',
-				body: '48 hours of code. Three challenges, optional workshops and social activities.',
-				action: 'See the schedule'
 			}
-		},
-
-		closing: {
-			kicker: 'YOUR WEEKEND OF DIGITAL TRANSFORMATION STARTS HERE',
-			statement: 'Go from analysis to real impact'
 		},
 
 		profile: {
