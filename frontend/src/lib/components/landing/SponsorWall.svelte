@@ -2,16 +2,17 @@
 	/**
 	 * The logo wall, running as two counter-drifting marquees like the comp.
 	 *
-	 * The 2026 roster is not closed, so the label states which edition these
-	 * companies actually backed. Replacing the list means editing SPONSORS in
-	 * `$lib/config/site`, nothing here.
+	 * Two lanes, each under its own label so nobody reads a collaborator as a
+	 * sponsor: this year's sponsors, then this year's collaborators. Replacing
+	 * either list means editing SPONSORS or COLLABORATORS in `$lib/config/site`,
+	 * nothing here.
 	 *
 	 * Logos are desaturated to sit inside the page's own palette and return to
 	 * their real colours on hover — a sponsor's mark should always be reachable in
 	 * its correct form.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
-	import { SPONSORS, ANCHORS } from '$lib/config/site';
+	import { SPONSORS, COLLABORATORS, ANCHORS } from '$lib/config/site';
 
 	/**
 	 * `night` is the participant dashboard, where the wall sits on the black
@@ -31,41 +32,51 @@
 
 	const t = $derived(locale.t);
 
-	// Split so the two rows carry different marks rather than the same list twice.
+	/**
+	 * One lane can only say who backs this edition; the full wall can say in what
+	 * capacity.
+	 */
 	const rows = $derived(
 		laneCount === 1
-			? [SPONSORS]
-			: [SPONSORS.filter((_, i) => i % 2 === 0), SPONSORS.filter((_, i) => i % 2 === 1)]
+			? [{ label: t.sponsors.label, logos: [...SPONSORS, ...COLLABORATORS] }]
+			: [
+					{ label: t.sponsors.sponsors, logos: SPONSORS },
+					{ label: t.sponsors.collaborators, logos: COLLABORATORS }
+				]
 	);
+
+	/** Each lane drifts at its own pace and alternate lanes run backwards. */
+	const DRIFT = [46, 58];
 </script>
 
 <section id={ANCHORS.sponsors} class="scroll-mt-28 overflow-hidden py-10 sm:py-14">
-	<h2 class="kicker shell mb-8 sm:mb-10 {tone === 'night' ? 'text-white/70' : 'text-slate'}">
-		{t.sponsors.label}
-	</h2>
-
-	<div class="marquee flex flex-col gap-8 sm:gap-11">
+	<div class="marquee flex flex-col gap-10 sm:gap-14">
 		{#each rows as row, i (i)}
-			<div class="track" class:reverse={i === 1}>
-				{#each [0, 1] as copy (copy)}
-					<ul class="lane" aria-hidden={copy === 1 ? 'true' : undefined}>
-						{#each row as sponsor (sponsor.name)}
-							<li class="shrink-0">
-								<img
-									src={sponsor.src}
-									alt={copy === 0 ? t.sponsors.alt(sponsor.name) : ''}
-									loading="lazy"
-									decoding="async"
-									style="height: {sponsor.h}px"
-									class="w-auto max-w-[15rem] scale-[0.72] object-contain transition duration-300 sm:scale-100 {tone ===
-									'night'
-										? 'opacity-60 brightness-0 invert hover:opacity-100'
-										: 'opacity-55 grayscale hover:opacity-100 hover:grayscale-0'}"
-								/>
-							</li>
-						{/each}
-					</ul>
-				{/each}
+			<div>
+				<h2 class="kicker shell mb-6 sm:mb-8 {tone === 'night' ? 'text-white/70' : 'text-slate'}">
+					{row.label}
+				</h2>
+				<div class="track" class:reverse={i % 2 === 1} style="animation-duration: {DRIFT[i]}s">
+					{#each [0, 1] as copy (copy)}
+						<ul class="lane" aria-hidden={copy === 1 ? 'true' : undefined}>
+							{#each row.logos as sponsor (sponsor.name)}
+								<li class="shrink-0">
+									<img
+										src={sponsor.src}
+										alt={copy === 0 ? t.sponsors.alt(sponsor.name) : ''}
+										loading="lazy"
+										decoding="async"
+										style="height: {sponsor.h}px"
+										class="w-auto max-w-[15rem] scale-[0.72] object-contain transition duration-300 sm:scale-100 {tone ===
+										'night'
+											? 'opacity-60 brightness-0 invert hover:opacity-100'
+											: 'opacity-55 grayscale hover:opacity-100 hover:grayscale-0'}"
+									/>
+								</li>
+							{/each}
+						</ul>
+					{/each}
+				</div>
 			</div>
 		{/each}
 	</div>
@@ -78,14 +89,13 @@
 		animation: drift 46s linear infinite;
 	}
 	.track.reverse {
-		animation-duration: 58s;
 		animation-direction: reverse;
 	}
 	/*
 	 * `min-width: 100vw` is what makes the loop work, not a nicety.
 	 *
 	 * The track scrolls by exactly one lane (`translateX(-50%)` over two identical
-	 * lanes). With nine logos split across two rows, a lane of `max-content` is
+	 * lanes). With five to seven logos to a row, a lane of `max-content` is
 	 * around 1150px — narrower than most viewports — so there was always a moment
 	 * with the track's end on screen and blank space after it. Forcing every lane
 	 * to at least a viewport removes that by construction at any window size, and

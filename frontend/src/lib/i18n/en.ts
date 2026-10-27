@@ -80,7 +80,9 @@ export const en: Dictionary = {
 	},
 
 	sponsors: {
-		label: 'Some of our previous partners:',
+		label: 'Sponsors and partners',
+		sponsors: 'Sponsors',
+		collaborators: 'Partners',
 		alt: (name: string) => `${name} logo`
 	},
 
@@ -127,10 +129,45 @@ export const en: Dictionary = {
 			title: 'Schedule',
 			body: 'Opening, workshops, mentoring, activities and the prize-giving: the whole weekend, hour by hour.',
 			cta: 'Download schedule',
-			ctaPending: 'Coming soon',
+			file: '/schedule-datathon-fme.pdf',
 			panel: {
-				headline: "We're cooking it up!",
-				body: "We're fitting the last pieces together so you don't miss a minute. The moment it's ready, it lands right here. Stay tuned!"
+				label: 'Schedule by day',
+				days: [
+					{
+						name: 'Saturday',
+						date: '14 Nov',
+						items: [
+							{ time: '8:30', what: 'Check-in at Vèrtex' },
+							{ time: '9:00', what: 'Opening ceremony' },
+							{ time: '10:00', what: 'Breakfast and the challenges presented' },
+							{ time: '11:30', what: 'Walk over to the FME' },
+							{ time: '12:00', what: 'GitHub 101' },
+							{ time: '14:00', what: 'Lunch' },
+							{ time: '15:00', what: 'First round of talks', note: 'Qualcomm' },
+							{ time: '16:00', what: 'Second round of talks', note: 'Innovamat' },
+							{ time: '17:00', what: 'Snacks' },
+							{ time: '18:00', what: 'VR activity' },
+							{ time: '19:00', what: 'Third round of talks', note: 'Novartis' },
+							{ time: '21:00', what: 'Dinner' },
+							{ time: '22:00', what: 'Wikirace' },
+							{ time: '0:00', what: 'Midnight snack' },
+							{ time: '0:30', what: 'Karaoke' }
+						]
+					},
+					{
+						name: 'Sunday',
+						date: '15 Nov',
+						items: [
+							{ time: '9:00', what: 'Breakfast' },
+							{ time: '12:00', what: 'Last call for submissions' },
+							{ time: '13:00', what: 'Lunch' },
+							{ time: '14:00', what: 'Demos' },
+							{ time: '17:00', what: 'Jury deliberation and walk over to ETSEIB' },
+							{ time: '17:30', what: 'Awards ceremony' },
+							{ time: '18:30', what: 'Farewell' }
+						]
+					}
+				]
 			}
 		},
 		about: {
@@ -314,7 +351,7 @@ export const en: Dictionary = {
 			schedule: {
 				title: 'Schedule',
 				body: '48 hours of code. Three challenges, optional workshops and social activities.',
-				pending: 'Detailed programme still to be published'
+				action: 'See the schedule'
 			}
 		},
 
