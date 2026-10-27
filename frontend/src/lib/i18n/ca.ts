@@ -83,10 +83,13 @@ export const ca = {
 		]
 	},
 
-	// The comp shows the 2025 logo wall with no label. The 2026 roster is not
-	// closed, so the label says which edition these companies backed.
+	// The comp shows the logo wall with no label. Each lane is labelled so a
+	// collaborator or a past partner is never read as a current sponsor; `label`
+	// is for the single-lane strip.
 	sponsors: {
-		label: 'Alguns dels nostres col·laboradors',
+		label: 'Patrocinadors i col·laboradors',
+		sponsors: 'Patrocinadors',
+		collaborators: 'Col·laboradors',
 		alt: (name: string) => `Logotip de ${name}`
 	},
 
@@ -131,15 +134,48 @@ export const ca = {
 		schedule: {
 			n: '01',
 			title: 'Horari',
-			// The old copy promised the visitor could consult the programme here. It
-			// does not exist, so the paragraph says what it will hold and the plate
-			// says it is not ready — each fact once.
 			body: 'Obertura, tallers, mentories, activitats i entrega de premis: tot el cap de setmana, hora a hora.',
 			cta: 'Descarregar Horari', // FIXED: comp reads "Descargar", which is Spanish
-			ctaPending: 'Disponible properament',
+			// Printed from this panel by `scripts/schedule-pdf.mjs` into `static/`.
+			file: '/horari-datathon-fme.pdf',
 			panel: {
-				headline: 'Ho estem cuinant!',
-				body: 'Estem encaixant les últimes peces perquè no et perdis ni un minut. Quan estigui a punt, el penjarem aquí. Stay tuned!'
+				label: 'Horari per dia',
+				days: [
+					{
+						name: 'Dissabte',
+						date: '14/11',
+						items: [
+							{ time: '8:30', what: 'Check-in al Vèrtex' },
+							{ time: '9:00', what: 'Cerimònia inaugural' },
+							{ time: '10:00', what: 'Esmorzar i presentació dels reptes' },
+							{ time: '11:30', what: "Excursió a l'FME" },
+							{ time: '12:00', what: 'GitHub 101' },
+							{ time: '14:00', what: 'Dinar' },
+							{ time: '15:00', what: 'Primer torn de xerrades', note: 'Qualcomm' },
+							{ time: '16:00', what: 'Segon torn de xerrades', note: 'Innovamat' },
+							{ time: '17:00', what: 'Snacks' },
+							{ time: '18:00', what: 'Activitat de realitat virtual' },
+							{ time: '19:00', what: 'Tercer torn de xerrades', note: 'Novartis' },
+							{ time: '21:00', what: 'Sopar' },
+							{ time: '22:00', what: 'Wikirace' },
+							{ time: '0:00', what: 'Pica-pica de mitjanit' },
+							{ time: '0:30', what: 'Karaoke' }
+						]
+					},
+					{
+						name: 'Diumenge',
+						date: '15/11',
+						items: [
+							{ time: '9:00', what: 'Esmorzar' },
+							{ time: '12:00', what: 'Últim avís per a les entregues' },
+							{ time: '13:00', what: 'Dinar' },
+							{ time: '14:00', what: 'Demos' },
+							{ time: '17:00', what: "Deliberació del jurat i excursió a l'ETSEIB" },
+							{ time: '17:30', what: 'Cerimònia de premis' },
+							{ time: '18:30', what: 'Comiat' }
+						]
+					}
+				]
 			}
 		},
 		about: {
@@ -341,13 +377,12 @@ export const ca = {
 				body: 'Facultat de Matemàtiques i Estadística (UPC)',
 				action: 'Anar-hi'
 			},
-			// The comp puts a "Descarregar" button here. No programme has been
-			// published, so the card states the shape of the weekend instead of
-			// offering a file that does not exist.
+			// The comp puts a "Descarregar" button here. There is no file, so the
+			// card points at the programme on the landing page instead.
 			schedule: {
 				title: 'Horari',
 				body: '48 hores de codi. Tres reptes, tallers no obligatoris i activitats socials.',
-				pending: 'Programa detallat per publicar'
+				action: "Veure l'horari"
 			}
 		},
 

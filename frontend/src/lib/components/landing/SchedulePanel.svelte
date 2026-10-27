@@ -1,34 +1,110 @@
 <script lang="ts">
 	/**
-	 * Stands where the comp puts a photograph of the programme.
+	 * Stands where the comp puts a photograph of the programme: the programme
+	 * itself, one day at a time.
 	 *
-	 * There is no programme, so the plate says exactly that and nothing else. The
-	 * version before this one said it four times over — a live pip, a 48 h figure,
-	 * a list of what the weekend would contain and a closing note — and every one
-	 * of those facts is already on the page: the hours and the dates are the fact
-	 * sheet directly above, the ingredients are the section's own paragraph. A
-	 * plate that fills itself with what it cannot say reads as filler, which is
-	 * what it was.
+	 * Saturday alone is fifteen rows, so the two days share the plate behind a
+	 * pair of tabs rather than stacking into a column twice its height. On the
+	 * Sunday of the event the plate opens on Sunday — that is the day anyone
+	 * looking is in.
 	 *
-	 * What is left is the drawing. The plan is the hero's geometry standing still,
-	 * so the gap in the page is held by the edition's own subject rather than by a
-	 * black rectangle: the city is here, the hours are not yet.
+	 * Read like a departures board: the hour is what the eye lands on, so it is
+	 * set large in the kicker cyan and the activity follows it. The time column is
+	 * a fixed width in characters, one hour wide, so the activities stay put when
+	 * the tab changes. Every entry is a start time: a range would not fit it.
+	 *
+	 * The plan drawing stays as the ground, turned down so the hours read over it.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
+	import { EVENT, SPONSORS } from '$lib/config/site';
 	import PlanDrawing from './PlanDrawing.svelte';
 
 	const panel = $derived(locale.t.sections.schedule.panel);
+
+	/**
+	 * A talk's `note` names the company giving it. A sponsor is drawn as its mark,
+	 * at half the height the wall gives it, so the balance the wall already
+	 * strikes between wide wordmarks and square marks carries over; anyone else
+	 * stays a name.
+	 */
+	const LOGO_SCALE = 0.5;
+	const sponsorMark = (name?: string) => SPONSORS.find((sponsor) => sponsor.name === name);
+
+	const now = new Date();
+	let day = $state(
+		now.getFullYear() === EVENT.year &&
+			now.getMonth() === EVENT.month &&
+			now.getDate() === EVENT.days[1]
+			? 1
+			: 0
+	);
+
+	const tabs: HTMLButtonElement[] = [];
+
+	/** The arrow keys move between tabs, as the tab pattern promises. */
+	function step(event: KeyboardEvent) {
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		event.preventDefault();
+		day = (day + 1) % panel.days.length;
+		tabs[day]?.focus();
+	}
 </script>
 
 <div
-	class="on-night relative isolate flex min-h-[21rem] flex-col justify-end overflow-hidden rounded-card bg-night p-7 text-white sm:min-h-[26rem] sm:p-9 lg:aspect-[662/758] lg:min-h-0"
+	class="on-night relative isolate flex min-h-[21rem] flex-col overflow-hidden rounded-card bg-night p-6 text-white sm:min-h-[26rem] sm:p-9 lg:aspect-[662/758]"
 >
-	<PlanDrawing class="-z-10" />
+	<PlanDrawing class="-z-10 opacity-40" fade="to bottom left" />
 
-	<div class="max-w-[22rem]">
-		<p class="text-[clamp(1.5rem,2.4vw,2.1rem)] leading-[1.12] tracking-[-0.03em] text-balance">
-			{panel.headline}
-		</p>
-		<p class="mt-4 text-[0.9375rem] leading-[1.5] text-white/65">{panel.body}</p>
+	<div role="tablist" aria-label={panel.label} class="grid grid-cols-2 border-b border-white/15">
+		{#each panel.days as d, i (d.name)}
+			<button
+				bind:this={tabs[i]}
+				type="button"
+				role="tab"
+				id="schedule-tab-{i}"
+				aria-selected={day === i}
+				aria-controls="schedule-day"
+				tabindex={day === i ? 0 : -1}
+				onclick={() => (day = i)}
+				onkeydown={step}
+				class="relative pb-4 text-left text-white/45 transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-teal-500 after:opacity-0 after:transition-opacity hover:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal aria-selected:text-white aria-selected:after:opacity-100"
+			>
+				<span class="block text-[1.35rem] leading-none tracking-[-0.03em] sm:text-[1.6rem]"
+					>{d.name}</span
+				>
+				<span class="mt-2 block font-mono text-[0.8rem] tracking-[0.12em] tabular-nums"
+					>{d.date}</span
+				>
+			</button>
+		{/each}
+	</div>
+
+	<div id="schedule-day" role="tabpanel" aria-labelledby="schedule-tab-{day}" class="mt-5">
+		<ol class="flex flex-col">
+			{#each panel.days[day].items as item (item.time + item.what)}
+				{@const mark = sponsorMark(item.note)}
+				<li class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 py-[0.42rem] sm:gap-x-6">
+					<span
+						class="w-[6ch] font-mono text-[1rem] leading-[1.15] tracking-[-0.02em] whitespace-nowrap text-signal tabular-nums sm:text-[1.2rem]"
+						>{item.time}</span
+					>
+					<span
+						class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] leading-[1.3]"
+					>
+						{item.what}
+						{#if mark}
+							<img
+								src={mark.src}
+								alt={mark.name}
+								style="height: {Math.round(mark.h * LOGO_SCALE)}px"
+								class="w-auto opacity-75 brightness-0 invert"
+							/>
+						{:else if item.note}
+							<span class="text-white/60">{item.note}</span>
+						{/if}
+					</span>
+				</li>
+			{/each}
+		</ol>
 	</div>
 </div>
