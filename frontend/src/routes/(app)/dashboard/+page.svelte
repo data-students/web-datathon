@@ -15,6 +15,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
+<<<<<<< Updated upstream
 	import {
 		canWithdraw,
 		hasWithdrawn,
@@ -26,6 +27,10 @@
 	} from '$lib/config/participant';
 	import { EMAILS, VENUE } from '$lib/config/site';
 	import { withdrawApplication } from '$lib/application';
+=======
+	import { phaseActions, phaseNumber, phaseProgress, PHASES } from '$lib/config/participant';
+	import { VENUE, landingSection } from '$lib/config/site';
+>>>>>>> Stashed changes
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 	import HeroCanvas from '$lib/components/landing/HeroCanvas.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
@@ -257,16 +262,18 @@
 			</span>
 		</a>
 
-		<!-- No programme has been published, so this states the weekend's shape
-		     and says so, rather than offering a download that does not exist. -->
-		<div class="rounded-card flex min-h-[15rem] flex-col justify-end bg-paper-sunk p-6">
+		<!-- The programme lives on the landing page; there is no file to download. -->
+		<a
+			href={landingSection('schedule')}
+			class="group rounded-card flex min-h-[15rem] flex-col justify-end bg-paper-sunk p-6"
+		>
 			<p class="text-[1.5rem] tracking-[-0.02em] text-graphite">{d.logistics.schedule.title}</p>
 			<p class="measure mt-2 text-[0.875rem] text-slate">{d.logistics.schedule.body}</p>
-			<p class="kicker mt-5 flex items-center gap-2 text-slate">
-				<span class="size-1.5 rounded-full bg-teal-700" aria-hidden="true"></span>
-				{d.logistics.schedule.pending}
-			</p>
-		</div>
+			<span class="kicker mt-5 flex items-center gap-2 text-slate group-hover:text-graphite">
+				{d.logistics.schedule.action}
+				<Icon name="arrow-right" size="0.9rem" />
+			</span>
+		</a>
 	</div>
 
 	<div class="shell mt-[clamp(4rem,10vw,8rem)] text-center">

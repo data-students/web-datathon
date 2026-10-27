@@ -84,7 +84,7 @@
 	<FeatureRow id={ANCHORS.schedule} n={s.schedule.n} title={s.schedule.title}>
 		{#snippet body()}<p>{s.schedule.body}</p>{/snippet}
 		{#snippet action()}
-			<Pill variant="outline" disabled title={s.schedule.ctaPending}>
+			<Pill variant="outline" href={s.schedule.file} download={s.schedule.file.slice(1)}>
 				{s.schedule.cta}
 				<Icon name="download" size="0.95rem" />
 			</Pill>

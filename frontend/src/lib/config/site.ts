@@ -7,12 +7,20 @@
  * come from datathon.cat as shipped, the dates are the confirmed 2026 ones.
  */
 
+import qualcomm from '$lib/assets/sponsors/qualcommLogo.svg';
+import tinybird from '$lib/assets/sponsors/tinybirdLogo.svg';
+import novartis from '$lib/assets/sponsors/novartisLogo.svg';
+import innovamat from '$lib/assets/sponsors/innovamatLogo.png';
+import zernio from '$lib/assets/sponsors/zernioLogo.png';
+import helmcode from '$lib/assets/sponsors/helmcodeLogo.svg';
+import upc from '$lib/assets/sponsors/upcLogo.png';
+import fme from '$lib/assets/sponsors/fmeLogo.jpg';
+import fib from '$lib/assets/sponsors/fibLogo.svg';
+import etsetb from '$lib/assets/sponsors/etsetbLogo.png';
 import caixabank from '$lib/assets/sponsors/caixaBankLogo.png';
 import mango from '$lib/assets/sponsors/mangoLogo.svg';
 import smadex from '$lib/assets/sponsors/smadexLogo.svg';
 import schneider from '$lib/assets/sponsors/schneiderLogo.svg';
-import qualcomm from '$lib/assets/sponsors/qualcommLogo.svg';
-import novartis from '$lib/assets/sponsors/novartisLogo.svg';
 import restb from '$lib/assets/sponsors/restbLogo.svg';
 import t2c from '$lib/assets/sponsors/t2cLogo.svg';
 import dorahacks from '$lib/assets/sponsors/dorahacksLogo.png';
@@ -82,6 +90,7 @@ export const REGISTRATION_ANNOUNCEMENTS = SOCIAL.find(
 )!.href;
 
 /**
+<<<<<<< Updated upstream
  * Whether the landing tells visitors the last places are going. Set by hand
  * from the real count (400 of 450 on 18-10-2026); the figure itself is never
  * published. It has no effect while registration is closed — there is nothing
@@ -93,6 +102,11 @@ export const FEW_PLACES_LEFT = REGISTRATION_OPEN && true;
  * The fifth edition's sponsors. The 2026 roster is not closed, so these are
  * labelled as last year's backers rather than presented as current partners —
  * see `sponsors.label` in the dictionaries.
+=======
+ * The sixth edition's sponsors, then its collaborators, then the companies that
+ * backed earlier editions. The wall gives each group its own lane — see
+ * `SponsorWall`.
+>>>>>>> Stashed changes
  *
  * `h` is the logo's height in pixels on the wall. A single shared height would
  * make the wide wordmarks tower over the square marks, so each is set to the
@@ -100,12 +114,31 @@ export const FEW_PLACES_LEFT = REGISTRATION_OPEN && true;
  * artwork's own aspect ratio, capped so a square mark cannot dominate the row.
  */
 export const SPONSORS = [
+	{ name: 'Qualcomm', src: qualcomm, h: 31 },
+	{ name: 'Tinybird', src: tinybird, h: 36 },
+	{ name: 'Novartis', src: novartis, h: 29 },
+	{ name: 'Innovamat', src: innovamat, h: 30 },
+	{ name: 'Zernio', src: zernio, h: 33 }
+] as const;
+
+/** UPC Sostenible has no mark of its own; its site carries the UPC's. */
+export const COLLABORATORS = [
+	{ name: 'HelmCode', src: helmcode, h: 31 },
+	{ name: 'UPC Sostenible', src: upc, h: 40 },
+	{ name: 'FME', src: fme, h: 46 },
+	{ name: 'FIB', src: fib, h: 46 },
+	{ name: 'ETSETB', src: etsetb, h: 46 }
+] as const;
+
+/**
+ * Backers of the fifth edition who are not back as sponsors this year. Qualcomm
+ * and Novartis are, so they sit in SPONSORS rather than appearing twice.
+ */
+export const PAST_PARTNERS = [
 	{ name: 'CaixaBank', src: caixabank, h: 36 },
 	{ name: 'Mango', src: mango, h: 30 },
 	{ name: 'Smadex', src: smadex, h: 38 },
 	{ name: 'Schneider Electric', src: schneider, h: 39 },
-	{ name: 'Qualcomm', src: qualcomm, h: 31 },
-	{ name: 'Novartis', src: novartis, h: 29 },
 	{ name: 'Restb.ai', src: restb, h: 34 },
 	{ name: 'T2C', src: t2c, h: 44 },
 	{ name: 'DoraHacks', src: dorahacks, h: 46 }
