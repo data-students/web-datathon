@@ -69,7 +69,7 @@ export const ca = {
 		artAlt:
 			"Plànol animat de l'Eixample de Barcelona en perspectiva: la quadrícula oneja a la llunyania i s'aplana en illes amb xamfrà, travessades per la Diagonal, sobre fons negre",
 		stats: [
-			{ value: '2000€', label: 'En Premis' },
+			{ value: '+2000€', label: 'En Premis' },
 			{ value: '+400', label: 'Participants' },
 			{ value: 'Gratuït', label: 'Inscripció i participació' }
 		]
@@ -334,7 +334,7 @@ export const ca = {
 			TEAM: {
 				// FIXED: "Moment crear el grup per la Datathon"
 				statement: "Ja estàs verificat/da. És hora d'unir-te a l'equip amb qui ho faràs possible", // FIXED: "Verifica/da! Moment de unirse a l'equip amb el que fer aixó possible"
-				step: 'Crea un equip o uneix-te a un'
+				step: 'Crea un equip o uneix-te a un altre'
 			},
 			WAIT: {
 				statement: 'Ara que està tot llest toca el més difícil: esperar. A preparar el repte!', // FIXED: "esta tot llest toca el mes dificil, esperar"
@@ -371,24 +371,12 @@ export const ca = {
 		logistics: {
 			title: 'Full de ruta i logística',
 			intro:
-				"Vols donar suport al talent jove en ciència de dades? Fes-te patrocinador de l'esdeveniment escrivint-nos un correu. I si tens qualsevol dubte o vols proposar-nos idees i suggeriments per a pròxims projectes, ens encantarà escoltar-te.",
+				"On és, quan comença i què passa a cada hora. Descarrega't l'horari al mòbil: el dia de l'esdeveniment el tindràs a mà encara que la wifi falli.",
 			map: {
 				title: 'Mapa',
 				body: 'Facultat de Matemàtiques i Estadística (UPC)',
 				action: 'Anar-hi'
-			},
-			// The comp puts a "Descarregar" button here. There is no file, so the
-			// card points at the programme on the landing page instead.
-			schedule: {
-				title: 'Horari',
-				body: '48 hores de codi. Tres reptes, tallers no obligatoris i activitats socials.',
-				action: "Veure l'horari"
 			}
-		},
-
-		closing: {
-			kicker: 'EL TEU CAP DE SETMANA DE TRANSFORMACIÓ DIGITAL COMENÇA AQUÍ',
-			statement: "Passa de l'anàlisi a l'impacte real"
 		},
 
 		profile: {
