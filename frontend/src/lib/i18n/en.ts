@@ -51,12 +51,7 @@ export const en: Dictionary = {
 
 	registration: {
 		soon: 'Sign-ups soon',
-		soonHint: '(opens Instagram in a new tab)',
-		fewLeft: 'Only a few places left',
-		fewLeftNudge: "Sign up before they're gone",
-		waitlist: 'All places are taken',
-		waitlistNudge: 'Join the waitlist',
-		dismiss: 'Hide this notice'
+		soonHint: '(opens Instagram in a new tab)'
 	},
 
 	hero: {
@@ -280,8 +275,7 @@ export const en: Dictionary = {
 		account: {
 			verified: 'ACCOUNT VERIFIED',
 			unverified: 'ACCOUNT NOT VERIFIED',
-			rejected: 'APPLICATION NOT ACCEPTED',
-			withdrawn: 'PLACE GIVEN UP'
+			rejected: 'APPLICATION NOT ACCEPTED'
 		},
 
 		greeting: (name: string) => `Hi ${name}!`,
@@ -293,11 +287,6 @@ export const en: Dictionary = {
 			PROFILE: {
 				statement: 'It all starts here: tell us who you are and send us your application!',
 				step: 'Send your application'
-			},
-			WAITLIST: {
-				statement:
-					"The places are gone, but you're on the waitlist. If one frees up, we'll write to you.",
-				step: 'On the waitlist'
 			},
 			REVIEW: {
 				statement: 'Our team is reviewing your application. Want to edit your profile meanwhile?',
@@ -315,18 +304,6 @@ export const en: Dictionary = {
 				statement: 'Ready... Steady... Go!',
 				step: 'Start the challenge'
 			}
-		},
-
-		withdraw: {
-			ask: "Can't make it after all?",
-			link: 'Give up your place',
-			title: 'Give up your place for good?',
-			body: "There's no undo: you'll leave your team and the place goes to someone on the waitlist. Thanks for letting us know!",
-			confirm: 'Yes, give up my place',
-			cancel: 'Keep it',
-			busy: 'Giving it up…',
-			failed: "We couldn't record that. Try again or write to us at {email}.",
-			done: 'You gave up your place. Thanks for telling us: someone on the waitlist can have it.'
 		},
 
 		actions: {
@@ -368,9 +345,6 @@ export const en: Dictionary = {
 			back: 'Back',
 			next: 'Next',
 			submit: 'Send application',
-			submitWaitlist: 'Join the waitlist',
-			waitlistNotice:
-				"The places are gone. If you send your application now you'll join the waitlist: if somebody gives up their place, we'll review yours like any other.",
 			save: 'Save changes',
 			saving: 'Saving…',
 			saved: 'Changes saved',
@@ -395,7 +369,6 @@ export const en: Dictionary = {
 			},
 			blocked: {
 				inTeam: 'You are already in a team. Leave it first to choose another option.',
-				withdrawn: 'You gave up your place, so you can no longer be part of a team.',
 				leading: 'You lead a team. Disband it before choosing another option.',
 				solo: 'You signed up without a team. Undo that to choose another option.',
 				rejected: "We couldn't offer you a place this time, so you can't form or join a team."
@@ -478,9 +451,6 @@ export const en: Dictionary = {
 				team: 'Team',
 				consents: 'Consents'
 			},
-
-			consentLocked: (email: string) =>
-				`You accepted this when you sent your application. To withdraw it, write to us at ${email}.`,
 
 			fields: {
 				name: { label: 'Full name' },
