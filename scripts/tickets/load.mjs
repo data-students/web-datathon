@@ -1,11 +1,11 @@
-// Load test for the day (docs/PLAN_DIA_D.md §6), against the THROWAWAY server
+// Load test for the day, against the THROWAWAY server
 // test-local.sh --load starts on 127.0.0.1, seeded by seed-load.py: 450
 // participants, 129 teams, 40 staff. Never point it anywhere else: it refuses
 // any PB_URL that is not 127.0.0.1, and every account is @datathon.test.
 //
 //   A. VR: 450 ask for a turn at once (plus the table and their own turn).
 //   A2. Everybody asks again. A3. 100 race for the 16 seats of one slot.
-//   E. The presentation ticket at 12:00 (docs/PLAN_DIA_D_V2.md, side rounds
+//   E. The presentation ticket at 12:00 (side rounds
 //      on): every team withdrawn, then all 450 ask at once, each member with
 //      their own answers from the same screen — one per team wins.
 //   F. 40 staff on the draft at once: moves, moves from an older draft,

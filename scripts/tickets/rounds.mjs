@@ -1,4 +1,4 @@
-// Side rounds API checks (docs/PLAN_DIA_D_V2.md), against the throwaway
+// Side rounds API checks, against the throwaway
 // PocketBase test-local.sh starts with PITCH_ROUNDS_ENABLED=true, right after
 // api.mjs: the order is out, juries 1–3 hear challenges A–C.
 //

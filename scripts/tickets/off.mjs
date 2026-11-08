@@ -1,4 +1,4 @@
-// With TICKETS_ENABLED off: no tickets route exists and the VR mission scans as before.
+// With VR_ENABLED and PITCH_ENABLED off: no tickets route exists and the VR mission scans as before.
 const PB = process.env.PB_URL ?? 'http://127.0.0.1:8090';
 const call = async (method, path, body, token) => {
 	const r = await fetch(`${PB}${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
