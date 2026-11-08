@@ -15,12 +15,11 @@ import (
 // person at any moment, which is why it is one field and not two booleans.
 //
 // TEAM — they lead or belong to a `teams` record.
-// SOLO — they enter without one, and the organisers pair them up on the day.
+// SOLO — they enter without one, and can still form or join one from the portal.
 //
 //	It used to mean "competing alone, under `participation_name`", and the
-//	name was required. Nobody competes alone: somebody without a team is
-//	matched with other people looking for one, so the name asked for
-//	something that was never used and the column is no longer written.
+//	name was required. The name asked for something that was never used,
+//	and the column is no longer written.
 //
 // A third mode, RANDOM, used to mean "queue me for a placement" beside SOLO.
 // The organisers do not run an assignment, so the two modes described the same

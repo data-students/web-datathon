@@ -119,11 +119,11 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 						},
 						{
 							"t": "b",
-							"v": "8 del matí"
+							"v": "11:30"
 						},
 						{
 							"t": "text",
-							"v": " del dissabte, dirigeix-te a la Sala d'actes de l'ETSEIB. Si arribes més tard, ves directament a la Facultat de Matemàtiques i Estadística. En ambdós casos, avisa a algun organitzador quan arribis."
+							"v": " del dissabte, dirigeix-te al Vèrtex. Si arribes més tard, ves directament a la Facultat de Matemàtiques i Estadística. En ambdós casos, avisa a algun organitzador quan arribis."
 						}
 					]
 				},
@@ -215,7 +215,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Cap problema! Pots inscriure't individualment, i t'ajudarem a formar un equip amb altres participants que també busquen companys."
+							"v": "Cap problema! Pots inscriure't individualment i formar equip més endavant amb altres participants."
 						}
 					]
 				},
@@ -386,11 +386,11 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 						},
 						{
 							"t": "b",
-							"v": "8 a.m."
+							"v": "11:30 a.m."
 						},
 						{
 							"t": "text",
-							"v": ", head to ETSEIB's Assembly Room. If you arrive later, head directly to the School of Mathematics and Statistics. In both cases, please notify an organizer upon your arrival."
+							"v": ", head to the Vèrtex building. If you arrive later, head directly to the School of Mathematics and Statistics. In both cases, please notify an organizer upon your arrival."
 						}
 					]
 				},
@@ -482,7 +482,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "No worries! You can register as an individual, and we will help you form a team with other participants who are also looking for teammates."
+							"v": "No worries! You can register as an individual and form a team with other participants later on."
 						}
 					]
 				},
