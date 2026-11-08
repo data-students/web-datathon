@@ -1,16 +1,15 @@
 <script lang="ts">
 	/**
-	 * The pass a participant shows at the door, at every mission and at the jury.
+	 * The pass a participant shows at the door, at every mission, at the VR and
+	 * at the jury.
 	 *
-	 * The code is the same all weekend: a signed id with no expiry, so it never
-	 * has to be renewed, and a code already on screen keeps working. What
-	 * keeps it safe is on the server (backend/extensions/apis.go and missions.go):
-	 * the signature, one record per person and activity, and the name the staff
-	 * read back on every scan.
+	 * A code lives a quarter of an hour (backend/extensions/apis.go). The page
+	 * renews it before it runs out, and as soon as it is looked at again after
+	 * the phone slept, so the code on screen is always one the scanners accept,
+	 * while a screenshot passed to somebody else stops working.
 	 *
-	 * The code is rendered here, in the browser. The previous build sent the token
-	 * to api.qrserver.com to have the image drawn, which handed a third party a
-	 * credential for this event.
+	 * The code is rendered here, in the browser: the token is a credential for
+	 * this event, so it never goes to a third-party image service.
 	 */
 	import QRCode from 'qrcode';
 	import { locale } from '$lib/i18n/index.svelte';
@@ -28,17 +27,26 @@
 	let busy = $state(false);
 	let failed = $state(false);
 
+	/** Renew this long before the code runs out, so a scan never meets a stale one. */
+	const RENEW_BEFORE_MS = 2 * 60_000;
+	let expires = 0;
+
 	async function load() {
+		if (busy) return;
 		busy = true;
 		failed = false;
 		try {
-			const { token } = await pb.send<{ token: string }>('/api/attendance/qr-token', {});
-			image = await QRCode.toDataURL(token, {
+			const issued = await pb.send<{ token: string; expires: string }>(
+				'/api/attendance/qr-token',
+				{}
+			);
+			image = await QRCode.toDataURL(issued.token, {
 				errorCorrectionLevel: 'M',
 				margin: 1,
 				scale: 10,
 				color: { dark: '#040a0bff', light: '#ffffffff' }
 			});
+			expires = Date.parse(issued.expires);
 		} catch {
 			failed = true;
 		} finally {
@@ -46,9 +54,18 @@
 		}
 	}
 
-	// Nothing to mint any more, so the code is simply there when the page opens.
+	const renewIfDue = () => {
+		if (document.visibilityState === 'visible' && Date.now() > expires - RENEW_BEFORE_MS) load();
+	};
+
 	$effect(() => {
 		load();
+		const id = setInterval(renewIfDue, 30_000);
+		document.addEventListener('visibilitychange', renewIfDue);
+		return () => {
+			clearInterval(id);
+			document.removeEventListener('visibilitychange', renewIfDue);
+		};
 	});
 </script>
 
