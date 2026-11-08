@@ -453,7 +453,7 @@ export const ca = {
 			solo: {
 				title: 'Encara no tens equip?',
 				declare: "Cap problema! Pots inscriure't individualment.",
-				help: "T'ajudarem a formar un equip amb altres participants que també busquen companys.",
+				help: 'Podràs formar equip amb altres participants més endavant, des de la pàgina Equip.',
 				confirm: "Inscriure'm sense equip"
 			},
 			mine: {

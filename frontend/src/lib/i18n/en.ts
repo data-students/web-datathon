@@ -416,7 +416,7 @@ export const en: Dictionary = {
 			solo: {
 				title: 'No team yet?',
 				declare: 'No problem! You can sign up on your own.',
-				help: 'We will help you form a team with other participants who are also looking for teammates.',
+				help: 'You can form a team with other participants later on, from the Team page.',
 				confirm: 'Sign up without a team'
 			},
 			mine: {
