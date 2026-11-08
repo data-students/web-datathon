@@ -6,12 +6,20 @@
 	 */
 	import { page } from '$app/state';
 	import { admin } from '$lib/content/admin';
+	import { PITCH_ENABLED, VR_ENABLED } from '$lib/config/site';
 
+	const t = admin.tickets.tabs;
 	const tabs = [
-		{ href: '/admin/tickets', label: admin.tickets.tabs.vr },
-		{ href: '/admin/tickets/scores', label: admin.tickets.tabs.scores },
-		{ href: '/admin/tickets/pitch', label: admin.tickets.tabs.pitch },
-		{ href: '/admin/tickets/log', label: admin.tickets.tabs.log }
+		...(VR_ENABLED
+			? [
+					{ href: '/admin/tickets', label: t.vr },
+					// The VR door is the missions scanner, set to the VR.
+					{ href: '/admin/missions/scan?mission=vr&mode=visit', label: t.door },
+					{ href: '/admin/tickets/scores', label: t.scores }
+				]
+			: []),
+		...(PITCH_ENABLED ? [{ href: '/admin/tickets/pitch', label: t.pitch }] : []),
+		{ href: '/admin/tickets/log', label: t.log }
 	];
 </script>
 

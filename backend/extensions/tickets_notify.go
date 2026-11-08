@@ -16,8 +16,8 @@ import (
 // one when only one team is left ahead (none left is said on the team page
 // only — an email for it would arrive after the moment).
 //
-// Off unless TICKETS_NOTIFY_ENABLED says otherwise, and tickets themselves must
-// be on (TICKETS_ENABLED) for anything here to run. With TICKETS_NOTIFY_DRY_RUN
+// Off unless PITCH_NOTIFY_ENABLED says otherwise, and the presentations must be
+// on (PITCH_ENABLED) for anything here to run. With PITCH_NOTIFY_DRY_RUN
 // the messages are written to the log instead of sent, and nothing is recorded,
 // so a rehearsal does not use up the real ones. Only participants with a
 // confirmed place in a team that has a turn are ever written to.
@@ -30,7 +30,7 @@ import (
 const ticketNotifyMaxAttempts = 3
 
 func ticketNotifyMode() (on, dryRun bool) {
-	return EnvBool("TICKETS_NOTIFY_ENABLED"), EnvBool("TICKETS_NOTIFY_DRY_RUN")
+	return EnvBool("PITCH_NOTIFY_ENABLED"), EnvBool("PITCH_NOTIFY_DRY_RUN")
 }
 
 // registerTicketNotifyRetry retries failed messages once a minute. Only with
@@ -38,7 +38,7 @@ func ticketNotifyMode() (on, dryRun bool) {
 func registerTicketNotifyRetry(app *pocketbase.PocketBase) {
 	on, dryRun := ticketNotifyMode()
 	if !on {
-		log.Print("tickets: notifications off (TICKETS_NOTIFY_ENABLED is not set)")
+		log.Print("tickets: notifications off (PITCH_NOTIFY_ENABLED is not set)")
 		return
 	}
 	log.Printf("tickets: notifications on (dry run: %v)", dryRun)

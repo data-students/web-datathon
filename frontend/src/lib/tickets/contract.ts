@@ -149,8 +149,6 @@ export interface PitchRegisterChange {
 }
 
 export interface TicketsSource {
-	/** True while the numbers are invented; the screen says so. */
-	readonly mock: boolean;
 	vr(): Promise<VrView>;
 	requestVr(): Promise<VrRequestResult>;
 	vrOpenSlots(): Promise<VrOpenSlots>;
@@ -365,7 +363,6 @@ export interface PitchScanResult {
 }
 
 export interface TicketsAdminSource {
-	readonly mock: boolean;
 	vrSlots(): Promise<VrSlotSummary[]>;
 	vrQueueOpen(): Promise<boolean>;
 	/** Replaces the slots. Refused once anybody holds a ticket. */

@@ -1,20 +1,37 @@
 <script lang="ts">
 	/**
-	 * Turns' staff screens exist only on a deployment that has switched tickets
-	 * on (see TICKETS_MODE in lib/config/site.ts). Otherwise nothing below
-	 * mounts — no request, no invented data — and the address goes to the staff
-	 * overview. The admin guard above this still decides who gets this far.
+	 * Turns' staff screens, each behind its own part's switch
+	 * (lib/config/site.ts): the VR screens need VR turns, the presentations'
+	 * need the presentations, and the log either. An address for a part that is
+	 * off goes to the part that is on, or to the staff overview, and nothing
+	 * below mounts. The admin guard above this still decides who gets this far.
 	 */
 	import { goto } from '$app/navigation';
-	import { TICKETS_ENABLED } from '$lib/config/site';
+	import { page } from '$app/state';
+	import { PITCH_ENABLED, VR_ENABLED } from '$lib/config/site';
 
 	let { children } = $props();
 
+	const route = $derived(page.route.id ?? '');
+	const on = $derived(
+		route.startsWith('/admin/tickets/pitch')
+			? PITCH_ENABLED
+			: route === '/admin/tickets/log'
+				? VR_ENABLED || PITCH_ENABLED
+				: VR_ENABLED
+	);
+
 	$effect(() => {
-		if (!TICKETS_ENABLED) goto('/admin/dashboard', { replaceState: true });
+		if (on) return;
+		const elsewhere = PITCH_ENABLED
+			? '/admin/tickets/pitch'
+			: VR_ENABLED
+				? '/admin/tickets'
+				: '/admin/dashboard';
+		goto(elsewhere, { replaceState: true });
 	});
 </script>
 
-{#if TICKETS_ENABLED}
+{#if on}
 	{@render children()}
 {/if}

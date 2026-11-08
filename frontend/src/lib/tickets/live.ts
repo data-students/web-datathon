@@ -1,9 +1,8 @@
 /**
- * Tickets against PocketBase: the endpoints in backend/extensions/tickets*.go.
- *
- * Same shapes as the mock (contract.ts). The server answers a request it turns
- * down — a full slot, a missing reason — with 409 and a code, which becomes the
- * same TicketsError the mock throws, so the screens handle both alike.
+ * Tickets against PocketBase: the endpoints in backend/extensions/tickets*.go,
+ * in the shapes of contract.ts. The server answers a request it turns down — a
+ * full slot, a missing reason — with 409 and a code, which becomes a
+ * TicketsError the screens translate.
  */
 
 import { ClientResponseError } from 'pocketbase';
@@ -21,7 +20,13 @@ import type {
 	VrSlotSummary,
 	VrView
 } from './contract';
-import { TicketsError } from './mock';
+
+/** A request the rules turned down, by the code the screens translate. */
+export class TicketsError extends Error {
+	constructor(readonly code: string) {
+		super(code);
+	}
+}
 
 async function call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
 	try {
@@ -34,7 +39,6 @@ async function call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unkn
 }
 
 export const liveSource: TicketsSource = {
-	mock: false,
 	vr: () => call<VrView>('/api/tickets/vr/me'),
 	requestVr: () => call<VrRequestResult>('/api/tickets/vr/request', 'POST', {}),
 	vrOpenSlots: () => call<VrOpenSlots>('/api/tickets/vr/open'),
@@ -46,7 +50,6 @@ export const liveSource: TicketsSource = {
 };
 
 export const liveAdminSource: TicketsAdminSource = {
-	mock: false,
 	vrSlots: () => call<VrSlotSummary[]>('/api/tickets/vr/slots'),
 	vrQueueOpen: async () => (await call<{ open: boolean }>('/api/tickets/vr/queue')).open,
 	setVrQueueOpen: async (open, reason) => {

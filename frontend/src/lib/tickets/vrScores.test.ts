@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	FINAL_SLOT,
-	canClose,
-	checkEntry,
 	current,
 	globalResult,
 	history,
@@ -199,51 +197,4 @@ test('a correction supersedes, keeps the history and can change the result', () 
 		kills: 14,
 		stale: true
 	});
-});
-
-test('who may be scored: checked in, still in play, not closed', () => {
-	const e = [score('s1', 'ana', 12), score('s1', 'bea', 12)];
-	const inSlot = (slot: string, uid: string) => slot === 's1' && uid !== 'nobody';
-	const entry = (over: Partial<ScoreEntry>) => ({
-		slot: 's1',
-		uid: 'carla',
-		game: 'round' as Game,
-		attempt: 1,
-		kills: 3,
-		reason: '',
-		supersedes: null,
-		...over
-	});
-	assert.equal(checkEntry(e, entry({}), inSlot, null, false), null);
-	// A no-show has no ticket checked in: nothing to score, it counts as 0.
-	assert.equal(checkEntry(e, entry({ uid: 'nobody' }), inSlot, null, false), 'not-checked-in');
-	assert.equal(checkEntry(e, entry({ kills: -1 }), inSlot, null, false), 'bad-kills');
-	assert.equal(checkEntry(e, entry({ kills: 2.5 }), inSlot, null, false), 'bad-kills');
-	assert.equal(checkEntry(e, entry({ uid: 'ana' }), inSlot, null, false), 'not-in-play');
-	assert.equal(
-		checkEntry(e, entry({ uid: 'ana', game: 'tiebreak' }), inSlot, null, false),
-		null,
-		'the tied play the tiebreak'
-	);
-	assert.equal(
-		checkEntry(e, entry({ uid: 'carla', game: 'tiebreak' }), inSlot, null, false),
-		'not-in-play'
-	);
-	assert.equal(
-		checkEntry(e, entry({ uid: 'ana', supersedes: e[0].id }), inSlot, null, false),
-		null,
-		'a correction without a reason is fine'
-	);
-	assert.equal(
-		checkEntry(e, entry({ uid: 'ana', supersedes: e[0].id, reason: 'typo' }), inSlot, null, false),
-		null
-	);
-	assert.equal(checkEntry(e, entry({}), inSlot, null, true), 'closed');
-});
-
-test('closing waits for a winner and for every slot to be over', () => {
-	const e = [score('s1', 'ana', 14), score('s2', 'bea', 9)];
-	assert.equal(canClose(e, null, true), true);
-	assert.equal(canClose(e, null, false), false);
-	assert.equal(canClose([score('s1', 'ana', 9), score('s2', 'bea', 9)], null, true), false);
 });

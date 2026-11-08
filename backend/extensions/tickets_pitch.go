@@ -831,7 +831,7 @@ func pitchGenerate(re *core.RequestEvent) error {
 }
 
 // pitchPublish makes the order visible to the teams, and — only with
-// TICKETS_NOTIFY_ENABLED — tells each of them their jury and time by email.
+// PITCH_NOTIFY_ENABLED — tells each of them their jury and time by email.
 func pitchPublish(re *core.RequestEvent) error {
 	var body struct {
 		// The draft this screen showed; left out, whatever is there is published.

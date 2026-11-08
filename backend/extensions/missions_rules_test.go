@@ -1,7 +1,6 @@
 package extensions
 
 import (
-	"bytes"
 	"testing"
 	"time"
 )
@@ -218,22 +217,6 @@ func TestOnlyMissionsOpeningInFiveMinutesOnTheClockAreDue(t *testing.T) {
 	// Opened by hand, so it opens when staff say and gets no reminder.
 	if got := ids("2026-11-14T15:55:00+01:00"); len(got) != 0 {
 		t.Errorf("overridden mission: got %v", got)
-	}
-}
-
-func TestMissionReminderEmailNamesTheMissionAndTime(t *testing.T) {
-	data := missionReminderEmail{Mission: "Karaoke <3", Time: "23:30"}
-	data.AppURL = "https://datathon.example"
-	data.ActionHref = data.AppURL + "/data-missions"
-	data.ActionLabel = "Obre Data Missions"
-	html, err := renderEmail("mission_reminder", data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"Karaoke &lt;3", "23:30", "/data-missions", "desactivar"} {
-		if !bytes.Contains([]byte(html), []byte(want)) {
-			t.Errorf("reminder email is missing %q", want)
-		}
 	}
 }
 

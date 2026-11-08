@@ -24,7 +24,6 @@
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
-	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 	import ChallengePick from './ChallengePick.svelte';
 	import PitchSignup from './PitchSignup.svelte';
 
@@ -189,10 +188,6 @@
 
 <Card {id} title={p.title}>
 	<div class="flex flex-col gap-7">
-		{#if ticketsSource.mock}
-			<MockNotice text={p.mock} inset />
-		{/if}
-
 		{#if failed}
 			<div class="flex flex-col items-start gap-4">
 				<p role="alert" class="text-graphite">{t.portal.common.error}</p>

@@ -266,6 +266,7 @@ export const en: Dictionary = {
 			team: 'Team',
 			qr: 'QR',
 			missions: 'Data Missions',
+			vr: 'Virtual reality',
 			locked: (label: string) => `${label} (locked)`,
 			/** Names the menu behind the name chip, for a screen reader. */
 			accountMenu: 'Your account',
@@ -644,11 +645,9 @@ export const en: Dictionary = {
 				review: "We're reviewing your application. It opens once you're verified.",
 				rejected: "It's only for people with a place at this edition."
 			},
-			mockNotice: "Test data: this progress is made up and isn't saved anywhere.",
-			reminders: {
-				label: 'Email me 5 minutes before each activity',
-				hint: "Only for the ones you haven't done yet. You can turn it off any time.",
-				failed: "Couldn't save that. Try again."
+			discord: {
+				lead: 'Every mission is announced on our Discord a few minutes before it starts:',
+				link: 'join it'
 			},
 			progress: {
 				title: 'Your progress',
@@ -783,8 +782,7 @@ export const en: Dictionary = {
 				moved: 'Done! Your time has changed.',
 				taken: 'Someone took the last place just before you. Pick another time.',
 				unavailable: "That slot can't be picked any more. Pick another.",
-				fixed: "Your turn can't be changed any more. Talk to the organisers.",
-				mock: 'Test data: this turn is made up and not saved anywhere.'
+				fixed: "Your turn can't be changed any more. Talk to the organisers."
 			},
 			pitch: {
 				title: 'Final presentation',
@@ -810,7 +808,6 @@ export const en: Dictionary = {
 					"You're not down as having presented yet. If you have, show your QR to the jury.",
 				skipped: 'The jury skipped your turn. Talk to the organisers.',
 				qr: 'Open my QR',
-				mock: 'Test data: this schedule is made up and not saved anywhere.',
 				extra: {
 					side: 'Side challenge round',
 					promoted: 'Extra turn: the AED jury moved you up',

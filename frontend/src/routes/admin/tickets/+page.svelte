@@ -272,15 +272,6 @@
 
 	<TicketsTabs />
 
-	{#if ticketsAdminSource.mock}
-		<p
-			class="mb-5 flex items-center gap-3 rounded-md border border-caution/30 bg-caution/5 px-4 py-3 text-[0.875rem] text-caution"
-		>
-			<Icon name="alert" size="1.1rem" />
-			{a.mock}
-		</p>
-	{/if}
-
 	{#if failed}
 		<p
 			class="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-[0.875rem] text-danger"

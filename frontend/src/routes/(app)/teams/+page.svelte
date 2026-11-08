@@ -13,7 +13,7 @@
 	import PortalShell from '$lib/components/portal/PortalShell.svelte';
 	import TeamPanel from '$lib/components/portal/TeamPanel.svelte';
 	import PitchTurn from '$lib/components/tickets/PitchTurn.svelte';
-	import { TICKETS_ENABLED, TICKETS_MODE } from '$lib/config/site';
+	import { PITCH_ENABLED } from '$lib/config/site';
 	import { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 
 	const t = $derived(locale.t);
@@ -22,12 +22,9 @@
 	/**
 	 * Only a team with a place presents. The screen is open to every account
 	 * now, so the card keeps the verified check it used to get from the route.
-	 * Rehearsing on invented data, the mock brings its own team, so the card
-	 * shows whatever the account's real team situation is.
 	 */
 	const pitchCard = $derived(
-		participant.status === UsersStatusOptions.VERIFIED &&
-			(TICKETS_MODE === 'mock' || (TICKETS_ENABLED && !!participant.team))
+		participant.status === UsersStatusOptions.VERIFIED && PITCH_ENABLED && !!participant.team
 	);
 
 	/** The panel's cards, anchored from the sidebar. */

@@ -1,8 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Data Missions (docs/DB_CHANGES_PROPUESTOS.md).
+// Data Missions (extensions/missions.go).
 //
-// Additive only: four new collections. No existing collection, field, rule or
+// Additive only: three new collections. No existing collection, field, rule or
 // record is read, changed or filled in, and `down` removes exactly what `up`
 // creates. `users` and `admins` are only looked up for their ids, so the new
 // relations can point at them.
@@ -99,37 +99,7 @@ migrate(
 			})
 		)
 
-		// Who asked for reminders. Empty when created: nobody is subscribed until
-		// they tick the box themselves, and only a verified participant can.
-		app.save(
-			new Collection({
-				type: 'base',
-				name: 'mission_subscriptions',
-				listRule: signedInAnd('uid = @request.auth.id'),
-				viewRule: signedInAnd('uid = @request.auth.id'),
-				createRule:
-					'@request.auth.collectionName = "users" && @request.auth.status = "VERIFIED" && @request.body.uid = @request.auth.id',
-				updateRule: null,
-				deleteRule: signedInAnd('uid = @request.auth.id'),
-				fields: [
-					{
-						name: 'uid',
-						type: 'relation',
-						required: true,
-						collectionId: users.id,
-						cascadeDelete: true,
-						maxSelect: 1
-					},
-					created()
-				],
-				indexes: [
-					'CREATE UNIQUE INDEX `idx_mission_subscriptions_uid` ON `mission_subscriptions` (`uid`)'
-				]
-			})
-		)
-
-		// Reminders already sent, so none goes out twice. A Discord post is a
-		// single row per mission with no participant on it.
+		// Missions already announced on Discord, so none is posted twice.
 		app.save(
 			new Collection({
 				type: 'base',
@@ -139,27 +109,9 @@ migrate(
 				createRule: null,
 				updateRule: null,
 				deleteRule: null,
-				fields: [
-					{
-						name: 'uid',
-						type: 'relation',
-						required: false,
-						collectionId: users.id,
-						cascadeDelete: true,
-						maxSelect: 1
-					},
-					missionId(true),
-					{
-						name: 'channel',
-						type: 'select',
-						required: true,
-						maxSelect: 1,
-						values: ['email', 'discord']
-					},
-					created()
-				],
+				fields: [missionId(true), created()],
 				indexes: [
-					'CREATE UNIQUE INDEX `idx_mission_notifications_once` ON `mission_notifications` (`uid`, `mission`, `channel`)'
+					'CREATE UNIQUE INDEX `idx_mission_notifications_once` ON `mission_notifications` (`mission`)'
 				]
 			})
 		)
@@ -167,7 +119,6 @@ migrate(
 	(app) => {
 		for (const name of [
 			'mission_notifications',
-			'mission_subscriptions',
 			'mission_settings',
 			'mission_scans'
 		]) {

@@ -9,7 +9,7 @@
  * by a participant and so exists in both languages.
  */
 
-import { MISSIONS_ENABLED, TICKETS_ENABLED } from '$lib/config/site';
+import { MISSIONS_ENABLED, PITCH_ENABLED, VR_ENABLED } from '$lib/config/site';
 
 /** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
 export type AccessTier = 'user' | 'verified' | 'admin';
@@ -20,10 +20,10 @@ export type NavGroup = 'profile' | 'account' | 'settings';
 export interface NavItem {
 	href: string;
 	/** Key in `t.portal.nav`. */
-	label: 'dashboard' | 'profile' | 'team' | 'qr' | 'missions';
+	label: 'dashboard' | 'profile' | 'team' | 'qr' | 'missions' | 'vr';
 	requires: AccessTier;
 	group: NavGroup;
-	icon: 'home' | 'user' | 'users' | 'qr' | 'map';
+	icon: 'home' | 'user' | 'users' | 'qr' | 'map' | 'clock';
 	/** Shown in the compact top bar as well as the sidebar. */
 	topBar?: boolean;
 	/**
@@ -63,7 +63,7 @@ export const participantNav: readonly NavItem[] = [
 		topBar: true
 	},
 	{ href: '/qr', label: 'qr', requires: 'verified', group: 'account', icon: 'qr', topBar: true },
-	// Only on a deployment that has switched the game on (see MISSIONS_MODE).
+	// Only on a deployment that has switched the game on.
 	...(MISSIONS_ENABLED
 		? [
 				{
@@ -74,6 +74,20 @@ export const participantNav: readonly NavItem[] = [
 					icon: 'map',
 					topBar: true,
 					showLocked: true
+				} satisfies NavItem
+			]
+		: []),
+	// The VR turn has its own page only without the game: with it, the turn
+	// lives in the `vr` mission, so there is one way in.
+	...(VR_ENABLED && !MISSIONS_ENABLED
+		? [
+				{
+					href: '/vr',
+					label: 'vr',
+					requires: 'verified',
+					group: 'account',
+					icon: 'clock',
+					topBar: true
 				} satisfies NavItem
 			]
 		: [])
@@ -106,5 +120,12 @@ export const adminNav = [
 	{ href: '/admin/people', label: 'People' },
 	{ href: '/admin/attendance', label: 'Scan attendance' },
 	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
-	...(TICKETS_ENABLED ? [{ href: '/admin/tickets', label: 'Turns' } as const] : [])
+	...(VR_ENABLED || PITCH_ENABLED
+		? [
+				{
+					href: VR_ENABLED ? '/admin/tickets' : '/admin/tickets/pitch',
+					label: 'Turns'
+				} as const
+			]
+		: [])
 ] as const;
