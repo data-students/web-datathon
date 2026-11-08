@@ -462,6 +462,9 @@ export const ca = {
 			mine: {
 				codeLabel: "Codi d'equip",
 				nameLabel: "Nom de l'equip",
+				rename: 'Canviar el nom',
+				renameSave: 'Desar',
+				renamed: "S'ha canviat el nom de l'equip",
 				membersLabel: 'Membres',
 				seats: (taken: number, total: number) => `${taken} de ${total} places ocupades`,
 				you: 'Tu',
