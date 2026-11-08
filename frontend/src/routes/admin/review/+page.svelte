@@ -1,13 +1,11 @@
 <script lang="ts">
 	/**
-	 * Where applications are decided, in three views over the same people.
+	 * Where applications are decided, in two views over the same people.
 	 *
 	 * - **Review.** The reviewer's queue down the left, one application in the
 	 *   middle, the vote pinned underneath. Teammates sit in the record's header,
 	 *   and the queue is worked a team at a time, because friends apply together
 	 *   and accepting most of a group without noticing is the mistake to avoid.
-	 * - **Everyone.** Every account, to look somebody up without losing your
-	 *   place. A row opens that person here.
 	 * - **Ready to send.** The accepted, ambiguous and declined piles. Accepted
 	 *   and declined are each sent on their own; ambiguous cannot be sent.
 	 *
@@ -16,8 +14,9 @@
 	 * corner or another keystroke. Rules live in `$lib/config/review`
 	 * and the server, never here.
 	 *
-	 * `?id=` opens one application and `?view=` one of the three views, which is
-	 * how the overview hands work over.
+	 * `?id=` opens one application and `?view=` one of the two views, which is
+	 * how the overview and the people screen hand work over. A name in a pile
+	 * opens beside the pile, so reading one never loses your place in it.
 	 */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -42,14 +41,14 @@
 	import Applicant from '$lib/components/admin/Applicant.svelte';
 	import QueueRail from '$lib/components/admin/QueueRail.svelte';
 	import TeamRow from '$lib/components/admin/TeamRow.svelte';
-	import Register from '$lib/components/admin/Register.svelte';
 	import Piles from '$lib/components/admin/Piles.svelte';
 	import CvSheet from '$lib/components/admin/CvSheet.svelte';
+	import PersonPanel from '$lib/components/admin/PersonPanel.svelte';
 	import VoteNotes from '$lib/components/admin/VoteNotes.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
-	type View = 'queue' | 'everyone' | 'pool';
-	const VIEWS: View[] = ['queue', 'everyone', 'pool'];
+	type View = 'queue' | 'pool';
+	const VIEWS: View[] = ['queue', 'pool'];
 
 	let people = $state<Person[]>([]);
 	let loading = $state(true);
@@ -63,6 +62,8 @@
 	/** Voted on during this visit, and so kept in the queue. */
 	let kept = $state(new Set<string>());
 	let cvOpen = $state(false);
+	/** Somebody opened from a pile, beside it. */
+	let beside = $state<string | null>(null);
 	let search = $state<HTMLInputElement | null>(null);
 	let scroller = $state<HTMLElement | null>(null);
 
@@ -107,6 +108,7 @@
 	/** Open somebody in the review view: in the queue if they are in it. */
 	function open(id: string) {
 		view = 'queue';
+		beside = null;
 		const index = queue.findIndex((person) => person.user.id === id);
 		if (index >= 0) {
 			at = index;
@@ -294,7 +296,11 @@
 					? admin.queue.closed.WITHDRAWN
 					: admin.queue.closed.sent;
 
-	const counts = $derived({ queue: left, everyone: people.length, pool: piled });
+	const counts = $derived({ queue: left, pool: piled });
+
+	const update = (updated: Person) => {
+		people = people.map((person) => (person.user.id === updated.user.id ? updated : person));
+	};
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -320,7 +326,10 @@
 						type="button"
 						role="tab"
 						aria-selected={view === key}
-						onclick={() => (view = key)}
+						onclick={() => {
+							view = key;
+							beside = null;
+						}}
 						class="border-b-2 border-transparent px-3 pt-2 pb-2.5 text-[0.875rem] whitespace-nowrap text-ink-muted transition-colors duration-150 hover:text-ink aria-selected:border-ink aria-selected:text-ink"
 					>
 						{admin.review.views[key]}
@@ -545,20 +554,16 @@
 		{:else}
 			<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-10 sm:px-6">
 				<div class="mx-auto max-w-[80rem]">
-					{#if view === 'everyone'}
-						<Register {people} onopen={open} />
-					{:else}
-						<Piles
-							{people}
-							{byId}
-							{busy}
-							sending={!!sending.job?.running}
-							onvote={(person, choice) => vote(person, choice, { advance: false })}
-							onsend={send}
-							onsendone={sendOne}
-							onopen={open}
-						/>
-					{/if}
+					<Piles
+						{people}
+						{byId}
+						{busy}
+						sending={!!sending.job?.running}
+						onvote={(person, choice) => vote(person, choice, { advance: false })}
+						onsend={send}
+						onsendone={sendOne}
+						onopen={(id) => (beside = id)}
+					/>
 				</div>
 			</div>
 		{/if}
@@ -567,5 +572,14 @@
 	<CvSheet
 		profile={cvOpen && current?.profile?.cv ? current.profile : null}
 		onclose={() => (cvOpen = false)}
+	/>
+
+	<PersonPanel
+		person={beside ? (byId.get(beside) ?? null) : null}
+		{byId}
+		onclose={() => (beside = null)}
+		onopen={(id) => (beside = id)}
+		onupdate={update}
+		onwithdrawn={load}
 	/>
 </AdminShell>

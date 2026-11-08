@@ -1,0 +1,256 @@
+<script lang="ts">
+	/**
+	 * Every team, and the only place staff manage them.
+	 *
+	 * Find one by its name, a member or its code. The counts are the filter, as in
+	 * the register: pressing one narrows the table, so the number and the control
+	 * are the same object. "Someone without a place" is the filter that matters
+	 * close to the event: a turned-down or withdrawn member keeps their seat until
+	 * the leader removes them, so a team can look full and not be.
+	 */
+	import { admin } from '$lib/content/admin';
+	import { holdsNoPlace, nameOf, standingOf, teammatesOf, type Person } from '$lib/config/review';
+	import { MAX_TEAM_SIZE } from '$lib/config/teams';
+	import type { TeamsResponse } from '$lib/utils/pocketbase-types';
+	import Icon from '$lib/components/landing/Icon.svelte';
+	import StatusMark from './StatusMark.svelte';
+
+	let {
+		teams,
+		byId,
+		currentId = null,
+		busyId = '',
+		onopen,
+		ondelete
+	}: {
+		teams: TeamsResponse[];
+		byId: Map<string, Person>;
+		/** The person open beside the list, marked where they appear. */
+		currentId?: string | null;
+		/** The team being deleted. */
+		busyId?: string;
+		onopen: (userId: string) => void;
+		ondelete: (team: TeamsResponse) => void;
+	} = $props();
+
+	type Filter = number | 'OPEN' | 'NO_PLACE' | null;
+	type SortKey = 'name' | 'size';
+
+	const t = admin.register.teams;
+	const SIZES = Array.from({ length: MAX_TEAM_SIZE }, (_, index) => index + 1);
+
+	let search = $state('');
+	let filter = $state<Filter>(null);
+	let sortKey = $state<SortKey>('name');
+	let descending = $state(false);
+
+	const rows = $derived(
+		teams.map((team) => {
+			const members = teammatesOf(team, byId);
+			return {
+				team,
+				members,
+				hasNoPlace: members.some(holdsNoPlace),
+				haystack: [team.name, team.code, ...members.flatMap((m) => [nameOf(m), m.user.email])]
+					.join(' ')
+					.toLowerCase()
+			};
+		})
+	);
+
+	type Row = (typeof rows)[number];
+
+	const matches = (row: Row, wanted: Filter): boolean =>
+		wanted === null ||
+		(typeof wanted === 'number' && row.members.length === wanted) ||
+		(wanted === 'OPEN' && row.members.length < MAX_TEAM_SIZE) ||
+		(wanted === 'NO_PLACE' && row.hasNoPlace);
+
+	const count = (wanted: Filter) => rows.filter((row) => matches(row, wanted)).length;
+
+	const shown = $derived.by(() => {
+		const needle = search.trim().toLowerCase();
+		const direction = descending ? -1 : 1;
+		return rows
+			.filter((row) => matches(row, filter) && (!needle || row.haystack.includes(needle)))
+			.sort((a, b) =>
+				sortKey === 'size'
+					? direction * (a.members.length - b.members.length) ||
+						a.team.name.localeCompare(b.team.name)
+					: direction * a.team.name.localeCompare(b.team.name)
+			);
+	});
+
+	/** The people on screen, in order: what moving to the next person walks through. */
+	export const order = (): string[] =>
+		shown.flatMap((row) => row.members.map((member) => member.user.id));
+
+	function sortBy(key: SortKey) {
+		if (sortKey === key) descending = !descending;
+		else {
+			sortKey = key;
+			descending = key === 'size';
+		}
+	}
+
+	const ariaSort = (key: SortKey) =>
+		sortKey === key ? (descending ? 'descending' : 'ascending') : undefined;
+
+	const chip =
+		'rounded-full border border-border-subtle bg-surface-raised px-3 py-1 text-[0.8125rem] text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white';
+	const th = 'h-10 px-3.5 font-medium whitespace-nowrap';
+	const heading = 'tracking-[0.05em] uppercase';
+</script>
+
+{#snippet filterChip(wanted: Filter, label: string, hint?: string)}
+	<button
+		type="button"
+		class={chip}
+		title={hint}
+		aria-pressed={filter === wanted}
+		onclick={() => (filter = filter === wanted ? null : wanted)}
+	>
+		{label}<span class="ml-1.5 tabular-nums opacity-70">{count(wanted)}</span>
+	</button>
+{/snippet}
+
+{#snippet sortable(key: SortKey, label: string)}
+	<button
+		type="button"
+		onclick={() => sortBy(key)}
+		aria-label={admin.register.sortBy.replace('{column}', label)}
+		class="inline-flex items-center gap-1 {heading} transition-colors duration-150 hover:text-ink {sortKey ===
+		key
+			? 'text-ink'
+			: ''}"
+	>
+		{label}
+		<Icon
+			name="chevron-down"
+			size="0.75rem"
+			class="transition-transform duration-150 {sortKey === key
+				? descending
+					? ''
+					: 'rotate-180'
+				: 'opacity-0'}"
+		/>
+	</button>
+{/snippet}
+
+{#if teams.length}
+	<div class="flex flex-col gap-3.5">
+		<div class="flex flex-wrap gap-1" role="group" aria-label={t.filterLabel}>
+			{@render filterChip(null, t.all)}
+			{#each SIZES as size (size)}
+				{@render filterChip(size, t.size(size))}
+			{/each}
+			{@render filterChip('OPEN', t.open)}
+			{@render filterChip('NO_PLACE', t.noPlace, t.noPlaceHint)}
+		</div>
+
+		<div class="flex flex-wrap items-center gap-2.5">
+			<label class="relative min-w-0 flex-[1_1_16rem] sm:max-w-[22rem]">
+				<span class="sr-only">{t.searchLabel}</span>
+				<Icon
+					name="search"
+					size="0.95rem"
+					class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-muted"
+				/>
+				<input
+					type="search"
+					bind:value={search}
+					placeholder={t.search}
+					class="w-full rounded-md border border-border-subtle bg-surface-raised py-1.5 pr-2.5 pl-8 text-[0.875rem] placeholder:text-ink-muted"
+				/>
+			</label>
+			<p class="ml-auto text-[0.8125rem] text-ink-muted tabular-nums">
+				{admin.register.counts(shown.length, teams.length)}
+			</p>
+		</div>
+
+		<div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface-raised">
+			<table class="w-full text-left text-[0.875rem]">
+				<thead class="border-b border-border-subtle text-[0.75rem] text-ink-muted">
+					<tr>
+						<th class={th} aria-sort={ariaSort('name')}>
+							{@render sortable('name', t.columns.name)}
+						</th>
+						<th class={th} aria-sort={ariaSort('size')}>
+							{@render sortable('size', t.columns.size)}
+						</th>
+						<th class="{th} {heading}">{t.columns.members}</th>
+						<th class="{th} {heading} hidden md:table-cell">{t.columns.code}</th>
+						<th class={th}><span class="sr-only">{t.delete}</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each shown as { team, members } (team.id)}
+						<tr class="border-b border-paper-sunk align-top last:border-0">
+							<td class="px-3.5 py-3 font-medium">{team.name || admin.applicant.noName}</td>
+							<td class="px-3.5 py-3 whitespace-nowrap text-ink-muted tabular-nums">
+								{t.size(members.length)}
+							</td>
+							<!-- Each member with where their application stands, leader first:
+							     teams form before verification, so this is where a half-accepted
+							     group shows up. -->
+							<td class="px-3.5 py-2.5">
+								<ul class="flex flex-col gap-1">
+									{#each members as member (member.user.id)}
+										<li>
+											<button
+												type="button"
+												onclick={() => onopen(member.user.id)}
+												aria-current={currentId === member.user.id ? 'true' : undefined}
+												class="-mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors duration-150 hover:bg-surface aria-[current]:bg-teal-700/[0.08]"
+											>
+												<StatusMark status={standingOf(member)} />
+												<span class="min-w-0 truncate">{nameOf(member)}</span>
+												{#if member.user.id === team.leader}
+													<span class="text-[0.75rem] text-ink-muted">{t.leader}</span>
+												{/if}
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</td>
+							<td class="hidden px-3.5 py-3 md:table-cell">
+								<span class="font-mono tracking-[0.08em]">{team.code}</span>
+							</td>
+							<td class="px-3.5 py-2.5 text-right">
+								<button
+									type="button"
+									disabled={busyId === team.id}
+									onclick={() => ondelete(team)}
+									class="rounded-md border border-border-subtle px-2.5 py-1 text-[0.8125rem] whitespace-nowrap text-danger transition-colors duration-150 hover:border-danger/40 hover:bg-danger/5 disabled:opacity-50"
+								>
+									{t.delete}
+								</button>
+							</td>
+						</tr>
+					{:else}
+						<tr>
+							<td colspan="5" class="px-4 py-12 text-center">
+								<p class="text-[0.9375rem] text-ink-muted">{t.noMatch}</p>
+								<button
+									type="button"
+									onclick={() => {
+										search = '';
+										filter = null;
+									}}
+									class="mt-3 rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
+								>
+									{admin.register.clear}
+								</button>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</div>
+{:else}
+	<div class="rounded-lg border border-dashed border-border-subtle px-5 py-8 text-center">
+		<p class="text-[0.9375rem] font-medium">{t.empty}</p>
+		<p class="mt-1 text-[0.875rem] text-ink-muted">{t.emptyBody}</p>
+	</div>
+{/if}

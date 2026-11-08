@@ -176,6 +176,25 @@ export function teamDiscord(person: Person, byId: Map<string, Person>): Discord[
 	return [...groups].map(([standing, names]) => ({ standing, names }));
 }
 
+/** Whole years old on `date`, from a PocketBase birthdate. */
+export function ageOn(birthdate: string, date: Date): number {
+	const born = parseDate(birthdate);
+	const years = date.getFullYear() - born.getFullYear();
+	const hadBirthday =
+		date.getMonth() > born.getMonth() ||
+		(date.getMonth() === born.getMonth() && date.getDate() >= born.getDate());
+	return hadBirthday ? years : years - 1;
+}
+
+/**
+ * Somebody on a team who will not be at the event with it: turned down, gone, or
+ * never sent the form. They keep their seat until the leader removes them.
+ */
+export const holdsNoPlace = (person: Person): boolean => {
+	const standing = standingOf(person);
+	return SIDE[standing] === 'out' || SIDE[standing] === 'draft';
+};
+
 /** What a person is called on a staff screen, falling back to their address. */
 export const nameOf = (person: Person): string => person.profile?.name || person.user.email;
 
@@ -205,16 +224,6 @@ export function byTeam(people: Person[]): Person[] {
 			position(a) - position(b)
 	);
 }
-
-/**
- * How many rows a staff list shows before it folds the rest behind "Show N
- * more". Every list folds at the same count, so the screens read alike.
- */
-export const LIST_PREVIEW = 10;
-
-/** The rows a list shows: the first `LIST_PREVIEW`, or all once expanded. */
-export const previewOf = <T>(rows: readonly T[], expanded: boolean): readonly T[] =>
-	expanded ? rows : rows.slice(0, LIST_PREVIEW);
 
 /**
  * The reviewer's queue as the screen works it: every team back to back, then
