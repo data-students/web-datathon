@@ -13,8 +13,11 @@ import { pb } from '$lib/utils/pocketbase';
 import type { Pile } from '$lib/config/review';
 import type { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 
-/** What a send can be: one pile of decisions, or the pre-event reminder. */
-export type SendKind = Pile | 'REMINDER';
+/** The messages that go to everybody in one status, by their route on the server. */
+export type Announcement = 'reminder' | 'draft';
+
+/** What a send can be: one pile of decisions, or an announcement. */
+export type SendKind = Pile | 'REMINDER' | 'DRAFT';
 
 export interface DispatchJob {
 	pile: SendKind;
@@ -65,18 +68,22 @@ export async function startDispatch(pile: Pile): Promise<void> {
 }
 
 /**
- * Starts the pre-event reminder to everyone with a place who has not had it.
- * It shares the send slot with the piles, so it is followed the same way.
+ * Starts one announcement to everybody it is for who has not had it. It shares
+ * the send slot with the piles, so it is followed the same way.
  */
-export async function startReminder(): Promise<void> {
-	sending.job = await pb.send<DispatchJob>('/api/announcements/reminder', { method: 'POST' });
+export async function startAnnouncement(kind: Announcement): Promise<void> {
+	sending.job = await pb.send<DispatchJob>(`/api/announcements/${kind}`, { method: 'POST' });
 	sending.dismissed = false;
 	follow();
 }
 
-/** How many people with a place have had the reminder, and how many have not. */
-export const reminderCounts = () =>
-	pb.send<{ pending: number; sent: number }>('/api/announcements/reminder', { method: 'GET' });
+/** How many have had an announcement, and how many have not. 404 while it is switched off. */
+export const announcementCounts = (kind: Announcement) =>
+	pb.send<{ pending: number; sent: number }>(`/api/announcements/${kind}`, { method: 'GET' });
+
+/** Mails every version of an announcement to the member of staff asking, and to nobody else. */
+export const previewAnnouncement = (kind: Announcement) =>
+	pb.send<{ sent: number; to: string }>(`/api/announcements/${kind}/preview`, { method: 'POST' });
 
 /**
  * Sends one person's parked decision on its own and returns the status it

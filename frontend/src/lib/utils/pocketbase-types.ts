@@ -301,6 +301,7 @@ export enum UsersStatusOptions {
 }
 export type UsersRecord = {
 	created: IsoAutoDateString
+	draft_nudged_at?: IsoDateString
 	email: string
 	emailVisibility?: boolean
 	id: string
@@ -311,6 +312,9 @@ export type UsersRecord = {
 	tokenKey: string
 	updated: IsoAutoDateString
 	verified?: boolean
+	withdrawn_at?: IsoDateString
+	withdrawn_by?: string
+	withdrawn_from?: string
 }
 
 // Response types include system fields and match responses from the PocketBase API
