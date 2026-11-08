@@ -770,7 +770,7 @@ export const ca = {
 				checkin: {
 					name: 'Check-in',
 					short: 'Check-in',
-					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació."
+					desc: "Fes el check-in quan arribis al Vèrtex i recull l'acreditació."
 				},
 				github: {
 					name: 'GitHub 101',

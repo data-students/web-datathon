@@ -683,7 +683,7 @@ export const en: Dictionary = {
 				checkin: {
 					name: 'Check-in',
 					short: 'Check-in',
-					desc: 'Check in when you arrive at the faculty and pick up your badge.'
+					desc: 'Check in when you arrive at the Vèrtex building and pick up your badge.'
 				},
 				github: {
 					name: 'GitHub 101',

@@ -22,7 +22,7 @@
 
 {#if ownPage}
 	<PortalShell title={t.portal.nav.vr} name={participant.fullName}>
-		<Card title={t.portal.tickets.vr.heading}>
+		<Card title={t.portal.missions.items.vr.name}>
 			<VrTicket />
 		</Card>
 	</PortalShell>
