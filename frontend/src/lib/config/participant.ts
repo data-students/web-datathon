@@ -57,7 +57,7 @@ export interface PhaseInput {
  * WAITLIST is submitted too, and stands in the same place on the bar: the form
  * is sent and the next move is staff's. Only the words differ (`isWaitlisted`).
  */
-const awaitingDecision = (status: string | undefined): boolean =>
+export const awaitingDecision = (status: string | undefined): boolean =>
 	status === UsersStatusOptions.WAITLIST ||
 	status === UsersStatusOptions.PENDING ||
 	status === UsersStatusOptions.ACCEPTED ||

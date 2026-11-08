@@ -14,11 +14,25 @@ export enum Collections {
 	Admins = "admins",
 	Attendance = "attendance",
 	Challenges = "challenges",
+	MissionNotifications = "mission_notifications",
+	MissionScans = "mission_scans",
+	MissionSettings = "mission_settings",
+	PitchExtraSlots = "pitch_extra_slots",
+	PitchJuries = "pitch_juries",
+	PitchPresenters = "pitch_presenters",
+	PitchRegistrations = "pitch_registrations",
+	PitchSlots = "pitch_slots",
 	Profiles = "profiles",
 	ReviewVotes = "review_votes",
 	TeamInvites = "team_invites",
 	Teams = "teams",
+	TicketAudit = "ticket_audit",
+	TicketNotifications = "ticket_notifications",
+	TicketSettings = "ticket_settings",
 	Users = "users",
+	VrScores = "vr_scores",
+	VrSlots = "vr_slots",
+	VrTickets = "vr_tickets",
 }
 
 // Alias types for improved usability
@@ -123,6 +137,125 @@ export type ChallengesRecord = {
 	id: string
 	link?: string
 	name?: string
+	updated: IsoAutoDateString
+}
+
+export type MissionNotificationsRecord = {
+	created: IsoAutoDateString
+	id: string
+	mission: string
+}
+
+export type MissionScansRecord = {
+	claimed_at?: IsoDateString
+	created: IsoAutoDateString
+	id: string
+	mission: string
+	recorder: RecordIdString
+	uid: RecordIdString
+	updated: IsoAutoDateString
+}
+
+export enum MissionSettingsActiveOverrideOptions {
+	"auto" = "auto",
+	"active" = "active",
+	"inactive" = "inactive",
+}
+export type MissionSettingsRecord = {
+	active_override?: MissionSettingsActiveOverrideOptions
+	created: IsoAutoDateString
+	id: string
+	mission: string
+	scheduled_at?: IsoDateString
+	updated: IsoAutoDateString
+}
+
+export enum PitchExtraSlotsKindOptions {
+	"side" = "side",
+	"promoted" = "promoted",
+}
+
+export enum PitchExtraSlotsStatusOptions {
+	"pending" = "pending",
+	"done" = "done",
+	"skipped" = "skipped",
+}
+
+export enum PitchExtraSlotsManualOptions {
+	"auto" = "auto",
+	"on" = "on",
+	"off" = "off",
+}
+export type PitchExtraSlotsRecord = {
+	created: IsoAutoDateString
+	done_by?: RecordIdString
+	id: string
+	jury: number
+	kind: PitchExtraSlotsKindOptions
+	manual?: PitchExtraSlotsManualOptions
+	position: number
+	reason?: string
+	scheduled_at: IsoDateString
+	started_at?: IsoDateString
+	status: PitchExtraSlotsStatusOptions
+	team: RecordIdString
+	updated: IsoAutoDateString
+}
+
+export type PitchJuriesRecord = {
+	challenges?: RecordIdString[]
+	created: IsoAutoDateString
+	id: string
+	label?: string
+	number: number
+	room?: string
+	updated: IsoAutoDateString
+}
+
+export type PitchPresentersRecord = {
+	chosen_by?: RecordIdString
+	created: IsoAutoDateString
+	id: string
+	presenter: RecordIdString
+	team: RecordIdString
+	updated: IsoAutoDateString
+}
+
+export type PitchRegistrationsRecord = {
+	challenge: RecordIdString
+	created: IsoAutoDateString
+	id: string
+	registered_by: RecordIdString
+	side_challenge?: string
+	sponsor_jury?: boolean
+	team: RecordIdString
+	updated: IsoAutoDateString
+	updated_by?: RecordIdString
+}
+
+export enum PitchSlotsStatusOptions {
+	"pending" = "pending",
+	"done" = "done",
+	"skipped" = "skipped",
+}
+
+export enum PitchSlotsManualOptions {
+	"auto" = "auto",
+	"on" = "on",
+	"off" = "off",
+}
+export type PitchSlotsRecord = {
+	created: IsoAutoDateString
+	done_by?: RecordIdString
+	id: string
+	jury: number
+	manual?: PitchSlotsManualOptions
+	position: number
+	presenter?: RecordIdString
+	scheduled_at: IsoDateString
+	started_at?: IsoDateString
+	status: PitchSlotsStatusOptions
+	team: RecordIdString
 	updated: IsoAutoDateString
 }
 
@@ -289,6 +422,63 @@ export type TeamsRecord = {
 	updated: IsoAutoDateString
 }
 
+export enum TicketAuditTargetTypeOptions {
+	"vr_ticket" = "vr_ticket",
+	"vr_slot" = "vr_slot",
+	"vr_score" = "vr_score",
+	"pitch_slot" = "pitch_slot",
+	"pitch_presenter" = "pitch_presenter",
+	"pitch_jury" = "pitch_jury",
+}
+export type TicketAuditRecord<Tafter = unknown, Tbefore = unknown> = {
+	action: string
+	actor?: RecordIdString
+	actor_user?: RecordIdString
+	after?: null | Tafter
+	before?: null | Tbefore
+	created: IsoAutoDateString
+	id: string
+	reason: string
+	target_id?: string
+	target_label?: string
+	target_type: TicketAuditTargetTypeOptions
+}
+
+export enum TicketNotificationsKindOptions {
+	"published" = "published",
+	"ahead1" = "ahead1",
+	"vr_shift" = "vr_shift",
+}
+
+export enum TicketNotificationsChannelOptions {
+	"email" = "email",
+}
+
+export enum TicketNotificationsStatusOptions {
+	"pending" = "pending",
+	"sent" = "sent",
+	"failed" = "failed",
+}
+export type TicketNotificationsRecord = {
+	attempts?: number
+	channel: TicketNotificationsChannelOptions
+	created: IsoAutoDateString
+	id: string
+	kind: TicketNotificationsKindOptions
+	ref?: string
+	status: TicketNotificationsStatusOptions
+	updated: IsoAutoDateString
+	who: string
+}
+
+export type TicketSettingsRecord<Tvalue = unknown> = {
+	created: IsoAutoDateString
+	id: string
+	key: string
+	updated: IsoAutoDateString
+	value?: null | Tvalue
+}
+
 export enum UsersStatusOptions {
 	"DRAFT" = "DRAFT",
 	"WAITLIST" = "WAITLIST",
@@ -317,6 +507,64 @@ export type UsersRecord = {
 	withdrawn_from?: string
 }
 
+export enum VrScoresGameOptions {
+	"round" = "round",
+	"tiebreak" = "tiebreak",
+	"final" = "final",
+}
+export type VrScoresRecord = {
+	attempt: number
+	created: IsoAutoDateString
+	entered_by: string
+	game: VrScoresGameOptions
+	id: string
+	kills?: number
+	reason?: string
+	slot: string
+	supersedes?: string
+	uid: RecordIdString
+}
+
+export enum VrSlotsManualOptions {
+	"auto" = "auto",
+	"on" = "on",
+	"off" = "off",
+}
+export type VrSlotsRecord = {
+	capacity: number
+	created: IsoAutoDateString
+	ends_at: IsoDateString
+	id: string
+	manual?: VrSlotsManualOptions
+	starts_at: IsoDateString
+	updated: IsoAutoDateString
+}
+
+export enum VrTicketsStatusOptions {
+	"booked" = "booked",
+	"checked_in" = "checked_in",
+	"cancelled" = "cancelled",
+	"no_show" = "no_show",
+}
+
+export enum VrTicketsManualOptions {
+	"auto" = "auto",
+	"on" = "on",
+	"off" = "off",
+}
+export type VrTicketsRecord = {
+	checked_in_at?: IsoDateString
+	checked_in_by?: RecordIdString
+	created: IsoAutoDateString
+	id: string
+	manual?: VrTicketsManualOptions
+	seat: number
+	slot: RecordIdString
+	status: VrTicketsStatusOptions
+	uid: RecordIdString
+	updated: IsoAutoDateString
+}
+
 // Response types include system fields and match responses from the PocketBase API
 export type AuthoriginsResponse<Texpand = unknown> = Required<AuthoriginsRecord> & BaseSystemFields<Texpand>
 export type ExternalauthsResponse<Texpand = unknown> = Required<ExternalauthsRecord> & BaseSystemFields<Texpand>
@@ -326,11 +574,25 @@ export type SuperusersResponse<Texpand = unknown> = Required<SuperusersRecord> &
 export type AdminsResponse<Texpand = unknown> = Required<AdminsRecord> & AuthSystemFields<Texpand>
 export type AttendanceResponse<Texpand = unknown> = Required<AttendanceRecord> & BaseSystemFields<Texpand>
 export type ChallengesResponse<Texpand = unknown> = Required<ChallengesRecord> & BaseSystemFields<Texpand>
+export type MissionNotificationsResponse<Texpand = unknown> = Required<MissionNotificationsRecord> & BaseSystemFields<Texpand>
+export type MissionScansResponse<Texpand = unknown> = Required<MissionScansRecord> & BaseSystemFields<Texpand>
+export type MissionSettingsResponse<Texpand = unknown> = Required<MissionSettingsRecord> & BaseSystemFields<Texpand>
+export type PitchExtraSlotsResponse<Texpand = unknown> = Required<PitchExtraSlotsRecord> & BaseSystemFields<Texpand>
+export type PitchJuriesResponse<Texpand = unknown> = Required<PitchJuriesRecord> & BaseSystemFields<Texpand>
+export type PitchPresentersResponse<Texpand = unknown> = Required<PitchPresentersRecord> & BaseSystemFields<Texpand>
+export type PitchRegistrationsResponse<Texpand = unknown> = Required<PitchRegistrationsRecord> & BaseSystemFields<Texpand>
+export type PitchSlotsResponse<Texpand = unknown> = Required<PitchSlotsRecord> & BaseSystemFields<Texpand>
 export type ProfilesResponse<Texpand = unknown> = Required<ProfilesRecord> & BaseSystemFields<Texpand>
 export type ReviewVotesResponse<Texpand = unknown> = Required<ReviewVotesRecord> & BaseSystemFields<Texpand>
 export type TeamInvitesResponse<Texpand = unknown> = Required<TeamInvitesRecord> & BaseSystemFields<Texpand>
 export type TeamsResponse<Texpand = unknown> = Required<TeamsRecord> & BaseSystemFields<Texpand>
+export type TicketAuditResponse<Tafter = unknown, Tbefore = unknown, Texpand = unknown> = Required<TicketAuditRecord<Tafter, Tbefore>> & BaseSystemFields<Texpand>
+export type TicketNotificationsResponse<Texpand = unknown> = Required<TicketNotificationsRecord> & BaseSystemFields<Texpand>
+export type TicketSettingsResponse<Tvalue = unknown, Texpand = unknown> = Required<TicketSettingsRecord<Tvalue>> & BaseSystemFields<Texpand>
 export type UsersResponse<Texpand = unknown> = Required<UsersRecord> & AuthSystemFields<Texpand>
+export type VrScoresResponse<Texpand = unknown> = Required<VrScoresRecord> & BaseSystemFields<Texpand>
+export type VrSlotsResponse<Texpand = unknown> = Required<VrSlotsRecord> & BaseSystemFields<Texpand>
+export type VrTicketsResponse<Texpand = unknown> = Required<VrTicketsRecord> & BaseSystemFields<Texpand>
 
 // Types containing all Records and Responses, useful for creating typing helper functions
 
@@ -343,11 +605,25 @@ export type CollectionRecords = {
 	admins: AdminsRecord
 	attendance: AttendanceRecord
 	challenges: ChallengesRecord
+	mission_notifications: MissionNotificationsRecord
+	mission_scans: MissionScansRecord
+	mission_settings: MissionSettingsRecord
+	pitch_extra_slots: PitchExtraSlotsRecord
+	pitch_juries: PitchJuriesRecord
+	pitch_presenters: PitchPresentersRecord
+	pitch_registrations: PitchRegistrationsRecord
+	pitch_slots: PitchSlotsRecord
 	profiles: ProfilesRecord
 	review_votes: ReviewVotesRecord
 	team_invites: TeamInvitesRecord
 	teams: TeamsRecord
+	ticket_audit: TicketAuditRecord
+	ticket_notifications: TicketNotificationsRecord
+	ticket_settings: TicketSettingsRecord
 	users: UsersRecord
+	vr_scores: VrScoresRecord
+	vr_slots: VrSlotsRecord
+	vr_tickets: VrTicketsRecord
 }
 
 export type CollectionResponses = {
@@ -359,11 +635,25 @@ export type CollectionResponses = {
 	admins: AdminsResponse
 	attendance: AttendanceResponse
 	challenges: ChallengesResponse
+	mission_notifications: MissionNotificationsResponse
+	mission_scans: MissionScansResponse
+	mission_settings: MissionSettingsResponse
+	pitch_extra_slots: PitchExtraSlotsResponse
+	pitch_juries: PitchJuriesResponse
+	pitch_presenters: PitchPresentersResponse
+	pitch_registrations: PitchRegistrationsResponse
+	pitch_slots: PitchSlotsResponse
 	profiles: ProfilesResponse
 	review_votes: ReviewVotesResponse
 	team_invites: TeamInvitesResponse
 	teams: TeamsResponse
+	ticket_audit: TicketAuditResponse
+	ticket_notifications: TicketNotificationsResponse
+	ticket_settings: TicketSettingsResponse
 	users: UsersResponse
+	vr_scores: VrScoresResponse
+	vr_slots: VrSlotsResponse
+	vr_tickets: VrTicketsResponse
 }
 
 // Utility types for create/update operations

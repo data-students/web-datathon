@@ -48,6 +48,16 @@ services:
       - OAUTH_GITHUB_CLIENT_ID=${OAUTH_GITHUB_CLIENT_ID:-}
       - OAUTH_GITHUB_CLIENT_SECRET=${OAUTH_GITHUB_CLIENT_SECRET:-}
 
+      # The weekend's activities, each off unless set; see .env.example.
+      - MISSIONS_NOTIFY_ENABLED=${MISSIONS_NOTIFY_ENABLED:-false}
+      - MISSIONS_NOTIFY_DRY_RUN=${MISSIONS_NOTIFY_DRY_RUN:-false}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+      - VR_ENABLED=${VR_ENABLED:-false}
+      - PITCH_ENABLED=${PITCH_ENABLED:-false}
+      - PITCH_ROUNDS_ENABLED=${PITCH_ROUNDS_ENABLED:-false}
+      - PITCH_NOTIFY_ENABLED=${PITCH_NOTIFY_ENABLED:-false}
+      - PITCH_NOTIFY_DRY_RUN=${PITCH_NOTIFY_DRY_RUN:-false}
+
       # Development only: opens password login for participants and seeds two
       # test accounts. Must stay off in production.
       - PB_DEV_SEED=${PB_DEV_SEED:-false}

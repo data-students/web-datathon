@@ -59,6 +59,23 @@ export const EVENT = {
 export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
 
 /**
+ * Each part of the weekend's activities has its own switch, fixed when the site
+ * is built, and only the literal `true` turns it on. Off, its tab, its pages
+ * and its staff screens do not exist and nothing about it is requested, so a
+ * build that states nothing looks exactly as it did before they were added.
+ * Each needs its backend switch too (see deploy/.env.example).
+ *
+ * - Data Missions: the map, the scans and the prizes.
+ * - VR turns: booking a slot on Saturday, its door and its scores.
+ * - Presentations: Sunday's challenge, sign-up, draw and queues.
+ */
+export const MISSIONS_ENABLED = env.PUBLIC_MISSIONS_ENABLED === 'true';
+export const VR_ENABLED = env.PUBLIC_VR_ENABLED === 'true';
+export const PITCH_ENABLED = env.PUBLIC_PITCH_ENABLED === 'true';
+
+/** Where the missions are announced as they open, and where people look for a team. */
+export const DISCORD_INVITE = 'https://discord.gg/Rw8Qd9V3CF';
+/**
  * The public address of this deployment, from `PUBLIC_APP_URL`, without a
  * trailing slash. Empty in a development setup that does not state one; the
  * things that cannot work without it — robots.txt, the sitemap — say so.

@@ -1,0 +1,106 @@
+package extensions
+
+import (
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The day's hours live twice, in the web (TS) and here, because frontend and
+// backend build from separate folders. The rule tests run the same cases on
+// both, but only this one notices when somebody types the real hours into one
+// copy and forgets the other.
+
+func readWeb(t *testing.T, path string) string {
+	t.Helper()
+	src, err := os.ReadFile("../../frontend/src/lib/" + path)
+	if err != nil {
+		t.Fatalf("cannot read the web's copy: %v", err)
+	}
+	return string(src)
+}
+
+// webConst returns the literal assigned to `export const name`, without quotes.
+func webConst(t *testing.T, src, file, name string) string {
+	t.Helper()
+	m := regexp.MustCompile(`export const ` + name + ` = '?([^';\n]+)'?;`).FindStringSubmatch(src)
+	if m == nil {
+		t.Fatalf("%s: no `export const %s`", file, name)
+	}
+	return m[1]
+}
+
+func sameInstant(t *testing.T, what, web string, server time.Time) {
+	t.Helper()
+	got, err := time.Parse(time.RFC3339, web)
+	if err != nil {
+		t.Errorf("%s: web value %q is not a time: %v", what, web, err)
+		return
+	}
+	if !got.Equal(server) {
+		t.Errorf("%s: web says %s, server says %s", what, got.Format(time.RFC3339), server.Format(time.RFC3339))
+	}
+}
+
+func sameNumber(t *testing.T, what, web string, server int) {
+	t.Helper()
+	if n, err := strconv.Atoi(web); err != nil || n != server {
+		t.Errorf("%s: web says %s, server says %d", what, web, server)
+	}
+}
+
+func TestMissionHoursMatchTheWeb(t *testing.T) {
+	src := readWeb(t, "missions/missions.ts")
+	start := strings.Index(src, "export const MISSIONS")
+	end := strings.Index(src[max(start, 0):], "\n];")
+	if start < 0 || end < 0 {
+		t.Fatal("missions.ts: MISSIONS array not found")
+	}
+	entries := regexp.MustCompile(`id: '(\w+)'[\s\S]*?scheduledAt: '([^']+)'`).
+		FindAllStringSubmatch(src[start:start+end], -1)
+
+	if len(entries) != len(missionCatalog) {
+		t.Fatalf("web has %d missions, server has %d", len(entries), len(missionCatalog))
+	}
+	for i, e := range entries {
+		def := missionCatalog[i]
+		if e[1] != def.ID {
+			t.Errorf("mission %d: web has %q, server has %q", i+1, e[1], def.ID)
+			continue
+		}
+		sameInstant(t, "mission "+def.ID, e[2], def.ScheduledAt)
+	}
+}
+
+func TestTicketHoursMatchTheWeb(t *testing.T) {
+	vr := readWeb(t, "tickets/vr.ts")
+	window := regexp.MustCompile(`VR_WINDOW = \{\s*start: '([^']+)',\s*end: '([^']+)'`).FindStringSubmatch(vr)
+	if window == nil {
+		t.Fatal("vr.ts: VR_WINDOW not found")
+	}
+	sameInstant(t, "VR start", window[1], vrWindowStart)
+	sameInstant(t, "VR end", window[2], vrWindowEnd)
+	sameNumber(t, "VR seats", webConst(t, vr, "vr.ts", "VR_SEATS"), vrSeats)
+	sameNumber(t, "VR slot minutes", webConst(t, vr, "vr.ts", "VR_SLOT_MINUTES"), vrSlotMinutes)
+
+	pitch := readWeb(t, "tickets/pitch.ts")
+	sameInstant(t, "pitch start", webConst(t, pitch, "pitch.ts", "PITCH_START"), pitchStart)
+	sameNumber(t, "pitch minutes per team", webConst(t, pitch, "pitch.ts", "PITCH_MINUTES_PER_TEAM"), pitchMinutesPerTeam)
+}
+
+// Every mission opens at an hour the published schedule shows, so the map, the
+// turns and the printed programme cannot drift apart: moving one means moving
+// the others (frontend/src/lib/i18n/ca.ts, then scripts/schedule-pdf.mjs).
+func TestMissionHoursAreInThePublishedSchedule(t *testing.T) {
+	ca := readWeb(t, "i18n/ca.ts")
+	for _, def := range missionCatalog {
+		at := def.ScheduledAt.In(madrid)
+		hour := strconv.Itoa(at.Hour()) + ":" + at.Format("04")
+		if !strings.Contains(ca, "time: '"+hour+"'") {
+			t.Errorf("mission %s opens at %s, which the published schedule does not list", def.ID, hour)
+		}
+	}
+}
