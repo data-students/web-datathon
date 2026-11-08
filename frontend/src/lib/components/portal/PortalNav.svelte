@@ -14,7 +14,7 @@
 	 */
 	import { page } from '$app/state';
 	import { locale, LOCALES, LOCALE_NAMES } from '$lib/i18n/index.svelte';
-	import { canSee, participantNav, type NavItem } from '$lib/config/navigation';
+	import { canSee, isLocked, participantNav, type NavItem } from '$lib/config/navigation';
 	import { isVerified, user } from '$lib/stores/auth';
 	import { logout } from '$lib/utils/pocketbase';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -65,6 +65,11 @@
 		participantNav.filter((item) => canSee(item, { isVerified: $isVerified }))
 	);
 	const current = (item: NavItem) => page.url.pathname === item.href;
+	const locked = (item: NavItem) => isLocked(item, { isVerified: $isVerified });
+	// The lock is drawn, and drawings are hidden from screen readers, so the
+	// accessible name has to say it in words.
+	const accessibleName = (item: NavItem) =>
+		locked(item) ? t.portal.nav.locked(t.portal.nav[item.label]) : undefined;
 
 	const groups = $derived([
 		{ key: 'profile' as const, title: t.portal.nav.groups.profile },
@@ -120,27 +125,31 @@
 					<a
 						href={item.href}
 						aria-current={current(item) ? 'page' : undefined}
-						class="rounded-full px-3 py-2 text-[0.8125rem] text-white/70 transition-colors duration-200 hover:text-white aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-white/60 aria-[current=page]:underline-offset-[0.35em] xl:text-[0.875rem]"
+						aria-label={accessibleName(item)}
+						class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[0.8125rem] whitespace-nowrap text-white/70 transition-colors duration-200 hover:text-white aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-white/60 aria-[current=page]:underline-offset-[0.35em] xl:text-[0.875rem]"
 					>
 						{t.portal.nav[item.label]}
+						{#if locked(item)}<Icon name="lock" size="0.9em" />{/if}
 					</a>
 				</li>
 			{/each}
 		</ul>
 
-		<div class="ml-auto flex items-center gap-2">
+		<!-- min-w-0 down this branch lets the name chip give way when the bar is
+		     full (five items at tablet width), instead of pushing out of the bar. -->
+		<div class="ml-auto flex min-w-0 items-center gap-2">
 			<LocaleSwitch class="mr-1 hidden md:inline-flex" />
 
-			<div class="relative hidden md:block">
+			<div class="relative hidden min-w-0 md:flex">
 				<button
 					bind:this={chip}
 					type="button"
 					onclick={() => (accountOpen = !accountOpen)}
 					aria-haspopup="menu"
 					aria-expanded={accountOpen}
-					class="flex h-9 max-w-[14rem] items-center gap-2 rounded-full bg-white pr-3 pl-4 text-[0.8125rem] font-medium text-night transition-colors duration-200 hover:bg-teal-300"
+					class="flex h-9 max-w-[14rem] min-w-0 items-center gap-2 rounded-full bg-white pr-3 pl-4 text-[0.8125rem] font-medium text-night transition-colors duration-200 hover:bg-teal-300"
 				>
-					<span class="truncate">{name || t.portal.nav.profile}</span>
+					<span class="min-w-0 truncate">{name || t.portal.nav.profile}</span>
 					<Icon
 						name="chevron-down"
 						size="0.85rem"
@@ -253,9 +262,10 @@
 									<a
 										href={item.href}
 										aria-current={current(item) ? 'page' : undefined}
+										aria-label={accessibleName(item)}
 										class="flex items-center gap-3 text-[0.95rem] text-white/85 aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:underline-offset-[0.3em]"
 									>
-										<Icon name={item.icon} size="1.1rem" />
+										<Icon name={locked(item) ? 'lock' : item.icon} size="1.1rem" />
 										{t.portal.nav[item.label]}
 									</a>
 								</li>

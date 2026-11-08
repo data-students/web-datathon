@@ -35,6 +35,8 @@
 		| 'shuffle'
 		| 'camera'
 		| 'alert'
+		| 'lock'
+		| 'map'
 		| 'clock'
 		| 'hourglass'
 		| 'split';
@@ -80,6 +82,8 @@
 		camera:
 			'M4 8.6h3.1L8.6 6.5h6.8l1.5 2.1H20v9.9H4V8.6ZM9.4 13.3a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0',
 		alert: 'M12 4.4 3.4 19.3h17.2L12 4.4ZM12 10.2v4.1M12 17.1v.1',
+		lock: 'M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5M5.5 10.5h13V20h-13ZM12 14.2v2.3',
+		map: 'M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5ZM9 4v13.5M15 6.5V20',
 		clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2',
 		/* Waiting for somebody else's place: the waitlist. */
 		hourglass:

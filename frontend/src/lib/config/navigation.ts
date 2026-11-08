@@ -9,6 +9,8 @@
  * by a participant and so exists in both languages.
  */
 
+import { MISSIONS_ENABLED, TICKETS_ENABLED } from '$lib/config/site';
+
 /** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
 export type AccessTier = 'user' | 'verified' | 'admin';
 
@@ -18,12 +20,19 @@ export type NavGroup = 'profile' | 'account' | 'settings';
 export interface NavItem {
 	href: string;
 	/** Key in `t.portal.nav`. */
-	label: 'dashboard' | 'profile' | 'team' | 'qr';
+	label: 'dashboard' | 'profile' | 'team' | 'qr' | 'missions';
 	requires: AccessTier;
 	group: NavGroup;
-	icon: 'home' | 'user' | 'users' | 'qr';
+	icon: 'home' | 'user' | 'users' | 'qr' | 'map';
 	/** Shown in the compact top bar as well as the sidebar. */
 	topBar?: boolean;
+	/**
+	 * Shown with a lock, rather than hidden, to somebody who has not reached
+	 * `requires`. For a page whose existence is itself the reason to finish
+	 * registering: hiding it would leave people unaware there is anything to
+	 * unlock. The page itself still refuses them.
+	 */
+	showLocked?: boolean;
 }
 
 export const participantNav: readonly NavItem[] = [
@@ -53,7 +62,21 @@ export const participantNav: readonly NavItem[] = [
 		icon: 'users',
 		topBar: true
 	},
-	{ href: '/qr', label: 'qr', requires: 'verified', group: 'account', icon: 'qr', topBar: true }
+	{ href: '/qr', label: 'qr', requires: 'verified', group: 'account', icon: 'qr', topBar: true },
+	// Only on a deployment that has switched the game on (see MISSIONS_MODE).
+	...(MISSIONS_ENABLED
+		? [
+				{
+					href: '/data-missions',
+					label: 'missions',
+					requires: 'verified',
+					group: 'account',
+					icon: 'map',
+					topBar: true,
+					showLocked: true
+				} satisfies NavItem
+			]
+		: [])
 ];
 
 /** What the visitor's own record says about which tiers they have reached. */
@@ -68,7 +91,12 @@ export interface NavAudience {
  * copy of this test, which is three places for one rule to drift.
  */
 export function canSee(item: NavItem, who: NavAudience): boolean {
-	return item.requires === 'verified' ? who.isVerified : true;
+	return item.requires === 'verified' ? who.isVerified || !!item.showLocked : true;
+}
+
+/** Listed, but not yet open to this visitor: drawn with a lock. */
+export function isLocked(item: NavItem, who: NavAudience): boolean {
+	return item.requires === 'verified' && !who.isVerified;
 }
 
 /** Staff routes. These are English-only: staff are the people who built it. */
@@ -76,5 +104,7 @@ export const adminNav = [
 	{ href: '/admin/dashboard', label: 'Overview' },
 	{ href: '/admin/review', label: 'Applications' },
 	{ href: '/admin/people', label: 'People' },
-	{ href: '/admin/attendance', label: 'Scan attendance' }
+	{ href: '/admin/attendance', label: 'Scan attendance' },
+	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
+	...(TICKETS_ENABLED ? [{ href: '/admin/tickets', label: 'Turns' } as const] : [])
 ] as const;

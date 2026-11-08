@@ -30,7 +30,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					]
 				},
 				{
-					"q": "Quan té lloc la Datathon FME?",
+					"q": "Quan és la Datathon FME?",
 					"a": [
 						{
 							"t": "text",
@@ -48,7 +48,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					]
 				},
 				{
-					"q": "Quin és el preu de l'esdeveniment?",
+					"q": "Quant costa?",
 					"a": [
 						{
 							"t": "text",
@@ -61,7 +61,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Si us plau, porta el teu portàtil, carregador i un document d'identitat vàlid. També et recomanem portar el què necessitis per la teva higiene personal, un sac de dormir i una estora per passar la nit."
+							"v": "Si us plau, porta el teu portàtil, carregador i un document d'identitat vàlid. També et recomanem portar el que necessitis per a la higiene personal, un sac de dormir i una estora per passar la nit."
 						}
 					]
 				},
@@ -75,11 +75,11 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					]
 				},
 				{
-					"q": "Què passa si tinc requisits dietètics específics?",
+					"q": "I si tinc alguna restricció alimentària?",
 					"a": [
 						{
 							"t": "text",
-							"v": "Cap problema! Indica-ho durant el procés d'inscripció, i et proporcionarem menjar adequat."
+							"v": "Cap problema! Indica-ho a la inscripció i tindràs menjar adaptat."
 						}
 					]
 				},
@@ -88,7 +88,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Sí, la Datathon FME és un esdeveniment presencial. Aquest format ofereix una oportunitat fantàstica per connectar cara a cara amb mentors, altres participants i professionals de la indústria. Podràs fer networking, intercanviar idees i establir relacions valuoses que podrien beneficiar la teva carrera i aprenentatge."
+							"v": "Sí, és presencial. Coneixeràs cara a cara mentors, altres participants i gent de la indústria: és el millor moment per fer networking i compartir idees."
 						}
 					]
 				},
@@ -132,7 +132,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Si no pots assistir, si us plau, avisa'ns enviant un correu a "
+							"v": "Si no pots venir, avisa'ns escrivint a "
 						},
 						{
 							"t": "mail",
@@ -140,7 +140,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 						},
 						{
 							"t": "text",
-							"v": " . Així, podrem oferir la teva plaça a una altra persona."
+							"v": ". Així podrem donar la teva plaça a una altra persona."
 						}
 					]
 				},
@@ -167,7 +167,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "En presentar els seus projectes, els estudiants de la UPC poden obtenir 1 ECTS. A més, aquells que ho sol·licitin podran obtenir un certificat d'assistència."
+							"v": "Si ets de la UPC i presentes el projecte, pots obtenir 1 ECTS. També pots demanar un certificat d'assistència."
 						}
 					]
 				}
@@ -182,7 +182,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Tothom que hagi format part de la comunitat acadèmica en els últims dos anys és benvingut! Això inclou estudiants de grau, màster i doctorat. Tant si estàs inscrit actualment com si t'has graduat recentment, mentre hagis estat afiliat a una universitat en els darrers dos anys, ets elegible per participar."
+							"v": "Tothom qui hagi estudiat a la universitat en els últims dos anys: grau, màster o doctorat. Tant si encara estudies com si t'has graduat fa poc, hi pots participar."
 						}
 					]
 				},
@@ -191,7 +191,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Publicarem la data límit d'inscripció properament. Si arribem al màxim de participants podríem tancar les inscripcions abans, així que registra't com abans millor."
+							"v": "Publicarem la data límit d'inscripció properament. Si s'omplen les places, podríem tancar abans, així que inscriu-te com més aviat millor."
 						}
 					]
 				}
@@ -206,7 +206,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Es permeten equips de fins a 4 membres."
+							"v": "Fins a 4 persones per equip."
 						}
 					]
 				},
@@ -224,7 +224,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Pots informar-nos enviant un correu a "
+							"v": "Escriu-nos a "
 						},
 						{
 							"t": "mail",

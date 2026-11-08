@@ -192,7 +192,7 @@ export const ca = {
 		contribute: {
 			n: '03',
 			title: 'Vols contribuir?',
-			body: "Vols donar suport al talent jove en ciència de dades? Fes-te patrocinador de l'esdeveniment escrivint-nos un correu. A més, si tens qualsevol dubte o vols proposar-nos idees i suggeriments per a pròxims projectes, ens encantarà escoltar-te.",
+			body: 'Vols donar suport al talent jove en ciència de dades? Escriu-nos i fes-te patrocinador. I si tens dubtes, idees o suggeriments per a pròxims projectes, ens encantarà escoltar-te.',
 			cta: 'Contactar',
 			imageAlt:
 				"Una organitzadora presentant des de l'atril de la Facultat de Matemàtiques i Estadística"
@@ -236,9 +236,9 @@ export const ca = {
 		},
 		form: {
 			title: 'Formulari de contacte',
-			subtitle: "Adreça'ns les teves dades per posar-nos en contacte",
+			subtitle: "Deixa'ns les teves dades i et respondrem",
 			audience: 'A qui vols dirigir-te?',
-			audiencePlaceholder: 'Selecciona la teva Direcció',
+			audiencePlaceholder: 'Tria a qui escrius',
 			audienceOptions: {
 				general: 'Consulta general',
 				sponsors: 'Patrocini',
@@ -288,6 +288,9 @@ export const ca = {
 			profile: 'Perfil',
 			team: 'Equip',
 			qr: 'QR',
+			missions: 'Data Missions',
+			/** A nav item drawn with a lock, named for a screen reader. */
+			locked: (label: string) => `${label} (bloquejat)`,
 			/** Names the menu behind the name chip, for a screen reader. */
 			accountMenu: 'El teu compte',
 			openMenu: 'Obre el menú',
@@ -408,8 +411,8 @@ export const ca = {
 				'Intentarem que els equips entrin sencers, però no ho podem garantir: revisem cada sol·licitud per separat.',
 			status: {
 				title: "Estat de l'equip",
-				none: 'Actualment no formes part de cap equip',
-				badgeNone: 'EQUIP NO ADJUDICAT',
+				none: 'Encara no tens equip',
+				badgeNone: 'SENSE EQUIP',
 				badgeTeam: 'EQUIP FORMAT',
 				badgeSolo: 'PARTICIPACIÓ INDIVIDUAL',
 				next: 'A continuació pots:',
@@ -428,8 +431,7 @@ export const ca = {
 			create: {
 				title: 'Crear equip',
 				codeLabel: "Codi d'equip",
-				codeHelp:
-					"Aquest codi és el que han de fer servir els teus companys per unir-se a l'equip.",
+				codeHelp: "Passa aquest codi als teus companys perquè s'hi uneixin.",
 				copy: 'Copiar codi',
 				copied: 'Codi copiat',
 				nameLabel: "Nom de l'equip",
@@ -493,11 +495,7 @@ export const ca = {
 		qr: {
 			title: 'QR',
 			personal: 'QR personal',
-			body: "El nostre equip et demanarà aquest codi a l'entrada.",
-			generate: 'Generar el QR',
-			regenerate: 'Generar-ne un de nou',
-			expiresIn: (minutes: number) => `Caduca d'aquí a ${minutes} min`,
-			expired: 'El codi ha caducat',
+			body: "Ensenya'l a l'entrada, a cada activitat i a la presentació final.",
 			alt: "Codi QR personal per al control d'accés"
 		},
 
@@ -662,7 +660,7 @@ export const ca = {
 		 */
 		login: {
 			title: 'Inscriu-te!',
-			lead: 'Accedeix de la manera més còmoda a través de les plataformes. Sense contrasenyes noves: només farem servir el teu correu per posar-nos en contacte amb tu.',
+			lead: "Entra amb el compte que ja tens, sense contrasenyes noves. Només farem servir el teu correu per escriure't.",
 			photoAlt: "Participants de la Datathon treballant amb els portàtils en una aula de l'FME",
 			loading: 'Carregant les opcions...',
 			withProvider: (name: string) => `Entra amb ${name}`,
@@ -707,6 +705,262 @@ export const ca = {
 			retry: 'Torna-ho a provar',
 			error: 'Alguna cosa no ha anat bé',
 			required: 'Obligatori'
+		},
+
+		/**
+		 * Data Missions. The rules (order, prerequisites, times) live in
+		 * lib/missions/missions.ts; only the words are here, keyed by mission id.
+		 */
+		missions: {
+			title: 'Data Missions',
+			/** Shown instead of the game to anybody without a confirmed place. */
+			locked: {
+				title: 'Encara no hi pots jugar',
+				// "Encara" promises a later that a turned-down application will not get.
+				titleRejected: 'No hi tens accés',
+				intro:
+					"Data Missions és el joc de la Datathon: fes activitats durant el cap de setmana, desbloqueja l'Eixample i guanya premis.",
+				draft:
+					"És només per a qui té plaça. Envia'ns la sol·licitud i, quan la verifiquem, s'obrirà.",
+				review: "Estem revisant la teva sol·licitud. Quan estiguis verificat/da, s'obrirà.",
+				rejected: 'És només per a les persones amb plaça en aquesta edició.'
+			},
+			mockNotice: 'Dades de prova: aquest progrés és inventat i no es guarda enlloc.',
+			reminders: {
+				label: "Avisa'm per correu 5 minuts abans de cada activitat",
+				hint: 'Només de les que encara no hagis fet. Ho pots desactivar quan vulguis.',
+				failed: "No s'ha pogut desar. Torna-ho a provar."
+			},
+			progress: {
+				title: 'El teu progrés',
+				count: (done: number, total: number) => `${done} de ${total} fetes`,
+				// The levels on the bar: the short name under each mark, and what a
+				// screen reader hears about the ones reached.
+				levels: 'Nivells',
+				reached: 'assolit',
+				current: 'el teu nivell',
+				nextTier: (left: number, tier: string) => `${left} més i ets ${tier}`,
+				prizeRule:
+					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
+				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`
+			},
+			// Always on, never behind a flag. The reminder email carries the same
+			// sentence (backend/extensions/templates/talk_notice.html) and a Go test
+			// fails if the two drift apart. No talk times here: they can move.
+			talkNotice: "Per recollir els premis has d'anar com a mínim a una de les tres xerrades.",
+			mapTitle: "Desbloqueja l'Eixample",
+			slogan: {
+				lead: 'Aconsegueix premis participant a les activitats!',
+				steps: 'Escaneja · Participa · Desbloqueja · Guanya.'
+			},
+			map: "Mapa de missions de l'Eixample",
+			tileLabel: (code: string, name: string, state: string) => `Missió ${code}: ${name}, ${state}`,
+			listTitle: 'Totes les missions',
+			detail: {
+				kicker: (code: string) => `Missió ${code}`,
+				what: 'Què has de fer',
+				done: 'Feta! Compta per al teu nivell.',
+				open: "Ja hi pots anar. Ensenya el teu QR a l'organització.",
+				scheduled: (day: string, time: string) => `S'obre ${day} a les ${time}.`,
+				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
+				qr: 'Obre el meu QR'
+			},
+			// `short` is the label inside the map tile: it has to fit a ~44 px tile
+			// at 360 px, so a long name gets a shorter one.
+			items: {
+				checkin: {
+					name: 'Check-in',
+					short: 'Check-in',
+					desc: "Fes el check-in quan arribis a la facultat i recull l'acreditació."
+				},
+				github: {
+					name: 'GitHub 101',
+					short: 'GitHub',
+					desc: 'Taller pràctic de Git i GitHub per posar a punt el control de versions del teu equip.'
+				},
+				xerrada1: {
+					name: 'Xerrada 1',
+					short: 'Xerr. 1',
+					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori."
+				},
+				xerrada2: {
+					name: 'Xerrada 2',
+					short: 'Xerr. 2',
+					desc: 'Xerrada sobre machine learning i models generatius.'
+				},
+				xerrada3: {
+					name: 'Xerrada 3',
+					short: 'Xerr. 3',
+					desc: 'Tercera xerrada. Aviat en sabràs el tema.'
+				},
+				vr: {
+					name: 'VR Experience',
+					short: 'VR',
+					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.'
+				},
+				wikirace: {
+					name: 'Wikirace',
+					short: 'Wikirace',
+					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles."
+				},
+				snack: {
+					name: 'Midnight snack',
+					short: 'Snack',
+					desc: 'Carrega piles amb el midnight snack a la zona de menjador.'
+				},
+				karaoke: {
+					name: 'Karaoke',
+					short: 'Karaoke',
+					desc: 'Canta sol o amb el teu equip per desconnectar una estona.'
+				},
+				presentacions: {
+					name: 'Presentació final',
+					short: 'Presentació',
+					desc: "Presenta el projecte del teu equip davant del jurat. Quan us toqui, ensenya el teu QR a l'organització."
+				},
+				ceremonia: {
+					name: 'Cerimònia final',
+					short: 'Cerimònia',
+					desc: 'Anunci dels equips guanyadors i entrega dels premis de la Datathon.'
+				}
+			},
+			bonus: 'Bonus',
+			status: {
+				done: 'Feta',
+				open: 'Oberta',
+				scheduled: 'Programada',
+				inactive: 'Aturada'
+			},
+			tiers: {
+				explorer: 'Data Explorer',
+				runner: 'Data Runner',
+				master: 'Data Master'
+			},
+			/** Under the marks of the progress bar, where "Data" does not fit at 360 px. */
+			tiersShort: {
+				explorer: 'Explorer',
+				runner: 'Runner',
+				master: 'Master'
+			}
+		},
+		/** Turns: the VR's 16 headsets and, later, the final presentations. */
+		tickets: {
+			vr: {
+				heading: 'El teu torn',
+				open: 'Ja ha començat: hi entres a la teva franja.',
+				intro:
+					"Hi ha 16 places per franja. Tria la teva hora: si vols anar amb amics, poseu-vos d'acord i agafeu la mateixa.",
+				once: "Un sol torn per persona. Pots canviar d'hora fins que comenci la teva franja.",
+				request: "Dona'm la primera lliure",
+				slot: (day: string, from: string, to: string) => `${day}, de ${from} a ${to}`,
+				window: (from: string, until: string) => `Vine a la VR entre les ${from} i les ${until}.`,
+				prizes: 'Això només afecta la VR: compta per al teu nivell com qualsevol altra missió.',
+				inMinutes: (n: number) =>
+					n <= 1 ? "Comença d'aquí a un minut." : `Comença d'aquí a ${n} minuts.`,
+				inHours: (h: number, min: number) => `Comença d'aquí a ${h} h ${min} min.`,
+				now: "És el teu torn. Ensenya el QR a l'entrada de la VR.",
+				missed: "T'has perdut la franja. Parla amb l'organització.",
+				cancelled: "El teu torn s'ha anul·lat. Si és un error, parla amb l'organització.",
+				used: 'Torn fet.',
+				full: "Ja no queden franges lliures. Parla amb l'organització.",
+				closed: 'Ara mateix no es poden demanar torns.',
+				locked: 'Ja has fet la VR: no cal demanar torn.',
+				hours: 'Tria hora',
+				change: "Canvia d'hora",
+				free: (n: number) =>
+					n === 0 ? 'Plena' : n === 1 ? '1 plaça lliure' : `${n} places lliures`,
+				yours: 'La teva',
+				noHours: 'Ja no queda cap franja per triar.',
+				moved: "Fet! T'hem canviat d'hora.",
+				taken: "Algú ha agafat l'última plaça abans que tu. Tria una altra hora.",
+				unavailable: "Aquesta franja ja no es pot triar. Tria'n una altra.",
+				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització.",
+				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
+			},
+			pitch: {
+				title: 'Presentació final',
+				everyone: 'Cadascú que presenti ensenya el seu QR al jurat: així us compta la missió 10.',
+				unpublished:
+					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
+				noTurn:
+					"El vostre equip no té torn de presentació. Si és un error, parleu amb l'organització.",
+				jury: (label: string, room: string) => (room ? `${label} · ${room}` : label),
+				planned: 'Hora prevista',
+				expected: 'Ara previst a',
+				onTime: "Aneu a l'hora.",
+				late: (min: number) => `Hi ha uns ${min} minuts de retard.`,
+				ahead: (n: number) => `Queden ${n} grups davant vostre.`,
+				one: 'Només queda 1 grup davant vostre: aneu cap a la sala.',
+				now: 'Us toca!',
+				show: 'Ensenyeu el QR al jurat, cadascú el seu.',
+				done: 'Ja heu presentat. Bona feina!',
+				unconfirmed:
+					"Pendent de confirmació: el vostre torn ha començat, però encara no s'ha escanejat cap QR de l'equip.",
+				meScanned: 'Fet: ja consta que has presentat.',
+				meMissing:
+					'Encara no consta que hagis presentat. Si ja ho has fet, ensenya el QR al jurat.',
+				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
+				qr: 'Obre el meu QR',
+				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.',
+				extra: {
+					side: 'Ronda de la side challenge',
+					promoted: "Torn extra: el jurat de l'AED us ha fet pujar",
+					lead: 'Torneu a presentar en aquesta altra sala.'
+				},
+				challenge: {
+					heading: 'El vostre challenge',
+					intro:
+						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar qualsevol de l'equip, i un cop triat ja no es canvia.",
+					until: (when: string) => `Teniu fins ${when}.`,
+					choose: 'Tria',
+					closedNow: "Ja s'ha tancat. Parleu amb l'organització.",
+					locked: "Algú de l'equip ja l'ha triat. Ara veus quin és.",
+					noneClosed:
+						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
+				},
+				registration: {
+					heading: 'Inscripció per presentar',
+					intro:
+						"Si voleu presentar, inscriviu l'equip: qui no s'inscriu no presenta. Ho pot fer qualsevol de l'equip.",
+					opens: (when: string) => `S'obre ${when}.`,
+					until: (when: string) => `Teniu fins ${when}.`,
+					register: "Inscriu l'equip",
+					withdraw: 'Retira la inscripció',
+					registered: (who: string) => (who ? `Equip inscrit per ${who}.` : 'Equip inscrit.'),
+					closedIn: "Inscripció tancada. L'ordre de presentació sortirà aquí.",
+					closedOut:
+						"La inscripció s'ha tancat i no us vau inscriure: no presenteu. Si és un error, parleu amb l'organització.",
+					noChallenge: 'Primer heu de tenir un challenge.',
+					challenge: 'Challenge',
+					challengeFixed: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
+					closedNow: "Ja s'ha tancat: no es pot canviar.",
+					// With the side rounds on (docs/PLAN_DIA_D_V2.md): the same window, asking more.
+					ticket: {
+						heading: 'Tiquet de presentació',
+						intro:
+							"Demaneu el tiquet per presentar: qui no en té no presenta. El pot demanar i canviar qualsevol de l'equip fins al tancament.",
+						side: 'Side challenge',
+						sideHint: 'Opcional. Com a molt, una.',
+						sideNone: 'Cap',
+						sponsor:
+							"Creieu que el jurat dels sponsors hauria de veure la vostra presentació? Si és així, marqueu-ho. El jurat de l'AED us veurà igualment i, si la troba molt bona, us pot fer pujar.",
+						sponsorYes: 'Sí, ens agradaria',
+						sponsorNo: 'De moment, no',
+						sponsorLabel: 'Jurat dels sponsors',
+						request: 'Demana el tiquet',
+						save: 'Desa els canvis',
+						withdraw: 'Retira el tiquet',
+						saved: 'Desat.',
+						registered: (who: string) => (who ? `Tiquet demanat per ${who}.` : 'Tiquet demanat.'),
+						changed:
+							"Algú de l'equip ho acaba de canviar. Ara veus el que hi ha: revisa-ho i torna-ho a provar.",
+						unknownSide: 'Aquesta side challenge ja no existeix. Tria una altra opció.',
+						closedIn: "Tiquets tancats. L'ordre de presentació sortirà aquí.",
+						closedOut:
+							"Els tiquets s'han tancat i no en vau demanar: no presenteu. Si és un error, parleu amb l'organització."
+					}
+				}
+			}
 		}
 	},
 	statsSheet: {

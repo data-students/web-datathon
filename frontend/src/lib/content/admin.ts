@@ -498,7 +498,7 @@ export const admin = {
 		already: 'Already scanned',
 		alreadyAt: 'Checked in at {time}',
 		invalid: 'Not a valid code',
-		invalidBody: 'Expired or from somewhere else. Ask them to reopen their QR.',
+		invalidBody: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 		expired: 'Code expired',
 		offline: 'No connection',
 		offlineBody: 'The check-in was not recorded. Try again.',
@@ -512,5 +512,458 @@ export const admin = {
 		tallyOne: 'checked in',
 		reset: 'Scan the next one',
 		scanning: 'Ready'
+	},
+
+	/* Data Missions: the activity game. Every staff account can run it. */
+	missions: {
+		title: 'Data Missions',
+		mock: 'Mock data: scans and changes live in this tab only and nothing is saved.',
+		scan: {
+			title: 'Scan',
+			lead: 'Pick what you are doing and, for attendance, the mission. Then open the camera.',
+			mission: 'Mission',
+			mode: 'What for',
+			visit: 'Record attendance',
+			prize: 'Prize stand',
+			open: 'Open scanner',
+			back: 'Change mission',
+			tally: 'this session'
+		},
+		outcome: {
+			recorded: 'Done',
+			claimed: 'Hand it over',
+			already: 'Already done',
+			'already-claimed': 'Prize already given',
+			scheduled: 'Not open yet',
+			inactive: 'Mission paused',
+			'not-earned': 'No prize yet',
+			'needs-talk': 'No talk yet',
+			closed: 'Stand closed',
+			invalid: 'Not a valid code',
+			offline: 'No connection',
+			// VR turns (Turns): only ever for a VR visit.
+			'no-ticket': 'No VR turn',
+			'too-early': 'Too early',
+			'too-late': 'Slot missed',
+			'forced-off': 'Turn on hold'
+		},
+		outcomeBody: {
+			recorded: '',
+			claimed: '',
+			already: 'Nothing changed.',
+			'already-claimed': 'One prize each. Nothing changed.',
+			scheduled:
+				'It opens at {time} (Barcelona). If it has started, open it from Schedule in Data Missions.',
+			inactive: 'Switch it back on from Schedule in Data Missions to record it.',
+			'not-earned': 'The first level takes 4 missions.',
+			'needs-talk':
+				'Any prize takes at least one of the three talks. If they went and were not scanned, staff can reopen that talk in Schedule and scan them.',
+			closed: 'It opens at {time} (Barcelona). Open it by hand under Prize stand in Data Missions.',
+			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
+			offline: 'Nothing was recorded. Try again.',
+			'no-ticket':
+				'They need to ask for a turn in Data Missions first. Staff can sort it out in Turns.',
+			'too-early': 'Their slot has not started. The time is on their phone.',
+			'too-late': 'Their grace time is over. Staff can let them in from Turns.',
+			'forced-off': 'Staff put this turn on hold. Change it in Turns.'
+		},
+		who: 'Participant {id}',
+		/** Under the name: missions done and the level, the prize at the stand. */
+		level: (done: number, total: number, tier: string) =>
+			tier ? `${done}/${total} · ${tier}` : `${done}/${total}`,
+		stand: {
+			title: 'Prize stand',
+			lead: 'One prize per person, for the level they have when they come. "Auto" opens the stand at its time: by default, when the closing ceremony starts.'
+		},
+		schedule: {
+			title: 'Schedule',
+			lead: 'Times are Barcelona time. "Auto" opens a mission at its time; the others override it.',
+			time: 'Opens',
+			state: 'State',
+			auto: 'Auto',
+			active: 'Open now',
+			inactive: 'Paused',
+			save: 'Save',
+			saved: 'Saved',
+			invalidTime: 'Enter a valid date and time.'
+		},
+		overview: {
+			title: 'Overview',
+			players: (n: number) => (n === 1 ? 'player' : 'players'),
+			done: 'done',
+			level: 'Level',
+			reached: 'Reached now',
+			given: 'Prizes given'
+		},
+		loadFailed: 'Could not load Data Missions.',
+		retry: 'Try again'
+	},
+
+	/** VR turns and the presentations' queue. Off unless PUBLIC_TICKETS_ENABLED. */
+	tickets: {
+		title: 'Turns',
+		mock: 'Mock data: turns and changes live in this tab only and nothing is saved.',
+		tabs: { vr: 'VR', scores: 'VR scores', pitch: 'Presentations', log: 'Log' },
+		loadFailed: 'Could not load the turns.',
+		retry: 'Try again',
+		refresh: 'Refresh',
+		reason: 'Motiu (opcional però recomanat)',
+		reasonHint: 'Ajuda a entendre el canvi després. El registre guarda igualment qui, quan i què.',
+		apply: 'Apply',
+		cancel: 'Cancel',
+		change: 'Change',
+		errors: {
+			'slot-full': 'That slot is full. Pick another one.',
+			'tickets-exist': 'Somebody already has a turn, so the slots cannot be redrawn. Use Shift.',
+			'not-found': 'It no longer exists. Refresh.',
+			changed:
+				'Somebody else changed this a moment ago. This is how it is now: check it and try again.',
+			published: 'The order is published: change juries with Rebalance instead.',
+			'not-published': 'Publish the order first.',
+			'jury-problems': 'A challenge is in two juries, or a jury number repeats.',
+			'challenge-started': 'A challenge that has started cannot change jury.',
+			'unassigned-challenge': 'Every challenge with teams needs a jury.',
+			'not-a-member': 'That person is not in the team any more.',
+			'no-jury': 'That jury does not exist.',
+			'already-scheduled': 'That team already has a turn.',
+			'unknown-side': 'That side challenge does not exist.',
+			'rounds-off': 'The side rounds are off on this server (PITCH_ROUNDS_ENABLED).',
+			'already-in-queue': 'That team already has a turn in this queue.',
+			clash:
+				'Too close to another turn of that team. Tick "add it even if…" and say why, or pick a later moment.',
+			'bad-sides': 'Each side challenge needs a short id (a-z, 0-9), a name and a jury number.',
+			'jury-has-turns': 'A jury you removed still has second turns. Take them away first.',
+			empty: 'Draw the order first.',
+			'bad-kills': 'Kills are a whole number from 0 to 999.',
+			'not-checked-in': 'Only people checked in on this slot get a score. A no-show counts as 0.',
+			'not-in-play': 'That game is not open for them. Refresh.',
+			closed: 'The result is closed. Reopen it first.',
+			'cannot-close': 'It can close once every slot is over and there is a winner.',
+			'scores-unavailable':
+				'Scores are not stored yet: they need the database change in DB_CHANGES_PROPUESTOS (A2). Rehearse with mock.',
+			generic: 'That did not work. Try again.'
+		} as Record<string, string>,
+		scores: {
+			lead: 'Most kills in its normal game wins a slot. Only normal games count for the special prize; tiebreaks and finals only settle ties.',
+			prize: 'Special prize',
+			slot: (from: string, to: string) => `Slot ${from}–${to}`,
+			empty: 'No scores yet.',
+			nobody: 'Nobody checked in on this slot.',
+			player: 'Participant',
+			kills: 'Kills',
+			add: 'Save',
+			correct: 'Correct',
+			history: 'History',
+			by: (who: string, when: string) => `${who}, ${when}`,
+			round: {
+				winner: (name: string, kills: number) => `Winner: ${name}, ${kills} kills.`,
+				afterTiebreak: (n: number) =>
+					n === 1 ? 'Settled by a tiebreak.' : `Settled by ${n} tiebreaks.`,
+				tie: (names: string, kills: number, attempt: number) =>
+					`Tied at ${kills}: ${names}. Play tiebreak ${attempt} now and write it below.`
+			},
+			tiebreak: (attempt: number) => `Tiebreak ${attempt}`,
+			final: (attempt: number) => `Final, game ${attempt}`,
+			global: {
+				empty: 'No scores yet.',
+				winner: (name: string, kills: number) => `${name}, ${kills} kills`,
+				via: {
+					kills: 'Most kills.',
+					round: 'Tied within one slot: the winner of its tiebreak.',
+					final: 'Won the final.',
+					'only-accepted': 'The only one who accepted the final.',
+					staff: 'Nobody accepted the final: decided by staff.'
+				} as Record<string, string>,
+				roundTie: (kills: number, slot: string) =>
+					`Tied at ${kills} within the ${slot} slot: play that slot's tiebreak first.`,
+				finalNeeded: (kills: number, names: string) =>
+					`Tied at ${kills} across slots: ${names}. Call them to a final.`,
+				stale: 'A score changed since the final was called: call it again for these people.',
+				awaiting: 'Final called. Write down what each person says: whoever declines is out.',
+				staffDecides: 'Everybody declined. Pick the winner and say how (for example, a draw).',
+				finalGame: (attempt: number) => `Final game ${attempt}: write each player's kills.`
+			},
+			callFinal: 'Call the final',
+			accept: 'Accepts',
+			decline: 'Declines',
+			decide: 'Give the prize',
+			close: 'Close the result',
+			closeHint: 'Closed, nobody can change a score until somebody reopens it.',
+			reopen: 'Reopen',
+			closed: (by: string, when: string) => `Closed by ${by}, ${when}.`,
+			logNames: {
+				final_call: 'VR final: called',
+				final_accepted: 'VR final: accepts',
+				final_declined: 'VR final: declines',
+				final_decide: 'VR final: prize given by staff',
+				scores_close: 'VR scores: closed',
+				scores_reopen: 'VR scores: reopened'
+			} as Record<string, string>
+		},
+		vr: {
+			queue: {
+				title: 'Queue',
+				open: 'Open: participants can ask for a turn.',
+				closed: 'Closed: nobody can ask for a turn.',
+				close: 'Close the queue',
+				reopen: 'Reopen the queue'
+			},
+			find: {
+				label: 'Find a participant',
+				placeholder: 'Name',
+				none: 'Nobody with that name has a turn.'
+			},
+			slots: {
+				title: 'Slots',
+				lead: 'Barcelona time. Taken counts booked and done; no-shows free nothing up, their slot is over.',
+				now: 'Now',
+				taken: (n: number, of: number) => `${n}/${of} taken`,
+				done: (n: number) => `${n} done`,
+				noShow: (n: number) => `${n} no-show${n === 1 ? '' : 's'}`,
+				empty: 'Nobody yet.',
+				state: 'Slot state',
+				show: 'Show people',
+				hide: 'Hide people'
+			},
+			manual: { auto: 'Auto', on: 'Let in', off: 'On hold' },
+			status: {
+				booked: 'Booked',
+				checked_in: 'Done',
+				cancelled: 'Cancelled',
+				no_show: 'No-show'
+			},
+			actions: {
+				force_on: 'Let in at any time',
+				force_off: 'Put on hold',
+				auto: 'Back to its slot times',
+				mark_checked_in: 'Mark as done',
+				mark_no_show: 'Mark as no-show',
+				cancel: 'Cancel the turn',
+				reassign: 'Move to another slot'
+			},
+			to: 'Move to',
+			seat: 'Seat',
+			generate: {
+				title: 'Draw the slots',
+				lead: 'Replaces every slot. Only possible while nobody has a turn.',
+				start: 'From',
+				end: 'Until',
+				minutes: 'Minutes per slot',
+				capacity: 'Places per slot',
+				submit: 'Draw slots',
+				done: 'Slots drawn.'
+			},
+			shift: {
+				title: 'Running late',
+				lead: 'Moves the chosen slot and every one after it. Negative minutes move them earlier.',
+				from: 'From the slot at',
+				minutes: 'Minutes',
+				submit: 'Shift slots',
+				done: 'Slots shifted.'
+			}
+		},
+		pitch: {
+			state: {
+				draft: 'Draft: teams cannot see it yet.',
+				draftN: (n: number) => `Draft ${n}: teams cannot see it yet.`,
+				published: 'Published: every team sees its jury, room and place.'
+			},
+			publish: 'Publish the order',
+			confirmPublish:
+				'Publish the order? Every team will see its jury, room and time, and staff will only be able to move whole challenges after this.',
+			juries: {
+				title: 'Juries',
+				leadDraft: 'How many juries, where, and which challenges each one hears.',
+				leadPublished:
+					'Changing juries now moves whole challenges that have not started. Teams that move are told.',
+				label: 'Name',
+				room: 'Room',
+				add: 'Add a jury',
+				remove: 'Remove',
+				challenge: 'Challenge',
+				teams: (n: number) => `${n} team${n === 1 ? '' : 's'}`,
+				jury: 'Jury',
+				none: 'No jury',
+				save: 'Save juries',
+				rebalance: 'Rebalance',
+				saved: 'Juries saved.',
+				moved: (n: number) =>
+					n ? `Juries saved. ${n} team${n === 1 ? '' : 's'} moved.` : 'Juries saved. Nobody moved.'
+			},
+			draw: {
+				title: 'Draw the order',
+				lead: 'Random order inside each jury. Teams that did not sign up, or with nobody checked in, are left out. Draw again as often as you like until you publish.',
+				leadRounds:
+					"Inside each jury: teams entering a side challenge first (grouped by side challenge), then those that asked for the sponsors' jury, then the rest. Each group in random order. Teams without a ticket, or with nobody checked in, are left out. Draw again as often as you like until you publish.",
+				start: 'First turn',
+				minutes: 'Minutes per team',
+				seed: 'Seed (optional)',
+				seedHint: 'Empty for a new random draw. The same seed gives back the same order.',
+				lastSeed: (seed: number) => `Last draw: seed ${seed}.`,
+				submit: 'Draw the order',
+				again: 'Draw again',
+				excluded: 'Left out',
+				add: 'Add at the end of',
+				addSubmit: 'Add',
+				reasons: {
+					'no-challenge': 'no challenge',
+					'no-jury': 'its challenge has no jury',
+					'not-registered': 'did not sign up to present',
+					'no-checked-in': 'nobody checked in'
+				}
+			},
+			queue: {
+				empty: 'No teams in this jury.',
+				scanner: 'Open scanner',
+				next: 'Next',
+				planned: 'Planned',
+				expected: 'Now',
+				presented: 'Scanned',
+				nobody: 'nobody scanned yet',
+				status: { pending: 'Waiting', done: 'Started', skipped: 'Skipped' },
+				unconfirmed: 'Not confirmed: no QR scanned',
+				overdue: (min: number) => `${min} min late and holding the queue`,
+				side: (name: string) => `Side: ${name}`,
+				sponsor: 'Wants the sponsors',
+				start: 'Start presentation',
+				kinds: {
+					main: 'Drawn',
+					side: 'Side round',
+					promoted: 'Moved up by the AED'
+				} as Record<string, string>,
+				conflict:
+					'Too close to another turn of this team, as things run now. Hold one of them or move it.',
+				second: {
+					title: 'Give a team a turn here',
+					lead: "A side challenge's top teams present again here, or the AED jury moves a team up to the end of this queue. The team is told by email.",
+					team: 'Team',
+					kind: 'Why',
+					force: 'Add it even if it is too close to another of its turns',
+					submit: 'Add turn'
+				}
+			},
+			sides: {
+				title: 'Side challenges',
+				lead: 'What a team can opt for on its ticket (one at most), and the jury that hears its round. Their juries need no challenge of their own.',
+				id: 'Id',
+				name: 'Name',
+				jury: 'Jury',
+				add: 'Add a side challenge',
+				remove: 'Remove',
+				save: 'Save side challenges',
+				saved: 'Saved.'
+			},
+			actions: {
+				start: 'Start presentation (no scan)',
+				skip: 'Skip',
+				requeue: 'Back in the queue, at the end',
+				force_on: 'Let them scan now',
+				force_off: 'Put on hold',
+				auto: 'Back to normal',
+				move: 'Move to another place',
+				remove: 'Take this turn away'
+			},
+			to: { jury: 'Jury', position: 'Place' },
+			auto: {
+				title: 'Automatic advance',
+				lead: (alert: number, auto: number) =>
+					`A team that has not started ${alert} min after it is due is flagged here and on its jury's scanner. With automatic advance on, after ${auto} min it stops holding the queue and reads "awaiting confirmation" until a member is scanned. Every automatic move is in the log.`,
+				on: 'On',
+				off: 'Off',
+				turnOn: 'Turn on',
+				turnOff: 'Turn off'
+			},
+			window: {
+				manual: { auto: 'Follows the clock', on: 'Kept open', off: 'Closed' } as Record<
+					string,
+					string
+				>,
+				state: 'State',
+				open: 'Open',
+				closed: 'Closed',
+				apply: 'Apply'
+			},
+			registration: {
+				title: 'Signing up to present',
+				lead: (opens: string, closes: string, teams: number) =>
+					`Teams sign up from ${opens} until ${closes}; any member can do it. Teams that do not sign up are left out of the draw. ${teams === 1 ? '1 team has' : `${teams} teams have`} signed up.`
+			},
+			challengePick: {
+				title: 'Challenge choice',
+				lead: (closes: string) =>
+					`Any team member can change their team's challenge until ${closes}. Close it earlier or keep it open here; after it closes, only staff change a team's challenge.`
+			},
+			logNames: {
+				auto_start: 'Started automatically',
+				challenge_pick: 'Challenge chosen by a team member',
+				challenge_auto: 'Challenge choice back to the clock',
+				challenge_on: 'Challenge choice kept open',
+				challenge_off: 'Challenge choice closed',
+				registration_register: 'Team signed up by a member',
+				registration_change: 'Ticket answers changed by a member',
+				generate: 'Order drawn',
+				add: 'Team added by hand',
+				turn_side: 'Side round turn given',
+				turn_promoted: 'Moved up by the AED',
+				remove_turn: 'Second turn taken away',
+				save_sides: 'Side challenges saved',
+				registration_withdraw: 'Team withdrawn by a member',
+				registration_auto: 'Sign-up back to the clock',
+				registration_on: 'Sign-up kept open',
+				registration_off: 'Sign-up closed',
+				auto_advance_on: 'Automatic advance on',
+				auto_advance_off: 'Automatic advance off',
+				mark_done: 'Marked as presented (no scan)',
+				change_presenter: 'Changed who shows the QR',
+				choose_presenter: 'Picked who shows the QR'
+			},
+			automatic: 'Automatic'
+		},
+		pitchScan: {
+			jury: 'Jury',
+			back: 'Change jury',
+			next: (team: string) => `Next: ${team}`,
+			overdue: (team: string, min: number) =>
+				`${team} is ${min} min late. Start them from Turns, or skip them.`,
+			none: 'Nobody left in this jury.',
+			tally: 'this session',
+			outcome: {
+				recorded: 'Go ahead',
+				joined: 'Recorded',
+				already: 'Already recorded',
+				'not-yet': 'Not their turn yet',
+				'wrong-jury': 'Wrong jury',
+				'no-team': 'No turn',
+				skipped: 'Skipped',
+				'forced-off': 'On hold',
+				'not-published': 'Order not published',
+				invalid: 'Not a valid code',
+				offline: 'No connection'
+			},
+			outcomeBody: {
+				recorded: '',
+				joined: 'Their team has already started: they are down as presenting.',
+				already: 'Nothing changed.',
+				'not-yet': '{n} team(s) to go before them.',
+				'wrong-jury': 'They present to jury {jury}.',
+				'no-team': 'Their team has no presentation turn.',
+				skipped: 'Put them back in the queue from Turns if they should present.',
+				'forced-off': 'Staff put this team on hold. Change it in Turns.',
+				'not-published': 'Publish the order in Turns first.',
+				invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
+				offline: 'Nothing was recorded. Try again.'
+			}
+		},
+		log: {
+			title: 'Log',
+			lead: 'Every manual change, newest first. It cannot be edited.',
+			when: 'When',
+			who: 'Who',
+			what: 'What',
+			target: 'On',
+			why: 'Why',
+			noReason: 'Sense motiu',
+			empty: 'No manual changes yet.'
+		}
 	}
 } as const;
