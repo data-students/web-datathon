@@ -53,6 +53,11 @@ export async function createTeam(userId: string, name: string): Promise<void> {
 	await pb.collection('teams').create({ name: name.trim(), leader: userId });
 }
 
+/** Only the leader may rename; `checkTeamEdit` in `extensions/hooks.go` holds that. */
+export async function renameTeam(view: TeamView, name: string): Promise<void> {
+	await pb.collection('teams').update(view.record.id, { name: name.trim() });
+}
+
 export class JoinError extends Error {}
 
 /**

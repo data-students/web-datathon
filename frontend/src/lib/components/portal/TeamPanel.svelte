@@ -28,6 +28,7 @@
 		leaveTeam,
 		loadTeamRoster,
 		removeMember,
+		renameTeam,
 		type TeamMember
 	} from '$lib/participation';
 	import { ProfilesParticipationOptions, UsersStatusOptions } from '$lib/utils/pocketbase-types';
@@ -126,6 +127,17 @@
 		teamName = '';
 	}
 
+	/** The new name while the leader is editing it; null when they are not. */
+	let newName = $state<string | null>(null);
+
+	async function onRename(event: SubmitEvent) {
+		event.preventDefault();
+		if (!team || newName === null) return;
+		const name = newName;
+		await run('rename', () => renameTeam(team, name), tm.mine.renamed);
+		if (!error) newName = null;
+	}
+
 	async function onJoin(event: SubmitEvent) {
 		event.preventDefault();
 		joinError = '';
@@ -195,8 +207,46 @@
 	{#if team}
 		<dl class="grid gap-6 sm:grid-cols-2">
 			<div>
-				<dt class="text-[0.9375rem] text-graphite">{tm.mine.nameLabel}</dt>
-				<dd class="mt-1 text-[1.05rem] text-slate">{team.record.name || '-'}</dd>
+				<dt class="text-[0.9375rem] text-graphite">
+					{#if newName === null}{tm.mine.nameLabel}{:else}<label for="team-rename"
+							>{tm.mine.nameLabel}</label
+						>{/if}
+				</dt>
+				{#if newName === null}
+					<dd class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+						<span class="text-[1.05rem] text-slate">{team.record.name || '-'}</span>
+						{#if team.isLeader}
+							<button
+								type="button"
+								onclick={() => (newName = team.record.name)}
+								class="inline-flex items-center gap-1.5 text-[0.8125rem] text-teal-700 hover:underline"
+							>
+								{tm.mine.rename}
+							</button>
+						{/if}
+					</dd>
+				{:else}
+					<dd class="mt-1">
+						<form onsubmit={onRename}>
+							<input
+								id="team-rename"
+								type="text"
+								required
+								maxlength="60"
+								bind:value={newName}
+								class="input w-full max-w-xs"
+							/>
+							<div class="mt-3 flex gap-2">
+								<Pill type="submit" variant="dark" size="sm" disabled={busy === 'rename'}>
+									{tm.mine.renameSave}
+								</Pill>
+								<Pill variant="outline" size="sm" onclick={() => (newName = null)}>
+									{tm.cancel}
+								</Pill>
+							</div>
+						</form>
+					</dd>
+				{/if}
 			</div>
 			<div>
 				<dt class="text-[0.9375rem] text-graphite">{tm.mine.codeLabel}</dt>
