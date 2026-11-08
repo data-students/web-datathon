@@ -35,6 +35,11 @@ services:
       - REGISTRATION_WAITLIST=${REGISTRATION_WAITLIST:-false}
       # `true` once the reminder copy is signed off: staff can then send it.
       - REMINDER_ENABLED=${REMINDER_ENABLED:-false}
+      # `true` once the note to unsent forms is signed off.
+      - DRAFT_REMINDER_ENABLED=${DRAFT_REMINDER_ENABLED:-false}
+      - CHECKIN_MAP_URL=${CHECKIN_MAP_URL:-}
+      - DISCORD_INVITE_URL=${DISCORD_INVITE_URL:-}
+      - SMTP_SEND_TIMEOUT_SECONDS=${SMTP_SEND_TIMEOUT_SECONDS:-30}
 
       # Participant OAuth2. Until these are set there is no OAuth2 login.
       - OAUTH_GOOGLE_CLIENT_ID=${OAUTH_GOOGLE_CLIENT_ID:-}

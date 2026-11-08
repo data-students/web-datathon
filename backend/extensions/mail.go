@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/mailer"
@@ -56,6 +57,8 @@ var emailTemplates = map[string]*template.Template{
 	"withdrawal":            parseEmail("withdrawal.html"),
 	"withdrawal_notice":     parseEmail("withdrawal_notice.html"),
 	"reminder":              parseEmail("reminder.html"),
+	"draft_reminder":        parseEmail("draft_reminder.html"),
+	"team_member_left":      parseEmail("team_member_left.html"),
 }
 
 func parseEmail(file string) *template.Template {
@@ -103,12 +106,39 @@ func sendEmail(app core.App, to string, subject string, name string, data any) e
 // sendHTML posts a message that is already drawn, for the senders that need
 // the rendered subject or body before it goes.
 func sendHTML(app core.App, to, subject, html string) error {
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    sender(app),
-		To:      []mail.Address{{Address: to}},
-		Subject: subject,
-		HTML:    html,
+	return postWithin(sendTimeout(), func() error {
+		return app.NewMailClient().Send(&mailer.Message{
+			From:    sender(app),
+			To:      []mail.Address{{Address: to}},
+			Subject: subject,
+			HTML:    html,
+		})
 	})
+}
+
+const defaultSendTimeoutSeconds = 30
+
+func sendTimeout() time.Duration {
+	return time.Duration(envInt("SMTP_SEND_TIMEOUT_SECONDS", defaultSendTimeoutSeconds)) * time.Second
+}
+
+// postWithin gives up waiting on a mail host that has stopped answering.
+//
+// PocketBase's SMTP client dials with no deadline of its own (see below), and a
+// list is sent one message at a time, so a single silent host would otherwise
+// hold the one send slot until a restart. The attempt itself cannot be cancelled:
+// it is left to end when the operating system gives up on it, and is reported as
+// failed, so the person can be sent to again.
+func postWithin(timeout time.Duration, post func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- post() }()
+
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(timeout):
+		return fmt.Errorf("the mail host did not answer within %s", timeout)
+	}
 }
 
 // sendInBackground posts a message without making somebody wait for it.

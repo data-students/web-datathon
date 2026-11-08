@@ -1,0 +1,23 @@
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Hola{{if .Name}} {{.Name}}{{end}}!</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Vas començar la inscripció a la <span style="color: #101828; font-weight: 700;">{{.Event}}</span>,
+	però encara no l'has enviada, i per tant <span style="color: #101828; font-weight: 700;">ara mateix no tens plaça</span>.
+	T'ho diem per si se t'ha passat, que ja ha passat alguna vegada.
+</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	La Datathon és el 14 i 15 de novembre. Si vols venir, entra al portal i acaba el formulari: el
+	que ja tinguis desat continua allà.{{if .Waitlist}} Ja no queden places, així que entraràs a la
+	llista d'espera i t'avisarem si se n'allibera alguna.{{end}}
+</p>
+{{if .TeamName}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	El teu equip, <span style="color: #101828; font-weight: 700;">{{.TeamName}}</span>, també t'hi espera.
+</p>
+{{end}}
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Si has canviat d'idea, no cal que facis res: no t'enviarem més recordatoris d'això. Per a
+	qualsevol dubte, escriu-nos a
+	<a href="mailto:{{.Contact}}" style="color: #1a6f6a; text-decoration: underline;">{{.Contact}}</a>.
+</p>
+{{end}}
