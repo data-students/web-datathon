@@ -153,10 +153,6 @@
 			: '';
 	});
 
-	// The server answers with the person's name (or address); the mock only
-	// has an id, so it says that is what it is.
-	const whoLabel = (who: string) => (missionsAdminSource.mock ? a.who.replace('{id}', who) : who);
-
 	const skin = (o: Shown['outcome']) =>
 		good(o)
 			? 'bg-success text-white'
@@ -192,14 +188,10 @@
 		</a>
 	</div>
 
-	{#if missionsAdminSource.mock}
-		<p class="bg-caution px-4 py-2 text-[0.8125rem] text-white sm:px-6">{a.mock}</p>
-	{/if}
-
 	<!-- Read out for a screen reader; the screen-filling result below is what a
 	     sighted operator gets at a glance. -->
 	<p class="sr-only" aria-live="assertive">
-		{#if result}{a.outcome[result.outcome]}{result.who ? `, ${whoLabel(result.who)}` : ''}{/if}
+		{#if result}{a.outcome[result.outcome]}{result.who ? `, ${result.who}` : ''}{/if}
 	</p>
 
 	<!-- Only a valid scan target mounts the camera: an invalid address is on its
@@ -220,7 +212,7 @@
 					</p>
 					{#if result.who}
 						<p class="max-w-[20ch] text-[clamp(1.125rem,5vw,1.75rem)] leading-[1.2] break-words">
-							{whoLabel(result.who)}
+							{result.who}
 						</p>
 					{/if}
 					{#if level(result)}

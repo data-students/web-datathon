@@ -18,59 +18,68 @@ import (
 
 // Tickets on the server: VR turns (tickets_vr.go) and the final presentations
 // (tickets_pitch.go). The rules are in tickets_rules.go; the collections in
-// pb_migrations/1790000800_tickets.js.
+// pb_migrations/1790001600_tickets.js.
 //
-// Off unless TICKETS_ENABLED says otherwise. Off, not one route is registered
-// and the `vr` mission scans exactly as it did before tickets existed.
+// Each has its own switch, VR_ENABLED and PITCH_ENABLED, off unless set, so
+// either can run without the other. Off, not one of its routes is registered:
+// with VR off the `vr` mission scans exactly as it did before turns existed,
+// and with presentations off the challenge is edited as before.
 //
 // Nothing here sends anything to anybody, except tickets_notify.go — and that
-// only with TICKETS_NOTIFY_ENABLED, off by default. It only reads users,
+// only with PITCH_NOTIFY_ENABLED, off by default. It only reads users,
 // profiles, teams, challenges and attendance, and only ever writes to the
-// eight collections the migration created.
+// collections the tickets migrations created.
 
-func ticketsEnabled() bool { return EnvBool("TICKETS_ENABLED") }
+func vrEnabled() bool    { return EnvBool("VR_ENABLED") }
+func pitchEnabled() bool { return EnvBool("PITCH_ENABLED") }
 
 func registerTickets(app *pocketbase.PocketBase) {
-	if !ticketsEnabled() {
-		log.Print("tickets: off (TICKETS_ENABLED is not set)")
+	vr, pitch := vrEnabled(), pitchEnabled()
+	log.Printf("tickets: VR turns on: %v, presentations on: %v", vr, pitch)
+	if !vr && !pitch {
 		return
 	}
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		participant := apis.RequireAuth("users")
 		staff := apis.RequireAuth("admins")
 
-		e.Router.GET("/api/tickets/vr/me", vrMe).Bind(participant)
-		e.Router.POST("/api/tickets/vr/request", vrRequest).Bind(participant)
-		e.Router.GET("/api/tickets/vr/open", vrOpen).Bind(participant)
-		e.Router.POST("/api/tickets/vr/choose", vrChoose).Bind(participant)
-		e.Router.GET("/api/tickets/vr/slots", vrSlotsList).Bind(staff)
-		e.Router.GET("/api/tickets/vr/queue", vrQueueGet).Bind(staff)
-		e.Router.POST("/api/tickets/vr/queue", vrQueueSet).Bind(staff)
-		e.Router.POST("/api/tickets/vr/slots/generate", vrGenerate).Bind(staff)
-		e.Router.POST("/api/tickets/vr/override", vrOverrideRoute).Bind(staff)
+		if vr {
+			e.Router.GET("/api/tickets/vr/me", vrMe).Bind(participant)
+			e.Router.POST("/api/tickets/vr/request", vrRequest).Bind(participant)
+			e.Router.GET("/api/tickets/vr/open", vrOpen).Bind(participant)
+			e.Router.POST("/api/tickets/vr/choose", vrChoose).Bind(participant)
+			e.Router.GET("/api/tickets/vr/slots", vrSlotsList).Bind(staff)
+			e.Router.GET("/api/tickets/vr/queue", vrQueueGet).Bind(staff)
+			e.Router.POST("/api/tickets/vr/queue", vrQueueSet).Bind(staff)
+			e.Router.POST("/api/tickets/vr/slots/generate", vrGenerate).Bind(staff)
+			e.Router.POST("/api/tickets/vr/override", vrOverrideRoute).Bind(staff)
+		}
 
-		e.Router.GET("/api/tickets/pitch/me", pitchMe).Bind(participant)
-		e.Router.GET("/api/tickets/pitch/schedule", pitchScheduleRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/juries", pitchSaveJuries).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/generate", pitchGenerate).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/publish", pitchPublish).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/rebalance", pitchRebalanceRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/scan/{token}", pitchScan).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/override", pitchOverrideRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/turn", pitchTurnRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/sides", pitchSidesRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/auto", pitchAutoRoute).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/challenge", pickChallenge).Bind(participant)
-		e.Router.POST("/api/tickets/pitch/challenge/switch", windowSwitch("challenge")).Bind(staff)
-		e.Router.POST("/api/tickets/pitch/registration", registerPitch).Bind(participant)
-		e.Router.POST("/api/tickets/pitch/registration/switch", windowSwitch("registration")).Bind(staff)
+		if pitch {
+			e.Router.GET("/api/tickets/pitch/me", pitchMe).Bind(participant)
+			e.Router.GET("/api/tickets/pitch/schedule", pitchScheduleRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/juries", pitchSaveJuries).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/generate", pitchGenerate).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/publish", pitchPublish).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/rebalance", pitchRebalanceRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/scan/{token}", pitchScan).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/override", pitchOverrideRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/turn", pitchTurnRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/sides", pitchSidesRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/auto", pitchAutoRoute).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/challenge", pickChallenge).Bind(participant)
+			e.Router.POST("/api/tickets/pitch/challenge/switch", windowSwitch("challenge")).Bind(staff)
+			e.Router.POST("/api/tickets/pitch/registration", registerPitch).Bind(participant)
+			e.Router.POST("/api/tickets/pitch/registration/switch", windowSwitch("registration")).Bind(staff)
+		}
 
 		e.Router.GET("/api/tickets/audit", ticketsAudit).Bind(staff)
 		return e.Next()
 	})
-	log.Print("tickets: on")
-	registerChallengeFollow(app)
-	registerTicketNotifyRetry(app)
+	if pitch {
+		registerChallengeFollow(app)
+		registerTicketNotifyRetry(app)
+	}
 }
 
 /* ------------------------------------------------------------------ */

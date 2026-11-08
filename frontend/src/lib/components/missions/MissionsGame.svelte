@@ -21,10 +21,10 @@
 		type MissionSetting,
 		type MissionStatus
 	} from '$lib/missions/missions';
+	import { DISCORD_INVITE } from '$lib/config/site';
 	import { missionsSource, type MissionProgress as Progress } from '$lib/missions/source';
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
-	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 	import EixampleMap from './EixampleMap.svelte';
 	import MissionDetail from './MissionDetail.svelte';
 	import MissionIcon from './MissionIcon.svelte';
@@ -36,20 +36,17 @@
 
 	let progress = $state<Progress | null>(null);
 	let settings = $state<MissionSetting[]>([]);
-	let reminders = $state(false);
 	let failed = $state(false);
 
 	async function load() {
 		failed = false;
 		try {
-			const [mine, current, subscribed] = await Promise.all([
+			const [mine, current] = await Promise.all([
 				missionsSource.myProgress(),
-				missionsSource.settings(),
-				missionsSource.reminders()
+				missionsSource.settings()
 			]);
 			progress = mine;
 			settings = current;
-			reminders = subscribed;
 		} catch {
 			failed = true;
 		}
@@ -74,24 +71,6 @@
 			document.removeEventListener('visibilitychange', onVisible);
 		};
 	});
-
-	let savingReminders = $state(false);
-	let remindersFailed = $state(false);
-
-	/** Opt-in, off until ticked; unticking deletes the subscription outright. */
-	async function toggleReminders(event: Event) {
-		const on = (event.currentTarget as HTMLInputElement).checked;
-		savingReminders = true;
-		remindersFailed = false;
-		try {
-			await missionsSource.setReminders(on);
-			reminders = on;
-		} catch {
-			remindersFailed = true;
-		} finally {
-			savingReminders = false;
-		}
-	}
 
 	// Missions open on the clock, so the states have to move without a reload.
 	// Half a minute is finer than any schedule and costs nothing.
@@ -135,10 +114,6 @@
 	}
 </script>
 
-{#if missionsSource.mock}
-	<MockNotice text={m.mockNotice} />
-{/if}
-
 {#if failed}
 	<Card title={m.title}>
 		<p role="alert" class="text-graphite">{t.portal.common.error}</p>
@@ -157,24 +132,15 @@
 			prize={progress.prize}
 		/>
 
-		<div class="mt-8 border-t border-black/8 pt-6">
-			<label class="flex items-start gap-3 text-graphite">
-				<input
-					type="checkbox"
-					checked={reminders}
-					disabled={savingReminders}
-					onchange={toggleReminders}
-					class="mt-1 size-4 shrink-0 accent-teal-700"
-				/>
-				<span>
-					{m.reminders.label}
-					<span class="mt-1 block text-[0.875rem] text-slate">{m.reminders.hint}</span>
-				</span>
-			</label>
-			{#if remindersFailed}
-				<p role="alert" class="mt-3 text-[0.875rem] text-danger">{m.reminders.failed}</p>
-			{/if}
-		</div>
+		<p class="mt-8 border-t border-black/8 pt-6 text-graphite">
+			{m.discord.lead}
+			<a
+				href={DISCORD_INVITE}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="font-medium text-teal-700 underline underline-offset-2">{m.discord.link}</a
+			>.
+		</p>
 	</Card>
 
 	<Card title={m.mapTitle}>

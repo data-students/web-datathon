@@ -353,11 +353,11 @@ func vrChoose(re *core.RequestEvent) error {
 /* ------------------------------------------------------------------ */
 
 // vrDoorRefusal is what the VR door says before the mission rules, for a VR
-// visit only: "" lets the scan go on. With tickets off it always says "", so
+// visit only: "" lets the scan go on. With VR off it always says "", so
 // the `vr` mission scans exactly as it did before tickets existed. Prizes never
 // come through here.
 func vrDoorRefusal(app core.App, uid string) string {
-	if !ticketsEnabled() {
+	if !vrEnabled() {
 		return ""
 	}
 	row, _ := app.FindFirstRecordByData("vr_tickets", "uid", uid)
@@ -380,7 +380,7 @@ func vrDoorRefusal(app core.App, uid string) string {
 // that records the VR visit, so the two are saved together or not at all: a
 // visit never ends up recorded on a ticket still reading "booked".
 func vrDoorCheckIn(app core.App, uid, recorder string) error {
-	if !ticketsEnabled() {
+	if !vrEnabled() {
 		return nil
 	}
 	row, _ := app.FindFirstRecordByData("vr_tickets", "uid", uid)

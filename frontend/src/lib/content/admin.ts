@@ -517,7 +517,6 @@ export const admin = {
 	/* Data Missions: the activity game. Every staff account can run it. */
 	missions: {
 		title: 'Data Missions',
-		mock: 'Mock data: scans and changes live in this tab only and nothing is saved.',
 		scan: {
 			title: 'Scan',
 			lead: 'Pick what you are doing and, for attendance, the mission. Then open the camera.',
@@ -602,8 +601,7 @@ export const admin = {
 	/** VR turns and the presentations' queue. Off unless PUBLIC_TICKETS_ENABLED. */
 	tickets: {
 		title: 'Turns',
-		mock: 'Mock data: turns and changes live in this tab only and nothing is saved.',
-		tabs: { vr: 'VR', scores: 'VR scores', pitch: 'Presentations', log: 'Log' },
+		tabs: { vr: 'VR', door: 'VR door', scores: 'VR scores', pitch: 'Presentations', log: 'Log' },
 		loadFailed: 'Could not load the turns.',
 		retry: 'Try again',
 		refresh: 'Refresh',

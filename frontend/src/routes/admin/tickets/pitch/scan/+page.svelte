@@ -181,10 +181,6 @@
 		</a>
 	</div>
 
-	{#if ticketsAdminSource.mock}
-		<p class="bg-caution px-4 py-2 text-[0.8125rem] text-white sm:px-6">{admin.tickets.mock}</p>
-	{/if}
-
 	<!-- Read out for a screen reader; the screen-filling result is what a
 	     sighted operator gets at a glance. -->
 	<p class="sr-only" aria-live="assertive">

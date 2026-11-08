@@ -59,52 +59,22 @@ export const EVENT = {
 export const REGISTRATION_OPEN = env.PUBLIC_REGISTRATION_OPEN === 'true';
 
 /**
- * Whether Data Missions exists on this deployment, from `PUBLIC_MISSIONS_ENABLED`,
- * fixed when the site is built.
+ * Each part of the weekend's activities has its own switch, fixed when the site
+ * is built, and only the literal `true` turns it on. Off, its tab, its pages
+ * and its staff screens do not exist and nothing about it is requested, so a
+ * build that states nothing looks exactly as it did before they were added.
+ * Each needs its backend switch too (see deploy/.env.example).
  *
- * Off unless the variable says so, so a build that states nothing looks exactly
- * as it did before the game was added: no tab, no page, no staff screen, and no
- * request for anything mission-related. `true` runs it against PocketBase and
- * needs pb_migrations/1790000700_data_missions.js applied; `mock` runs it on
- * invented data held in the browser, for rehearsing the screens without a
- * backend, and says so on every screen.
+ * - Data Missions: the map, the scans and the prizes.
+ * - VR turns: booking a slot on Saturday, its door and its scores.
+ * - Presentations: Sunday's challenge, sign-up, draw and queues.
  */
-export const MISSIONS_MODE: 'off' | 'live' | 'mock' =
-	env.PUBLIC_MISSIONS_ENABLED === 'true'
-		? 'live'
-		: env.PUBLIC_MISSIONS_ENABLED === 'mock'
-			? 'mock'
-			: 'off';
-export const MISSIONS_ENABLED = MISSIONS_MODE !== 'off';
+export const MISSIONS_ENABLED = env.PUBLIC_MISSIONS_ENABLED === 'true';
+export const VR_ENABLED = env.PUBLIC_VR_ENABLED === 'true';
+export const PITCH_ENABLED = env.PUBLIC_PITCH_ENABLED === 'true';
 
-/**
- * Whether tickets — VR turns and the final presentations' queue — exist on this
- * deployment, from `PUBLIC_TICKETS_ENABLED`, fixed when the site is built.
- *
- * Off unless the variable says so, so a build that states nothing looks exactly
- * as it did before. `true` runs them against PocketBase and needs
- * pb_migrations/1790000800_tickets.js applied and TICKETS_ENABLED=true on the
- * server; `mock` runs them on invented data held in the browser, and says so.
- *
- * The VR turn lives inside the `vr` mission, so it also needs MISSIONS_ENABLED;
- * the presentations do not.
- */
-export const TICKETS_MODE: 'off' | 'live' | 'mock' =
-	env.PUBLIC_TICKETS_ENABLED === 'true'
-		? 'live'
-		: env.PUBLIC_TICKETS_ENABLED === 'mock'
-			? 'mock'
-			: 'off';
-export const TICKETS_ENABLED = TICKETS_MODE !== 'off';
-
-/**
- * Sunday's side challenge rounds (docs/PLAN_DIA_D_V2.md) in the mock, from
- * `PUBLIC_PITCH_ROUNDS_ENABLED`: the ticket's extra questions and the second
- * turns. Off unless `true`. Against PocketBase the server's PITCH_ROUNDS_ENABLED
- * decides, and the screens follow what it answers.
- */
-export const PITCH_ROUNDS_MOCK = env.PUBLIC_PITCH_ROUNDS_ENABLED === 'true';
-
+/** Where the missions are announced as they open, and where people look for a team. */
+export const DISCORD_INVITE = 'https://discord.gg/Rw8Qd9V3CF';
 /**
  * The public address of this deployment, from `PUBLIC_APP_URL`, without a
  * trailing slash. Empty in a development setup that does not state one; the

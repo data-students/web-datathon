@@ -289,6 +289,7 @@ export const ca = {
 			team: 'Equip',
 			qr: 'QR',
 			missions: 'Data Missions',
+			vr: 'Realitat virtual',
 			/** A nav item drawn with a lock, named for a screen reader. */
 			locked: (label: string) => `${label} (bloquejat)`,
 			/** Names the menu behind the name chip, for a screen reader. */
@@ -725,11 +726,9 @@ export const ca = {
 				review: "Estem revisant la teva sol·licitud. Quan estiguis verificat/da, s'obrirà.",
 				rejected: 'És només per a les persones amb plaça en aquesta edició.'
 			},
-			mockNotice: 'Dades de prova: aquest progrés és inventat i no es guarda enlloc.',
-			reminders: {
-				label: "Avisa'm per correu 5 minuts abans de cada activitat",
-				hint: 'Només de les que encara no hagis fet. Ho pots desactivar quan vulguis.',
-				failed: "No s'ha pogut desar. Torna-ho a provar."
+			discord: {
+				lead: "Cada missió s'anuncia al nostre Discord uns minuts abans que comenci:",
+				link: 'entra-hi'
 			},
 			progress: {
 				title: 'El teu progrés',
@@ -874,8 +873,7 @@ export const ca = {
 				moved: "Fet! T'hem canviat d'hora.",
 				taken: "Algú ha agafat l'última plaça abans que tu. Tria una altra hora.",
 				unavailable: "Aquesta franja ja no es pot triar. Tria'n una altra.",
-				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització.",
-				mock: 'Dades de prova: aquest torn és inventat i no es guarda enlloc.'
+				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització."
 			},
 			pitch: {
 				title: 'Presentació final',
@@ -901,7 +899,6 @@ export const ca = {
 					'Encara no consta que hagis presentat. Si ja ho has fet, ensenya el QR al jurat.',
 				skipped: "El jurat ha passat el vostre torn. Parleu amb l'organització.",
 				qr: 'Obre el meu QR',
-				mock: 'Dades de prova: aquest horari és inventat i no es guarda enlloc.',
 				extra: {
 					side: 'Ronda de la side challenge',
 					promoted: "Torn extra: el jurat de l'AED us ha fet pujar",

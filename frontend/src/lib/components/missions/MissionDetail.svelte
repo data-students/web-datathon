@@ -6,7 +6,7 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import type { MissionState, MissionStatus } from '$lib/missions/missions';
-	import { TICKETS_ENABLED } from '$lib/config/site';
+	import { VR_ENABLED } from '$lib/config/site';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import VrTicket from '$lib/components/tickets/VrTicket.svelte';
 
@@ -30,7 +30,7 @@
 
 	// The VR runs on turns: the way in is asking for one rather than walking up
 	// with the QR.
-	const vrTurn = $derived(TICKETS_ENABLED && mission.id === 'vr' && state !== 'done');
+	const vrTurn = $derived(VR_ENABLED && mission.id === 'vr' && state !== 'done');
 
 	const explanation = $derived(
 		state === 'done'

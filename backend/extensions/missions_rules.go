@@ -79,10 +79,9 @@ func mustTime(value string) time.Time {
 	return t
 }
 
-// The final schedule (docs/PLAN_DIA_D_V2.md, 2026-10-23), in its order: the map
+// The missions at the hours of the published schedule, in its order: the map
 // follows the clock, so the VR (16:30) comes before the third talk (19:00).
-// TODO(dia-D): the talks' hours may still move; the ceremony stays at 17:30
-// and, if the presentations run late, is decided on the day (PLAN_DIA_D_V2 §2.4).
+// Staff can move any of them on the day from the missions panel.
 var missionCatalog = []missionDef{
 	{"checkin", "Check-in", mustTime("2026-11-14T08:30:00+01:00")},
 	{"github", "GitHub 101", mustTime("2026-11-14T12:00:00+01:00")},

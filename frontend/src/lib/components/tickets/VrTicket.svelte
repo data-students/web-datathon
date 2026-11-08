@@ -18,7 +18,6 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { ticketsSource, type VrView } from '$lib/tickets/source';
 	import Pill from '$lib/components/landing/Pill.svelte';
-	import MockNotice from '$lib/components/portal/MockNotice.svelte';
 	import VrHours from './VrHours.svelte';
 
 	const t = $derived(locale.t);
@@ -121,10 +120,6 @@
 
 <section aria-labelledby="vr-turn" class="flex flex-col gap-4">
 	<h3 id="vr-turn" class="kicker text-slate">{v.heading}</h3>
-
-	{#if ticketsSource.mock}
-		<MockNotice text={v.mock} inset />
-	{/if}
 
 	{#if failed}
 		<p role="alert" class="text-graphite">{t.portal.common.error}</p>

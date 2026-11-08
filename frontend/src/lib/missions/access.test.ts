@@ -34,13 +34,23 @@ test('switched off, the missions page draws nothing and goes to the dashboard', 
 test('staff screens need a staff login, and vanish while their switch is off', () => {
 	const admin = route('admin/+layout.svelte');
 	assert.match(admin, /allowed: \(\) => \$isAdmin,\s*redirectTo: '\/admin-login'/);
-	for (const [path, flag] of [
-		['admin/missions/+layout.svelte', 'MISSIONS_ENABLED'],
-		['admin/tickets/+layout.svelte', 'TICKETS_ENABLED']
-	]) {
-		const layout = route(path);
-		assert.match(layout, new RegExp(`if \\(!${flag}\\) goto\\('/admin/dashboard'`), path);
-		assert.match(layout, new RegExp(`\\{#if ${flag}\\}\\s*\\{@render children\\(\\)\\}`), path);
+
+	// Missions: only with the game on, or the scanner set to the VR door.
+	const missions = route('admin/missions/+layout.svelte');
+	assert.match(missions, /const on = \$derived\(MISSIONS_ENABLED \|\| vrDoor\)/);
+	assert.match(missions, /VR_ENABLED &&\s*page\.route\.id === '\/admin\/missions\/scan' &&/);
+
+	// Turns: the presentations behind theirs, the log behind either, VR behind its own.
+	const tickets = route('admin/tickets/+layout.svelte');
+	assert.match(tickets, /route\.startsWith\('\/admin\/tickets\/pitch'\)\s*\?\s*PITCH_ENABLED/);
+	assert.match(
+		tickets,
+		/route === '\/admin\/tickets\/log'\s*\?\s*VR_ENABLED \|\| PITCH_ENABLED\s*:\s*VR_ENABLED/
+	);
+
+	for (const layout of [missions, tickets]) {
+		assert.match(layout, /if \(!?on\)/);
+		assert.match(layout, /\{#if on\}\s*\{@render children\(\)\}/);
 	}
 });
 
