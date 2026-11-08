@@ -422,6 +422,9 @@ export const en: Dictionary = {
 			mine: {
 				codeLabel: 'Team code',
 				nameLabel: 'Team name',
+				rename: 'Rename',
+				renameSave: 'Save',
+				renamed: 'Team renamed',
 				membersLabel: 'Members',
 				seats: (taken: number, total: number) => `${taken} of ${total} seats taken`,
 				you: 'You',
