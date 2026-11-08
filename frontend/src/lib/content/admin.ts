@@ -598,15 +598,16 @@ export const admin = {
 		retry: 'Try again'
 	},
 
-	/** VR turns and the presentations' queue. Off unless PUBLIC_TICKETS_ENABLED. */
+	/** VR turns and the presentations' queue. Each tab only with its switch: PUBLIC_VR_ENABLED or PUBLIC_PITCH_ENABLED. */
 	tickets: {
 		title: 'Turns',
 		tabs: { vr: 'VR', door: 'VR door', scores: 'VR scores', pitch: 'Presentations', log: 'Log' },
 		loadFailed: 'Could not load the turns.',
 		retry: 'Try again',
 		refresh: 'Refresh',
-		reason: 'Motiu (opcional però recomanat)',
-		reasonHint: 'Ajuda a entendre el canvi després. El registre guarda igualment qui, quan i què.',
+		reason: 'Reason (optional, but recommended)',
+		reasonHint:
+			'Helps make sense of the change later. The log records who, when and what either way.',
 		apply: 'Apply',
 		cancel: 'Cancel',
 		change: 'Change',
