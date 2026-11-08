@@ -75,6 +75,15 @@ export async function admitFromWaitlist(person: Person): Promise<Person> {
 	return { ...person, user: { ...person.user, status } };
 }
 
+/**
+ * Records that somebody gave up their place, for a person who wrote in. The
+ * server also takes them off their team and tells whoever needs telling.
+ */
+export const withdrawOnBehalf = (person: Person) =>
+	pb.send<{ status: UsersStatusOptions }>(`/api/applications/${person.user.id}/withdraw`, {
+		method: 'POST'
+	});
+
 interface VoteResult {
 	id: string;
 	status: UsersStatusOptions;

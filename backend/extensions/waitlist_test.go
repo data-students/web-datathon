@@ -85,7 +85,7 @@ func TestReminderEmailRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Aina", "https://datathon.cat/#horari", "https://datathon.cat/dashboard", "registrations.datathon@aed.cat"} {
+	for _, want := range []string{"Aina", "https://datathon.cat/horari-datathon-fme.pdf", "https://datathon.cat/dashboard", "registrations.datathon@aed.cat"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("reminder email is missing %q", want)
 		}

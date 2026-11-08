@@ -599,6 +599,88 @@ if [ -n "${CONTACT_EMAIL:-}" ]; then
 	check "the registrations inbox is told who left" yes "$(mailed "$CONTACT_EMAIL" "ha renunciat a la plaça")"
 fi
 
+echo "WITHDRAWALS STAFF RECORD, AND WHAT THEY DO TO A TEAM"
+
+users_patch() { # users_patch <id> <json>
+	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$1" -H "Authorization: $SU" \
+		-H 'Content-Type: application/json' -d "$2" -o /dev/null
+}
+user_field() { # user_field <id> <field>
+	curl -s -m 15 "$PB/api/collections/users/records/$1" -H "Authorization: $SU" | json "d['$2']"
+}
+for record in $(curl -s -m 15 "$PB/api/collections/teams/records?perPage=200" \
+	-H "Authorization: $SU" | json '" ".join(i["id"] for i in d["items"])'); do
+	curl -s -m 15 -X DELETE "$PB/api/collections/teams/records/$record" -H "Authorization: $SU" -o /dev/null
+done
+users_patch "$USER_ID" '{"status":"VERIFIED","withdrawn_at":"","withdrawn_from":"","withdrawn_by":""}'
+users_patch "$PENDING_ID" '{"status":"PENDING"}'
+users_patch "$VERIFIED_ID" '{"status":"VERIFIED"}'
+HANDOVER_TEAM=$(curl -s -m 15 -X POST "$PB/api/collections/teams/records" -H "Authorization: $SU" \
+	-H 'Content-Type: application/json' \
+	-d "{\"name\":\"Handover\",\"leader\":\"$USER_ID\",\"team_members\":[\"$PENDING_ID\",\"$VERIFIED_ID\"]}" | json 'd["id"]')
+
+check "a participant cannot record somebody else's withdrawal" 403 \
+	"$(code -X POST "$PB/api/applications/$PENDING_ID/withdraw" -H "Authorization: $TOKEN")"
+check "a participant cannot rewrite their own record of it" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"withdrawn_by":"nobody"}')"
+check "a participant cannot take themselves off a mailing" 403 \
+	"$(code -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $TOKEN" \
+		-H 'Content-Type: application/json' -d '{"reminded_at":"2026-01-01 00:00:00.000Z"}')"
+check "staff record a withdrawal" 200 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/withdraw" -H "Authorization: $STAFF")"
+check "it is the same withdrawal" WITHDRAWN "$(status_of "$USER_ID")"
+check "it records what they held" VERIFIED "$(user_field "$USER_ID" withdrawn_from)"
+check "it records who recorded it" "$STAFF_EMAIL" "$(user_field "$USER_ID" withdrawn_by)"
+check "it records when" yes "$(user_field "$USER_ID" withdrawn_at | grep -q '^20' && echo yes || echo no)"
+check "the team passes to somebody with a place, not the next in line" "$VERIFIED_ID" \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records/$HANDOVER_TEAM" -H "Authorization: $SU" | json 'd["leader"]')"
+check "the rest stay on it" "$PENDING_ID" \
+	"$(curl -s -m 15 "$PB/api/collections/teams/records/$HANDOVER_TEAM" -H "Authorization: $SU" | json '",".join(d["team_members"])')"
+sleep 2
+check "the teammates are told" yes "$(mailed pending@datathon.test "canvis a l'equip")"
+check "and so is the new leader" yes "$(mailed verified@datathon.test "canvis a l'equip")"
+check "a member leaving keeps the team" 200 \
+	"$(code -X POST "$PB/api/applications/$PENDING_ID/withdraw" -H "Authorization: $STAFF")"
+check "a leader on their own takes the team with them" 200 \
+	"$(code -X POST "$PB/api/applications/$VERIFIED_ID/withdraw" -H "Authorization: $STAFF")"
+check "and it is gone" 404 \
+	"$(code "$PB/api/collections/teams/records/$HANDOVER_TEAM" -H "Authorization: $SU")"
+users_patch "$USER_ID" '{"status":"DRAFT"}'
+check "a draft has no place to withdraw from" 400 \
+	"$(code -X POST "$PB/api/applications/$USER_ID/withdraw" -H "Authorization: $STAFF")"
+
+echo "ANNOUNCEMENTS"
+
+users_patch "$VERIFIED_ID" '{"status":"VERIFIED","reminded_at":""}'
+if [ "$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF")" != 404 ]; then
+	check "a participant cannot ask for a test of the reminder" 403 \
+		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $TOKEN")"
+	check "staff get every version of the reminder" 6 \
+		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $STAFF" >/dev/null; json 'd["sent"]' </tmp/smoke-body.json)"
+	check "a test goes to whoever asked" yes "$(mailed "$STAFF_EMAIL" "[Prova: sense equip]")"
+	check "a test marks nobody as sent" 1 \
+		"$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["pending"]' </tmp/smoke-body.json)"
+fi
+if [ "$(code "$PB/api/announcements/draft" -H "Authorization: $STAFF")" = 404 ]; then
+	echo "  SKIP  draft reminder checks: DRAFT_REMINDER_ENABLED is off"
+else
+	users_patch "$USER_ID" '{"draft_nudged_at":""}'
+	check "a participant cannot send the draft reminder" 403 \
+		"$(code -X POST "$PB/api/announcements/draft" -H "Authorization: $TOKEN")"
+	check "staff get every version of the draft reminder" 3 \
+		"$(code -X POST "$PB/api/announcements/draft/preview" -H "Authorization: $STAFF" >/dev/null; json 'd["sent"]' </tmp/smoke-body.json)"
+	check "staff start the draft reminder" 202 \
+		"$(code -X POST "$PB/api/announcements/draft" -H "Authorization: $STAFF")"
+	sleep 3
+	check "it reaches somebody with an unsent form" yes "$(mailed draft@datathon.test "encara no està enviada")"
+	check "nobody is left to remind" 0 \
+		"$(code "$PB/api/announcements/draft" -H "Authorization: $STAFF" >/dev/null; json 'd["pending"]' </tmp/smoke-body.json)"
+	check "it never goes twice" 0 \
+		"$(code -X POST "$PB/api/announcements/draft" -H "Authorization: $STAFF" >/dev/null; json 'd["total"]' </tmp/smoke-body.json)"
+	sleep 1
+fi
+
 # --- leave the stack as it was found ----------------------------------------
 #
 # The seeded accounts are named after the state they exist to demonstrate, and
@@ -606,16 +688,18 @@ fi
 # Someone walking through the app by hand right after a smoke run should find
 # them where the docs say they are, so they go back. (Restarting the backend
 # does the same thing — see applyDevelopmentAccess in bootstrap.go.)
-for pair in "$USER_ID:DRAFT" "$PENDING_ID:PENDING"; do
+for pair in "$USER_ID:DRAFT" "$PENDING_ID:PENDING" "$VERIFIED_ID:VERIFIED"; do
 	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/${pair%:*}" -H "Authorization: $SU" \
 		-H 'Content-Type: application/json' -d "{\"status\":\"${pair#*:}\"}" -o /dev/null
 done
 # A draft has not been submitted, so it has no submission time either, and
 # nobody seeded has had the reminder.
 curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$USER_ID" -H "Authorization: $SU" \
-	-H 'Content-Type: application/json' -d '{"submitted_at":"","reminded_at":""}' -o /dev/null
-curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$VERIFIED_ID" -H "Authorization: $SU" \
-	-H 'Content-Type: application/json' -d '{"reminded_at":""}' -o /dev/null
+	-H 'Content-Type: application/json' -d '{"submitted_at":"","reminded_at":"","draft_nudged_at":"","withdrawn_at":"","withdrawn_from":"","withdrawn_by":""}' -o /dev/null
+for record in "$PENDING_ID" "$VERIFIED_ID"; do
+	curl -s -m 15 -X PATCH "$PB/api/collections/users/records/$record" -H "Authorization: $SU" \
+		-H 'Content-Type: application/json' -d '{"reminded_at":"","withdrawn_at":"","withdrawn_from":"","withdrawn_by":""}' -o /dev/null
+done
 # Their votes go too, or pending@ would sit in the queue with a vote against.
 forget_votes
 

@@ -11,6 +11,8 @@
  * Anything a participant can read stays in `$lib/i18n`. This is only the tool.
  */
 
+import { MAX_TEAM_SIZE } from '$lib/config/teams';
+
 /* Standings as they read inside a team warning: "Jordi and Nil already verified". */
 const DISCORD = {
 	ACCEPTED: 'accepted',
@@ -42,22 +44,33 @@ export const admin = {
 		AMBIGUOUS: 'Ambiguous',
 		VERIFIED: 'Verified',
 		REJECTED: 'Turned down',
-		/* Gave up their place from the portal. Final, and out of their team. */
+		/* Gave up their place. Final, and out of their team. */
 		WITHDRAWN: 'Withdrew'
 	},
 
-	/* The mail that goes to everyone with a place a few days before. */
-	reminder: {
-		title: 'Pre-event reminder',
-		body: 'Tips, the schedule, and how to give up a place they cannot use. Goes to everyone verified.',
-		counts: (sent: number, total: number) => `${sent} of ${total} with a place have it`,
+	/* The messages that go to everybody in one status, once each. */
+	announcements: {
+		reminder: {
+			title: 'Pre-event email',
+			body: 'Where and when, how their team stands, what to bring. Goes to everyone verified.',
+			counts: (sent: number, total: number) => `${sent} of ${total} with a place have it`,
+			allSent: 'Everyone with a place has it. Anybody verified later can be sent the rest.'
+		},
+		draft: {
+			title: 'Unsent forms',
+			body: 'One note to whoever started the form and never sent it. Goes out once per person.',
+			counts: (sent: number, total: number) => `${sent} of ${total} unsent forms have it`,
+			allSent: 'Everyone with an unsent form has had it.'
+		},
 		send: (n: number) => (n === 1 ? 'Send to 1 person' : `Send to ${n} people`),
 		confirm: (n: number) =>
 			`Email ${n === 1 ? '1 person' : `${n} people`} now? Each one is emailed once; this cannot be undone.`,
 		confirmSend: 'Send now',
-		allSent: 'Everyone with a place has it. Anybody verified later can be sent the rest.',
-		failed: 'Could not start the reminder.',
-		loadFailed: 'Could not read who has had the reminder.'
+		preview: 'Send me a test',
+		previewed: (n: number, to: string) => `${n} test ${n === 1 ? 'email' : 'emails'} sent to ${to}`,
+		previewFailed: 'Could not send the test.',
+		failed: 'Could not start the send.',
+		loadFailed: 'Could not read who has had it.'
 	},
 
 	/* The dashboard reads the event, not the people: every figure is a way in. */
@@ -76,7 +89,6 @@ export const admin = {
 		/** `{submitted}` of `{total}` accounts have sent their form. */
 		submittedOf: '{submitted} submitted of {total} signed up',
 		funnelLabel: 'Every account by where its application stands',
-		share: '{n} · {pct}%',
 
 		pace: 'Submissions per day',
 		paceSummary: '{n} in the last {days} days',
@@ -98,31 +110,77 @@ export const admin = {
 		review: 'Continue reviewing',
 		openPool: 'Open the pool',
 
-		who: 'Who is applying',
-		whoBody: 'Everyone who has sent the form.',
+		/* Who the charts describe, set by the control beside the heading. */
+		who: { confirmed: 'Who is coming', applied: 'Who applied' },
+		cohort: { confirmed: 'Confirmed', applied: 'All applicants' },
+		cohortLabel: 'Count',
+		nobody: {
+			confirmed: 'Nobody has a confirmed place yet.',
+			applied: 'Nothing to show until somebody sends the form.'
+		},
 		universities: 'Where they study',
 		others: (n: number) => (n === 1 ? '1 more place' : `${n} more places`),
 		studying: 'What they study',
 		levels: 'Level',
-		years: 'Year',
+		bachelorYears: "Bachelor's",
+		masterYears: "Master's & others",
+		otherLevels: 'Other',
 		yearLabel: (year: string) => `Year ${year}`,
-		nobodyYet: 'Nothing to show until somebody sends the form.',
+		gender: 'Gender',
+		first: 'First hackathon',
+		firstLabel: { YES: 'First one', NO: 'Been before' },
+		heard: 'How they heard',
+		unanswered: 'No answer',
 
 		teams: 'Teams',
-		needTeam: (n: number) =>
-			n === 1
-				? '1 verified participant still needs a team'
-				: `${n} verified participants still need a team`,
-		solo: (n: number) => (n === 1 ? '1 entering alone' : `${n} entering alone`),
-		seats: (taken: number, total: number) => `${taken} of ${total} places`,
-		leader: 'leader',
-		columns: { name: 'Team', members: 'Members', code: 'Code' }
+		openTeams: 'See every team',
+		situation: {
+			TEAM_4: 'Team of 4',
+			TEAM_3: 'Team of 3',
+			TEAM_2: 'Team of 2',
+			TEAM_1: 'On their own in a team',
+			SOLO: 'Entering alone',
+			NONE: 'Not decided'
+		},
+
+		logistics: 'For the orders',
+		shirts: 'Shirt sizes',
+		diets: 'Dietary needs',
+		noDiets: 'Nobody has listed one.',
+		dietNotes: (n: number) => (n === 1 ? '1 dietary note to read' : `${n} dietary notes to read`),
+		accessNotes: (n: number) =>
+			n === 1 ? '1 accessibility note to read' : `${n} accessibility notes to read`,
+
+		statsPdf: 'Stats PDF'
 	},
 
-	/* The review screen: three views over the same people. */
+	/* Everybody and every team, for looking things up. */
+	people: {
+		title: 'People',
+		views: { everyone: 'Everyone', teams: 'Teams' }
+	},
+
+	/* One person's record, opened beside the list it was opened from. */
+	panel: {
+		label: 'Application',
+		close: 'Close',
+		prev: 'Previous person',
+		next: 'Next person',
+		position: (at: number, total: number) => `${at} of ${total}`,
+		openInReview: 'Open in review',
+		withdraw: 'Record withdrawal',
+		confirmWithdraw: (name: string) =>
+			`Record that ${name} gave up their place? They leave their team and are emailed. This is final.`,
+		withdrew: (name: string) => `${name} withdrew`,
+		withdrawFailed: 'Could not record the withdrawal.',
+		withdrawnOn: (day: string, held: string, by: string) =>
+			`Withdrew on ${day}, from ${held}, ${by ? `recorded by ${by}` : 'from the portal'}.`
+	},
+
+	/* The review screen: two views over the same people. */
 	review: {
 		title: 'Applications',
-		views: { queue: 'Review', everyone: 'Everyone', pool: 'Ready to send' },
+		views: { queue: 'Review', pool: 'Ready to send' },
 		keys: 'A for · D against · N note · ← → move · 1–4 teammate · C CV · / find'
 	},
 
@@ -272,9 +330,15 @@ export const admin = {
 			running: {
 				ACCEPTED: 'Sending acceptances',
 				DECLINED: 'Sending refusals',
-				REMINDER: 'Sending the reminder'
+				REMINDER: 'Sending the pre-event email',
+				DRAFT: 'Sending the unsent-form note'
 			},
-			done: { ACCEPTED: 'Acceptances sent', DECLINED: 'Refusals sent', REMINDER: 'Reminder sent' },
+			done: {
+				ACCEPTED: 'Acceptances sent',
+				DECLINED: 'Refusals sent',
+				REMINDER: 'Pre-event email sent',
+				DRAFT: 'Unsent-form note sent'
+			},
 			count: (sent: number, total: number) => `${sent} of ${total}`,
 			notSent: (n: number) =>
 				n === 1
@@ -323,6 +387,10 @@ export const admin = {
 		fieldLabel: 'Field',
 		universityLabel: 'University',
 		teamLabel: 'Team situation',
+		levelLabel: 'Level',
+		anyLevel: 'Any level',
+		genderLabel: 'Gender',
+		anyGender: 'Any gender',
 		counts: (shown: number, total: number) => `${shown} of ${total}`,
 		sortBy: 'Sort by {column}',
 		empty: 'Nobody matches these filters.',
@@ -341,7 +409,18 @@ export const admin = {
 		},
 		teams: {
 			empty: 'No teams yet.',
-			emptyBody: 'Teams appear here as verified participants create or join them.',
+			emptyBody: 'Teams appear here as participants create or join them.',
+			search: 'Team, member or code',
+			searchLabel: 'Search teams',
+			filterLabel: 'Team size',
+			all: 'All',
+			size: (n: number) => `${n}/${MAX_TEAM_SIZE}`,
+			open: 'With free places',
+			noPlace: 'Someone without a place',
+			noPlaceHint: 'A member turned down, withdrawn or without a form, still holding a seat.',
+			noMatch: 'No team matches these filters.',
+			columns: { name: 'Team', size: 'Places', members: 'Members', code: 'Code' },
+			leader: 'leader',
 			delete: 'Delete team',
 			confirmDelete: 'Delete "{name}"? Its members go back to having no team.',
 			deleteFailed: 'Could not delete the team.'
@@ -395,12 +474,6 @@ export const admin = {
 		ENGINEERING: 'Engineering',
 		BUSINESS: 'Business',
 		OTHER: 'Other'
-	},
-
-	/* The fold at the foot of every staff list longer than LIST_PREVIEW. */
-	list: {
-		more: (n: number) => `Show ${n} more`,
-		less: 'Show less'
 	},
 
 	applicant: {

@@ -22,7 +22,7 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { registrationFields } from '$lib/config/registration';
 	import { admin } from '$lib/content/admin';
-	import { parseDate, standingOf, submittedOn, type Person } from '$lib/config/review';
+	import { ageOn, standingOf, submittedOn, type Person } from '$lib/config/review';
 	import { answered, countryName, optionLabel, questionLabel, readAnswer } from '$lib/answers';
 	import { ProfilesParticipationOptions } from '$lib/utils/pocketbase-types';
 	import Icon from '$lib/components/landing/Icon.svelte';
@@ -91,18 +91,7 @@
 			.length
 	);
 
-	const age = $derived.by(() => {
-		if (!profile?.birthdate) return null;
-		const born = parseDate(profile.birthdate);
-		const now = new Date();
-		let years = now.getFullYear() - born.getFullYear();
-		if (
-			now.getMonth() < born.getMonth() ||
-			(now.getMonth() === born.getMonth() && now.getDate() < born.getDate())
-		)
-			years--;
-		return years;
-	});
+	const age = $derived(profile?.birthdate ? ageOn(profile.birthdate, new Date()) : null);
 
 	const country = $derived(profile?.country ? countryName(profile.country) : '');
 
