@@ -1,7 +1,6 @@
 package extensions
 
 import (
-	"bytes"
 	"fmt"
 	"math"
 	"slices"
@@ -605,32 +604,50 @@ func TestPitchAheadOneTeams(t *testing.T) {
 func TestPitchTurnEmail(t *testing.T) {
 	base := pitchTurnEmail{
 		mailShell: mailShell{Event: "Datathon FME", AppURL: "https://datathon.cat", Contact: "x@aed.cat"},
-		Jury:      "Jurat 2", Room: "A2", Day: "diumenge", Time: "09:24",
+		Name:      "Mar", TeamName: "Els Bayesians",
+		Jury: "Jurat 2", Room: "A2", Day: "diumenge", Time: "14:24",
 	}
+	render := func(data pitchTurnEmail) (string, string) {
+		data = renderPitchTurnSubject(data)
+		html, err := renderEmail("pitch_turn", data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data.Subject, html
+	}
+	contains := func(html, want string) bool {
+		return strings.Contains(html, want) || strings.Contains(html, strings.ReplaceAll(want, "'", "&#39;"))
+	}
+
 	published := base
 	published.Kind = notifyPublished
-	html, err := renderEmail("pitch_turn", published)
-	if err != nil {
-		t.Fatal(err)
+	subject, html := render(published)
+	if !strings.HasPrefix(subject, "Datathon FME: ") {
+		t.Errorf("subject %q does not start with the event, as every other message does", subject)
 	}
-	for _, want := range []string{"Jurat 2", "(A2)", "diumenge", "09:24", "Cadascú que presenti"} {
-		if !bytes.Contains([]byte(html), []byte(want)) && !bytes.Contains([]byte(html), []byte(strings.ReplaceAll(want, "'", "&#39;"))) {
+	for _, want := range []string{"Hola Mar,", "Els Bayesians", "Jurat 2", "(A2)", "diumenge", "14:24", "el seu QR", "/teams", "Veure l'equip"} {
+		if !contains(html, want) {
 			t.Errorf("published email misses %q", want)
 		}
 	}
+
 	ahead := base
 	ahead.Kind = notifyAhead1
-	html, err = renderEmail("pitch_turn", ahead)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"Només queda", "1 grup", "el seu QR"} {
-		if !bytes.Contains([]byte(html), []byte(want)) {
+	_, html = render(ahead)
+	for _, want := range []string{"Només queda", "1 grup", "Els Bayesians", "el seu QR"} {
+		if !contains(html, want) {
 			t.Errorf("ahead1 email misses %q", want)
 		}
 	}
-	if bytes.Contains([]byte(html), []byte("09:24")) {
+	if strings.Contains(html, "14:24") {
 		t.Error("the one-left email should not repeat the planned time")
+	}
+
+	nameless := base
+	nameless.Name = ""
+	nameless.Kind = notifyPublished
+	if _, html := render(nameless); !strings.Contains(html, "Hola,") {
+		t.Error("somebody with no name is greeted with just Hola,")
 	}
 }
 

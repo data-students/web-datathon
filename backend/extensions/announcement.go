@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
@@ -85,7 +84,7 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 			for i, user := range users {
 				ids[i] = user.Id
 			}
-			go runJob(re.App, ids, sendInterval(), a.deliver)
+			go runJob(re.App, ids, a.deliver)
 
 			return re.JSON(http.StatusAccepted, dispatchSnapshot())
 		}).Bind(apis.RequireAuth("admins"))
@@ -94,10 +93,7 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 		e.Router.POST(route+"/preview", func(re *core.RequestEvent) error {
 			to := re.Auth.GetString("email")
 			previews := a.Previews(re.App)
-			for i, preview := range previews {
-				if i > 0 {
-					time.Sleep(sendInterval())
-				}
+			for _, preview := range previews {
 				subject := "[Prova: " + preview.Variant + "] " + preview.Subject
 				if err := sendHTML(re.App, to, subject, preview.HTML); err != nil {
 					if holdOff(err) {

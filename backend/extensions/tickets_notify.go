@@ -62,6 +62,9 @@ const (
 
 type pitchTurnEmail struct {
 	mailShell
+	// The reader, by the name they typed; empty when they gave none.
+	Name     string
+	TeamName string
 	// "published" or "ahead1".
 	Kind string
 	// About a second turn (a side challenge's round, or moved up by the AED).
@@ -123,6 +126,8 @@ func pitchTurnFor(app core.App, kind, ref, uid string) (pitchTurnEmail, string, 
 	at := turn.ScheduledAt.In(madrid)
 	data := pitchTurnEmail{
 		mailShell: shellFor(app),
+		Name:      profileName(app, uid),
+		TeamName:  team.GetString("name"),
 		Kind:      kind,
 		Second:    second,
 		Jury:      jury.Label,
@@ -130,20 +135,30 @@ func pitchTurnFor(app core.App, kind, ref, uid string) (pitchTurnEmail, string, 
 		Day:       catalanWeekdays[at.Weekday()],
 		Time:      at.Format("15:04"),
 	}
-	if kind == notifyAhead1 {
-		data.Subject = "Només queda un grup davant vostre"
-		data.Preview = fmt.Sprintf("Aneu cap a %s.", jury.Label)
-	} else if second {
-		data.Subject = "Teniu un altre torn de presentació"
-		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", jury.Label, data.Day, data.Time)
-	} else {
-		data.Subject = "El vostre torn de presentació"
-		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", jury.Label, data.Day, data.Time)
+	return renderPitchTurnSubject(data), user.GetString("email"), true
+}
+
+// renderPitchTurnSubject fills in the lines every version shares with the other
+// messages: the subject after the event's name, the heading, the inbox preview
+// and the button to the team page, where the turn is kept up to date.
+func renderPitchTurnSubject(data pitchTurnEmail) pitchTurnEmail {
+	switch {
+	case data.Kind == notifyAhead1:
+		data.Subject = data.Event + ": només queda un grup davant vostre"
+		data.Heading = "Us toca d'aquí a poc"
+		data.Preview = fmt.Sprintf("Aneu cap a %s.", data.Jury)
+	case data.Second:
+		data.Subject = data.Event + ": teniu un altre torn de presentació"
+		data.Heading = "Un altre torn"
+		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", data.Jury, data.Day, data.Time)
+	default:
+		data.Subject = data.Event + ": el vostre torn de presentació"
+		data.Heading = "El vostre torn"
+		data.Preview = fmt.Sprintf("%s, %s cap a les %s.", data.Jury, data.Day, data.Time)
 	}
-	data.Heading = "Presentació final"
-	data.ActionLabel = "Veure el torn"
+	data.ActionLabel = "Veure l'equip"
 	data.ActionHref = data.AppURL + "/teams"
-	return data, user.GetString("email"), true
+	return data
 }
 
 /* ------------------------------------------------------------------ */
