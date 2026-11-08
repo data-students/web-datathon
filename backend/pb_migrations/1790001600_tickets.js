@@ -1,7 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Tickets: VR turns and the final presentations (docs/DB_CHANGES_PROPUESTOS.md,
-// section "Tickets"; approved 2026-10-21).
+// Tickets: VR turns and the final presentations (extensions/tickets*.go).
 //
 // Additive only: eight new collections, all of them empty when created. No
 // existing collection, field, rule or record is read, changed or filled in, and

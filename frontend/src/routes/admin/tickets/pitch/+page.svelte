@@ -16,8 +16,7 @@
 	 *
 	 * Every change asks for a reason and goes to the log with the staff account.
 	 *
-	 * Several staff work the draft between 12:00 and 12:40 (docs/PLAN_DIA_D_V2.md
-	 * §4): every move, add and publish carries the draft this screen showed, so
+	 * Several staff work the draft between 12:00 and 12:40: every move, add and publish carries the draft this screen showed, so
 	 * nobody acts on an order somebody else has just redrawn. A draw is replayed
 	 * from its seed, which the log keeps.
 	 *

@@ -1032,7 +1032,7 @@ func TestPitchTurnTimes(t *testing.T) {
 	}
 }
 
-// The draw at the event's size (docs/PLAN_DIA_D_V2.md §2.1): 129 teams over the
+// The draw at the event's size: 129 teams over the
 // three challenge rooms, some opting for a side challenge, for many seeds. Each
 // team presents once, each room runs 6-minute turns (5 + 1) back to back from
 // pitchStart with no two at the same time, side challenge teams go first, and

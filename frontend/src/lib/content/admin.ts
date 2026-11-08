@@ -637,8 +637,6 @@ export const admin = {
 			'not-in-play': 'That game is not open for them. Refresh.',
 			closed: 'The result is closed. Reopen it first.',
 			'cannot-close': 'It can close once every slot is over and there is a winner.',
-			'scores-unavailable':
-				'Scores are not stored yet: they need the database change in DB_CHANGES_PROPUESTOS (A2). Rehearse with mock.',
 			generic: 'That did not work. Try again.'
 		} as Record<string, string>,
 		scores: {

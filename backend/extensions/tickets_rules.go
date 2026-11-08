@@ -22,15 +22,15 @@ import (
 // vrSeats is how many headsets run at once. The schema caps a seat at it too.
 const vrSeats = 16
 
-// Day-D values (docs/PLAN_DIA_D.md). TODO(dia-D): change them in
-// docs/DATOS_DIA_D.md first; they must match frontend/src/lib/tickets/vr.ts and
-// pitch.ts (schedule_sync_test.go checks).
+// The day's values. The ones the web shows live there too, in
+// frontend/src/lib/tickets/vr.ts and pitch.ts; schedule_sync_test.go fails when
+// the two copies disagree.
 const (
 	vrSlotMinutes  = 15
 	vrGraceMinutes = 5
 	vrEarlyMinutes = 2
 
-	// 5 min to present and 1 to change over (docs/PLAN_DIA_D_V2.md).
+	// 5 min to present and 1 to change over.
 	pitchMinutesPerTeam  = 6
 	pitchOnTimeTolerance = 3 * time.Minute
 	// A turn this late and still not started is flagged to staff; this late,
@@ -54,7 +54,7 @@ type sideChallenge struct {
 }
 
 // sideChallengeDefaults: staff can replace them on the day (ticket_settings
-// `side_challenges`). TODO(dia-D): must match SIDE_CHALLENGES in pitch.ts.
+// `side_challenges`) from the presentations panel.
 var sideChallengeDefaults = []sideChallenge{
 	{ID: "tukey", Name: "FME Tukey", Jury: 4},
 	{ID: "tinybird", Name: "Tinybird", Jury: 5},
@@ -565,7 +565,7 @@ func generatePitchSchedule(
 }
 
 /* ------------------------------------------------------------------ */
-/*  Second turns (docs/PLAN_DIA_D_V2.md §3.3)                          */
+/*  Second turns                                                       */
 /* ------------------------------------------------------------------ */
 
 const (

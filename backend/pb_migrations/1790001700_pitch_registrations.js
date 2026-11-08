@@ -1,7 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Signing up to present (docs/DB_CHANGES_PROPUESTOS.md, "Cambios día D";
-// approved 2026-10-23): on Sunday until 12:00, a team says it will present.
+// Signing up to present (extensions/tickets_registration.go): on Sunday until 12:00, a team says it will present.
 // Teams that do not sign up are left out of the draw.
 //
 // Additive only: one new collection, empty when created. No existing

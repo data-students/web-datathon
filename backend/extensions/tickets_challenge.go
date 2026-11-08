@@ -12,7 +12,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// Choosing the team's challenge, on Saturday morning (docs/PLAN_DIA_D.md).
+// Choosing the team's challenge, on Saturday morning.
 //
 // Any member may choose it until challengeCloseAt, or until staff close it
 // earlier. Once chosen it is fixed: only staff change it, on the team record

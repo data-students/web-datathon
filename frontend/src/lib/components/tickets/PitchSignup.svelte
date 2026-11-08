@@ -9,7 +9,7 @@
 	 *
 	 * Any member asks for it, changes it or withdraws it; the card names who did
 	 * it last, so the rest of the team is not left guessing. With the side rounds
-	 * on (docs/PLAN_DIA_D_V2.md) it also asks for one side challenge at most and
+	 * on it also asks for one side challenge at most and
 	 * whether the sponsors' jury should see them. Every change carries what this
 	 * screen showed, so two members answering at once never overwrite each other
 	 * quietly: the second one is told, and sees the first one's answers.

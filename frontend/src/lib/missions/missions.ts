@@ -75,10 +75,11 @@ export type MissionStatus = 'done' | 'open' | 'scheduled' | 'inactive';
  */
 export const PRIZE = 'prize';
 
-// The final schedule (docs/PLAN_DIA_D.md, 2026-10-23), in its order: the map
+// The missions at the hours of the published schedule, in its order: the map
 // follows the clock, so the VR (16:30) comes before the third talk (19:00).
-// TODO(dia-D): the talks' hours may still move; the ceremony waits on how many
-// juries there are (docs/PLAN_DIA_D.md §2.2).
+// Staff can move any of them on the day from the missions panel. The server
+// keeps the same list (missions_rules.go), and schedule_sync_test.go checks
+// both against each other and against the published schedule.
 export const MISSIONS: readonly Mission[] = [
 	{
 		id: 'checkin',

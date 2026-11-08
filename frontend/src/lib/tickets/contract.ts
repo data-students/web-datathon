@@ -220,8 +220,7 @@ export type VrOverride = { reason: string } & (
 /**
  * VR scores (vrScores.ts). Entries are never edited: the board carries every
  * one ever written, corrections included, so the screen can show who wrote
- * what. Only the mock answers for now — storing them needs the collections in
- * docs/DB_CHANGES_PROPUESTOS.md ("Cambios A2").
+ * what (backend/extensions/tickets_vr_scores.go).
  */
 export interface VrScoreBoard {
 	/** Oldest first. */

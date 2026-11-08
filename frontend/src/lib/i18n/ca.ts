@@ -931,7 +931,7 @@ export const ca = {
 					challenge: 'Challenge',
 					challengeFixed: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat: no es pot canviar.",
-					// With the side rounds on (docs/PLAN_DIA_D_V2.md): the same window, asking more.
+					// With the side rounds on: the same window, asking more.
 					ticket: {
 						heading: 'Tiquet de presentació',
 						intro:

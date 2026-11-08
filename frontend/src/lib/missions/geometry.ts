@@ -1,9 +1,8 @@
 /**
  * Geometry of the Eixample drawing the missions are laid out on.
  *
- * Ported from activities_datathon/src/lib/eixample-geometry.js (its design
- * spec: docs/design-spec.md, "Eixample v2"). Only what the missions map uses
- * came across; the logo animation (v1) stayed behind.
+ * Ported from the Eixample drawing of the event's logo. Only what the missions
+ * map uses came across; the logo animation stayed behind.
  *
  * Coordinates are the original logo's, viewBox "0 0 438 460". Kept free of
  * `$lib` imports so `bun test` can load it without SvelteKit.

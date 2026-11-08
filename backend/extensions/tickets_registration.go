@@ -9,8 +9,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// The team's ticket to present, on Sunday until the last call
-// (docs/PLAN_DIA_D_V2.md): a team without one does not present. Any member asks
+// The team's ticket to present, on Sunday until the last call: a team without one does not present. Any member asks
 // for it, changes it or withdraws it while the window is open. One row per team
 // in pitch_registrations; withdrawing deletes it.
 //
