@@ -1,0 +1,22 @@
+{{define "content"}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Hola{{if .Name}} {{.Name}}{{end}},</p>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	{{if .Left}}<span style="color: #101828; font-weight: 700;">{{.Left}}</span>{{else}}Una persona del teu equip{{end}}
+	no podrà venir a la {{.Event}} i ha sortit de
+	<span style="color: #101828; font-weight: 700;">{{.TeamName}}</span>.
+</p>
+{{if .YouLead}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Ara el lideres tu: <span style="color: #101828; font-weight: 700;">ja pots editar l'equip i treure'n gent</span>.
+</p>
+{{else if .NewLeader}}
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Ara lidera l'equip <span style="color: #101828; font-weight: 700;">{{.NewLeader}}</span>.
+</p>
+{{end}}
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	{{if eq .Free 1}}Us queda 1 plaça lliure{{else}}Us queden {{.Free}} places lliures{{end}}. Si voleu
+	omplir-{{if eq .Free 1}}la{{else}}les{{end}}, el codi per entrar a l'equip és
+	<span style="color: #101828; font-weight: 700;">{{.Code}}</span>.
+</p>
+{{end}}

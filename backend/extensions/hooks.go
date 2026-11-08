@@ -85,6 +85,11 @@ func registerUserHooks(app *pocketbase.PocketBase) {
 		if !original.GetDateTime("submitted_at").Equal(e.Record.GetDateTime("submitted_at")) {
 			return apis.NewForbiddenError("The submission time is set by the server", nil)
 		}
+		for _, field := range serverKeptUserFields {
+			if !original.GetDateTime(field).Equal(e.Record.GetDateTime(field)) || original.GetString(field) != e.Record.GetString(field) {
+				return apis.NewForbiddenError("That field is kept by the server", nil)
+			}
+		}
 		return e.Next()
 	})
 
@@ -144,6 +149,12 @@ func offerProfileName(app *pocketbase.PocketBase, userID, name string) error {
 	profile.Set("name", name)
 	return app.Save(profile)
 }
+
+// serverKeptUserFields are the columns on `users` that record what the server
+// did: who has been mailed and how somebody left. `users.updateRule` is the
+// account's owner and rules have no per-field form, so without this anybody could
+// rewrite their own history, or take themselves off a mailing.
+var serverKeptUserFields = []string{"reminded_at", "draft_nudged_at", "withdrawn_at", "withdrawn_from", "withdrawn_by"}
 
 // isStaff reports whether the request was made by an admin or a superuser.
 func isStaff(e *core.RecordRequestEvent) bool {
