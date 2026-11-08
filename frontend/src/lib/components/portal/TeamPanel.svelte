@@ -227,7 +227,7 @@
 					</dd>
 				{:else}
 					<dd class="mt-1">
-						<form onsubmit={onRename} class="flex flex-wrap items-center gap-2">
+						<form onsubmit={onRename}>
 							<input
 								id="team-rename"
 								type="text"
@@ -236,12 +236,14 @@
 								bind:value={newName}
 								class="input w-full max-w-xs"
 							/>
-							<Pill type="submit" variant="dark" size="sm" disabled={busy === 'rename'}>
-								{tm.mine.renameSave}
-							</Pill>
-							<Pill variant="outline" size="sm" onclick={() => (newName = null)}>
-								{tm.cancel}
-							</Pill>
+							<div class="mt-3 flex gap-2">
+								<Pill type="submit" variant="dark" size="sm" disabled={busy === 'rename'}>
+									{tm.mine.renameSave}
+								</Pill>
+								<Pill variant="outline" size="sm" onclick={() => (newName = null)}>
+									{tm.cancel}
+								</Pill>
+							</div>
 						</form>
 					</dd>
 				{/if}
