@@ -57,7 +57,7 @@
 	 * The queue moves on a jury's scanner, so the card has to go and look: every
 	 * 10 s once two teams or fewer are ahead, so "you're up" is prompt, and every
 	 * minute otherwise — with 450 phones open on Sunday, that is what keeps the
-	 * server's load low (docs/PLAN_DIA_D.md §3). The email covers "one team left".
+	 * server's load low. The email covers "one team left".
 	 */
 	function nextLook(): number {
 		const turns = [view?.turn, ...(view?.extra ?? [])];

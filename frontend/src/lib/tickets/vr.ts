@@ -12,9 +12,8 @@
 /** Headsets that run at once. The schema caps a seat number at this too. */
 export const VR_SEATS = 16;
 
-// Day-D values (docs/PLAN_DIA_D.md). TODO(dia-D): change them in
-// docs/DATOS_DIA_D.md first; they must match the vr* constants in
-// backend/extensions/tickets_rules.go.
+// The day's values, also in backend/extensions/tickets_rules.go;
+// schedule_sync_test.go fails when the two disagree.
 export const VR_SLOT_MINUTES = 15;
 /** When the VR runs. The first slot must not open before the `vr` mission. */
 export const VR_WINDOW = {

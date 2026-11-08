@@ -18,9 +18,9 @@
 
 import type { Manual } from './vr';
 
-// Day-D values (docs/PLAN_DIA_D_V2.md): 5 min to present and 1 to change over.
-// TODO(dia-D): change them in docs/DATOS_DIA_D.md first; they must match the
-// pitch* constants in backend/extensions/tickets_rules.go.
+// 5 min to present and 1 to change over, from 14:00. Also in
+// backend/extensions/tickets_rules.go; schedule_sync_test.go fails when the two
+// disagree.
 export const PITCH_MINUTES_PER_TEAM = 6;
 export const PITCH_START = '2026-11-15T14:00:00+01:00';
 
@@ -64,7 +64,7 @@ export type Exclusion = {
 };
 
 /* ------------------------------------------------------------------ */
-/*  Second turns (docs/PLAN_DIA_D_V2.md §3.3)                          */
+/*  Second turns                                                       */
 /* ------------------------------------------------------------------ */
 
 /**

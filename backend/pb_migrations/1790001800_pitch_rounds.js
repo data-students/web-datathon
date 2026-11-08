@@ -1,7 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Sunday's side challenge rounds (docs/DB_CHANGES_PROPUESTOS.md, "Cambios día
-// D V2"; approved 2026-10-23). Until now the ticket's answers and the second
+// Sunday's side challenge rounds (PITCH_ROUNDS_ENABLED). Until now the ticket's answers and the second
 // turns lived in ticket_settings rows, which anybody signed in can read; these
 // are staff-only.
 //

@@ -1304,7 +1304,7 @@ func pitchOverrideRoute(re *core.RequestEvent) error {
 		}
 		if body.Action == "add" {
 			// A team left out of the draw, put in by hand at the end of a jury
-			// before the order is out (docs/PLAN_DIA_D_V2.md §3.1).
+			// before the order is out.
 			switch {
 			case current.Published:
 				refusal = "published"

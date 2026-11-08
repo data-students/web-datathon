@@ -53,6 +53,8 @@ func registerTickets(app *pocketbase.PocketBase) {
 			e.Router.POST("/api/tickets/vr/queue", vrQueueSet).Bind(staff)
 			e.Router.POST("/api/tickets/vr/slots/generate", vrGenerate).Bind(staff)
 			e.Router.POST("/api/tickets/vr/override", vrOverrideRoute).Bind(staff)
+			e.Router.GET("/api/tickets/vr/scores", vrScoreBoard).Bind(staff)
+			e.Router.POST("/api/tickets/vr/scores", vrScoreChange).Bind(staff)
 		}
 
 		if pitch {

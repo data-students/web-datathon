@@ -17,6 +17,7 @@ import type {
 	VrChooseResult,
 	VrOpenSlots,
 	VrRequestResult,
+	VrScoreBoard,
 	VrSlotSummary,
 	VrView
 } from './contract';
@@ -92,8 +93,8 @@ export const liveAdminSource: TicketsAdminSource = {
 		await call('/api/tickets/pitch/registration/switch', 'POST', { manual, reason });
 	},
 	audit: () => call<AuditEntry[]>('/api/tickets/audit'),
-	// No collections to keep scores in yet (docs/DB_CHANGES_PROPUESTOS.md,
-	// "Cambios A2"): the screen says so instead of calling a missing route.
-	vrScoreBoard: () => Promise.reject(new TicketsError('scores-unavailable')),
-	vrScoreChange: () => Promise.reject(new TicketsError('scores-unavailable'))
+	vrScoreBoard: () => call<VrScoreBoard>('/api/tickets/vr/scores'),
+	vrScoreChange: async (change) => {
+		await call('/api/tickets/vr/scores', 'POST', change);
+	}
 };

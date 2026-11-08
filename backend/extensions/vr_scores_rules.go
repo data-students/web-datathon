@@ -8,9 +8,8 @@ import (
 // Mirrors frontend/src/lib/tickets/vrScores.ts, whose header has the rules in
 // full; vr_scores_rules_test.go repeats its cases.
 //
-// Only the rules are here. Storing scores needs the collections proposed in
-// docs/DB_CHANGES_PROPUESTOS.md ("Cambios A2"), not created yet, so nothing
-// registers an endpoint for them.
+// Only the rules are here; tickets_vr_scores.go stores the scores and applies
+// them to every change.
 
 const (
 	vrGameRound    = "round"
