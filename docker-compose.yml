@@ -48,6 +48,16 @@ services:
       - OAUTH_GITHUB_CLIENT_ID=${OAUTH_GITHUB_CLIENT_ID:-}
       - OAUTH_GITHUB_CLIENT_SECRET=${OAUTH_GITHUB_CLIENT_SECRET:-}
 
+      # Data Missions reminders. Off unless set; see .env.example.
+      - MISSIONS_NOTIFY_ENABLED=${MISSIONS_NOTIFY_ENABLED:-false}
+      - MISSIONS_NOTIFY_DRY_RUN=${MISSIONS_NOTIFY_DRY_RUN:-false}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+
+      # Tickets (VR turns, presentations). Off unless set; see .env.example.
+      - TICKETS_ENABLED=${TICKETS_ENABLED:-false}
+      - TICKETS_NOTIFY_ENABLED=${TICKETS_NOTIFY_ENABLED:-false}
+      - TICKETS_NOTIFY_DRY_RUN=${TICKETS_NOTIFY_DRY_RUN:-false}
+
       # Development only: opens password login for participants and seeds two
       # test accounts. Must stay off in production.
       - PB_DEV_SEED=${PB_DEV_SEED:-false}

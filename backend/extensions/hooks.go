@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -31,6 +32,8 @@ func Register(app *pocketbase.PocketBase) {
 	registerRealtimeKeepalive(app)
 	registerDispatchAPI(app)
 	RegisterAPIRoutes(app)
+	registerMissions(app)
+	registerTickets(app)
 }
 
 func registerUserHooks(app *pocketbase.PocketBase) {
@@ -299,6 +302,14 @@ func registerTeamHooks(app *pocketbase.PocketBase) {
 func checkTeamEdit(e *core.RecordRequestEvent, original *core.Record) error {
 	if isStaff(e) {
 		return nil
+	}
+
+	// With tickets on, the challenge has a deadline and, once chosen, is fixed
+	// (tickets_challenge.go): only staff change it, the leader included.
+	if ticketsEnabled() && e.Record.GetString("challenge") != original.GetString("challenge") &&
+		(!challengePickOpen(e.App, time.Now()) ||
+			challengeLocked(original.GetString("challenge"), e.Record.GetString("challenge"))) {
+		return apis.NewForbiddenError("The challenge can no longer be changed", nil)
 	}
 
 	for _, field := range []string{"leader", "code"} {

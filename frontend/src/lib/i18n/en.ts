@@ -265,6 +265,8 @@ export const en: Dictionary = {
 			profile: 'Profile',
 			team: 'Team',
 			qr: 'QR',
+			missions: 'Data Missions',
+			locked: (label: string) => `${label} (locked)`,
 			/** Names the menu behind the name chip, for a screen reader. */
 			accountMenu: 'Your account',
 			openMenu: 'Open menu',
@@ -394,7 +396,7 @@ export const en: Dictionary = {
 			create: {
 				title: 'Create a team',
 				codeLabel: 'Team code',
-				codeHelp: 'This is the code your teammates use to join.',
+				codeHelp: 'Give this code to your teammates so they can join.',
 				copy: 'Copy code',
 				copied: 'Code copied',
 				nameLabel: 'Team name',
@@ -452,11 +454,7 @@ export const en: Dictionary = {
 		qr: {
 			title: 'QR',
 			personal: 'Personal QR',
-			body: 'Our team will ask for this code at the door.',
-			generate: 'Generate the QR',
-			regenerate: 'Generate a new one',
-			expiresIn: (minutes: number) => `Expires in ${minutes} min`,
-			expired: 'This code has expired',
+			body: 'Show it at the door, at every activity and at the final presentation.',
 			alt: 'Personal QR code for entry control'
 		},
 
@@ -594,7 +592,7 @@ export const en: Dictionary = {
 
 		login: {
 			title: 'Sign up!',
-			lead: 'Use whichever platform suits you. No new password: we only use your email address to get in touch.',
+			lead: 'Sign in with an account you already have, no new password. We only use your email to write to you.',
 			photoAlt: 'Datathon participants working on their laptops in a classroom at the FME',
 			loading: 'Loading your options...',
 			withProvider: (name: string) => `Continue with ${name}`,
@@ -632,6 +630,247 @@ export const en: Dictionary = {
 			retry: 'Try again',
 			error: 'Something went wrong',
 			required: 'Required'
+		},
+
+		missions: {
+			title: 'Data Missions',
+			locked: {
+				title: "You can't play yet",
+				titleRejected: "You don't have access",
+				intro:
+					"Data Missions is the Datathon's game: join activities over the weekend, unlock the Eixample and win prizes.",
+				draft:
+					"It's only for people with a place. Send us your application and it opens once we verify it.",
+				review: "We're reviewing your application. It opens once you're verified.",
+				rejected: "It's only for people with a place at this edition."
+			},
+			mockNotice: "Test data: this progress is made up and isn't saved anywhere.",
+			reminders: {
+				label: 'Email me 5 minutes before each activity',
+				hint: "Only for the ones you haven't done yet. You can turn it off any time.",
+				failed: "Couldn't save that. Try again."
+			},
+			progress: {
+				title: 'Your progress',
+				count: (done: number, total: number) => `${done} of ${total} done`,
+				levels: 'Levels',
+				reached: 'reached',
+				current: 'your level',
+				nextTier: (left: number, tier: string) => `${left} more to become ${tier}`,
+				prizeRule:
+					'One prize, the one for your level. Collect it at the end, at the prize stand, with your QR.',
+				prizeClaimed: (tier: string) => `You have your prize: ${tier}.`
+			},
+			talkNotice: 'To collect the prizes you have to go to at least one of the three talks.',
+			mapTitle: 'Unlock the Eixample',
+			slogan: {
+				lead: 'Win prizes by joining the activities!',
+				steps: 'Scan · Join · Unlock · Win.'
+			},
+			map: 'Eixample missions map',
+			tileLabel: (code: string, name: string, state: string) =>
+				`Mission ${code}: ${name}, ${state}`,
+			listTitle: 'All missions',
+			detail: {
+				kicker: (code: string) => `Mission ${code}`,
+				what: 'What to do',
+				done: 'Done! It counts towards your level.',
+				open: "It's open. Show your QR to the organisers.",
+				scheduled: (day: string, time: string) => `Opens ${day} at ${time}.`,
+				inactive: "It's paused right now. Check back later.",
+				qr: 'Open my QR'
+			},
+			items: {
+				checkin: {
+					name: 'Check-in',
+					short: 'Check-in',
+					desc: 'Check in when you arrive at the faculty and pick up your badge.'
+				},
+				github: {
+					name: 'GitHub 101',
+					short: 'GitHub',
+					desc: "Hands-on Git and GitHub workshop to get your team's version control in shape."
+				},
+				xerrada1: {
+					name: 'Talk 1',
+					short: 'Talk 1',
+					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.'
+				},
+				xerrada2: {
+					name: 'Talk 2',
+					short: 'Talk 2',
+					desc: 'A talk on machine learning and generative models.'
+				},
+				xerrada3: {
+					name: 'Talk 3',
+					short: 'Talk 3',
+					desc: 'The third talk. Its topic is coming soon.'
+				},
+				vr: {
+					name: 'VR Experience',
+					short: 'VR',
+					desc: 'Try the virtual reality headsets in the interactive area.'
+				},
+				wikirace: {
+					name: 'Wikirace',
+					short: 'Wikirace',
+					desc: 'Get from one Wikipedia article to another in as few clicks as you can.'
+				},
+				snack: {
+					name: 'Midnight snack',
+					short: 'Snack',
+					desc: 'Recharge with the midnight snack in the dining area.'
+				},
+				karaoke: {
+					name: 'Karaoke',
+					short: 'Karaoke',
+					desc: 'Sing solo or with your team and switch off for a while.'
+				},
+				presentacions: {
+					name: 'Final presentation',
+					short: 'Pitch',
+					desc: "Present your team's project to the jury. When it's your turn, show your QR to the organisers."
+				},
+				ceremonia: {
+					name: 'Closing ceremony',
+					short: 'Ceremony',
+					desc: 'The winning teams are announced and the Datathon prizes handed out.'
+				}
+			},
+			bonus: 'Bonus',
+			status: {
+				done: 'Done',
+				open: 'Open',
+				scheduled: 'Scheduled',
+				inactive: 'Paused'
+			},
+			tiers: {
+				explorer: 'Data Explorer',
+				runner: 'Data Runner',
+				master: 'Data Master'
+			},
+			tiersShort: {
+				explorer: 'Explorer',
+				runner: 'Runner',
+				master: 'Master'
+			}
+		},
+		tickets: {
+			vr: {
+				heading: 'Your turn',
+				open: "It's started: you go in during your slot.",
+				intro:
+					'There are 16 places per slot. Pick your time: going with friends? Agree on one and all pick it.',
+				once: 'One turn per person. You can change your time until your slot starts.',
+				request: 'Give me the first free one',
+				slot: (day: string, from: string, to: string) => `${day}, ${from} to ${to}`,
+				window: (from: string, until: string) => `Come to the VR between ${from} and ${until}.`,
+				prizes: 'This only applies to the VR: it counts towards your level like any other mission.',
+				inMinutes: (n: number) => (n <= 1 ? 'Starts in a minute.' : `Starts in ${n} minutes.`),
+				inHours: (h: number, min: number) => `Starts in ${h} h ${min} min.`,
+				now: "It's your turn. Show your QR at the VR entrance.",
+				missed: 'You missed your slot. Talk to the organisers.',
+				cancelled: 'Your turn was cancelled. If that looks wrong, talk to the organisers.',
+				used: 'Turn done.',
+				full: 'No free slots left. Talk to the organisers.',
+				closed: "Turns can't be requested right now.",
+				locked: "You've already done the VR: no turn needed.",
+				hours: 'Pick a time',
+				change: 'Change time',
+				free: (n: number) => (n === 0 ? 'Full' : n === 1 ? '1 place left' : `${n} places left`),
+				yours: 'Yours',
+				noHours: 'No slots left to pick.',
+				moved: 'Done! Your time has changed.',
+				taken: 'Someone took the last place just before you. Pick another time.',
+				unavailable: "That slot can't be picked any more. Pick another.",
+				fixed: "Your turn can't be changed any more. Talk to the organisers.",
+				mock: 'Test data: this turn is made up and not saved anywhere.'
+			},
+			pitch: {
+				title: 'Final presentation',
+				everyone:
+					'Everyone who presents shows their own QR to the jury: that is how mission 10 counts for you.',
+				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
+				noTurn:
+					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",
+				jury: (label: string, room: string) => (room ? `${label} · ${room}` : label),
+				planned: 'Planned time',
+				expected: 'Now expected at',
+				onTime: "You're on time.",
+				late: (min: number) => `Running about ${min} minutes late.`,
+				ahead: (n: number) => `${n} teams to go before you.`,
+				one: 'Only 1 team to go before you: head to the room.',
+				now: "You're up!",
+				show: 'Show the jury your QR codes, one each.',
+				done: 'You have presented. Well done!',
+				unconfirmed:
+					'Awaiting confirmation: your turn has started, but nobody in the team has had their QR scanned yet.',
+				meScanned: "Done: you're down as having presented.",
+				meMissing:
+					"You're not down as having presented yet. If you have, show your QR to the jury.",
+				skipped: 'The jury skipped your turn. Talk to the organisers.',
+				qr: 'Open my QR',
+				mock: 'Test data: this schedule is made up and not saved anywhere.',
+				extra: {
+					side: 'Side challenge round',
+					promoted: 'Extra turn: the AED jury moved you up',
+					lead: 'You present again, in this other room.'
+				},
+				challenge: {
+					heading: 'Your challenge',
+					intro:
+						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose it, and once chosen it doesn't change.",
+					until: (when: string) => `You have until ${when}.`,
+					choose: 'Choose',
+					closedNow: 'It has just closed. Talk to the organisers.',
+					locked: 'Someone in your team has already chosen it. Now you can see which one.',
+					noneClosed:
+						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
+				},
+				registration: {
+					heading: 'Sign up to present',
+					intro:
+						"If you want to present, sign the team up: teams that don't sign up don't present. Anyone in the team can do it.",
+					opens: (when: string) => `Opens ${when}.`,
+					until: (when: string) => `You have until ${when}.`,
+					register: 'Sign the team up',
+					withdraw: 'Withdraw',
+					registered: (who: string) => (who ? `Team signed up by ${who}.` : 'Team signed up.'),
+					closedIn: 'Sign-up is closed. The presentation order will appear here.',
+					closedOut:
+						"Sign-up is closed and you didn't sign up: you won't present. If that's wrong, talk to the organisers.",
+					noChallenge: 'You need a challenge first.',
+					challenge: 'Challenge',
+					challengeFixed:
+						"It can't be changed any more. If it isn't yours, talk to the organisers.",
+					closedNow: "It has just closed: it can't be changed.",
+					ticket: {
+						heading: 'Presentation ticket',
+						intro:
+							"Ask for your ticket to present: teams without one don't present. Anyone in the team can ask for it and change it until it closes.",
+						side: 'Side challenge',
+						sideHint: 'Optional. One at most.',
+						sideNone: 'None',
+						sponsor:
+							"Do you think the sponsors' jury should see your presentation? If so, tick it. The AED jury will see you anyway and, if they find it very good, can move you up.",
+						sponsorYes: "Yes, we'd like that",
+						sponsorNo: 'Not for now',
+						sponsorLabel: "Sponsors' jury",
+						request: 'Ask for the ticket',
+						save: 'Save changes',
+						withdraw: 'Withdraw the ticket',
+						saved: 'Saved.',
+						registered: (who: string) =>
+							who ? `Ticket asked for by ${who}.` : 'Ticket asked for.',
+						changed:
+							'Someone in your team has just changed it. You now see what is there: check it and try again.',
+						unknownSide: 'That side challenge no longer exists. Pick another option.',
+						closedIn: 'Tickets are closed. The presentation order will appear here.',
+						closedOut:
+							"Tickets are closed and you didn't ask for one: you won't present. If that's wrong, talk to the organisers."
+					}
+				}
+			}
 		}
 	},
 	statsSheet: {

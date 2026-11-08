@@ -62,10 +62,15 @@ var emailTemplates = map[string]*template.Template{
 	"reminder":              parseEmail("reminder.html"),
 	"draft_reminder":        parseEmail("draft_reminder.html"),
 	"team_member_left":      parseEmail("team_member_left.html"),
+	"mission_reminder":      parseEmail("mission_reminder.html"),
+	"pitch_turn":            parseEmail("pitch_turn.html"),
 }
 
+// Every message is parsed with the shared blocks too, so any of them can say
+// `{{template "talkNotice"}}` without its own copy of the words.
 func parseEmail(file string) *template.Template {
-	return template.Must(template.ParseFS(templatesFS, "templates/layout.html", "templates/"+file))
+	return template.Must(template.ParseFS(templatesFS,
+		"templates/layout.html", "templates/talk_notice.html", "templates/"+file))
 }
 
 // renderEmail draws one message. It is free of the app so the tests can reach
