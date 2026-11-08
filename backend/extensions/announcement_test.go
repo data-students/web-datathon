@@ -75,7 +75,7 @@ func TestRunJobStopsWhenTheHostAsksToWait(t *testing.T) {
 		t.Fatal("the send slot is taken")
 	}
 	var tried []string
-	runJob(nil, []string{"a", "b", "c", "d", "e"}, 0, func(_ core.App, id string) (bool, error) {
+	runJob(nil, []string{"a", "b", "c", "d", "e"}, func(_ core.App, id string) (bool, error) {
 		tried = append(tried, id)
 		if id == "b" {
 			return false, errors.New("454 4.7.0 Too many login attempts")
