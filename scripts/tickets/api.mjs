@@ -232,7 +232,7 @@ check('save juries', r.json?.ok === true, j(r));
 r = await call('POST', '/api/tickets/pitch/generate', { startAt: iso(Date.now() - 5 * 60_000), minutesPerTeam: 8 }, staff);
 check('draw: 11 teams placed, the one with nobody checked in left out',
 	r.json?.rows?.length === 11 && r.json.excluded?.[0]?.reason === 'no-checked-in', j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
-// The draft (docs/PLAN_DIA_D_V2.md §4): every draw is numbered, a seed replays
+// The draft : every draw is numbered, a seed replays
 // it, and a screen still showing an older draft is refused.
 const d1 = r.json.draft;
 const order = (x) => x.json?.rows?.map((row) => `${row.jury}/${row.position}/${row.team}`).join(',');

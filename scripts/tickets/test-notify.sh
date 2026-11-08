@@ -36,12 +36,12 @@ cleanup() {
 trap cleanup EXIT
 
 clean_env=(env -u SMTP_HOST -u SMTP_PORT -u SMTP_USERNAME -u SMTP_PASSWORD
-	-u TICKETS_ENABLED -u TICKETS_NOTIFY_ENABLED -u TICKETS_NOTIFY_DRY_RUN
-	-u MISSIONS_NOTIFY_ENABLED -u ADMIN_EMAILS -u PB_DEV_SEED JWT_SECRET=prueba-local)
+	-u VR_ENABLED -u PITCH_ENABLED -u PITCH_NOTIFY_ENABLED -u PITCH_NOTIFY_DRY_RUN
+	-u MISSIONS_NOTIFY_ENABLED -u ADMIN_EMAILS -u PB_DEV_SEED JWT_SECRET=prueba-local SMTP_SEND_INTERVAL_SECONDS=0)
 
 serve() {
 	# SMTP points at the local sink and nowhere else.
-	"${clean_env[@]}" SMTP_HOST=127.0.0.1 SMTP_PORT="$SMTP_PORT_SINK" TICKETS_ENABLED=true "$@" \
+	"${clean_env[@]}" SMTP_HOST=127.0.0.1 SMTP_PORT="$SMTP_PORT_SINK" VR_ENABLED=true PITCH_ENABLED=true "$@" \
 		"$WORK/pb" serve --http="127.0.0.1:$PORT" --dir "$WORK/pb_data" >"$WORK/server.log" 2>&1 &
 	SERVER=$!
 	for _ in $(seq 1 60); do
@@ -86,7 +86,7 @@ expect "rows with notifications off" "$(rows)" 0
 
 step "B. Dry run"
 fresh
-serve TICKETS_NOTIFY_ENABLED=true TICKETS_NOTIFY_DRY_RUN=true
+serve PITCH_NOTIFY_ENABLED=true PITCH_NOTIFY_DRY_RUN=true
 bun "$HERE/notify.mjs" setup
 bun "$HERE/notify.mjs" advance
 sleep 3
@@ -97,7 +97,7 @@ expect "people the dry run would have written to" "$(grep -c 'would email' "$WOR
 
 step "C. On, against the local sink"
 fresh
-serve TICKETS_NOTIFY_ENABLED=true
+serve PITCH_NOTIFY_ENABLED=true
 bun "$HERE/notify.mjs" setup
 sleep 3
 expect "published: one per confirmed member of the 11 teams with a turn" "$(mails)" 33
