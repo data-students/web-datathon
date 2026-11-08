@@ -416,7 +416,7 @@ export const en: Dictionary = {
 			solo: {
 				title: 'No team yet?',
 				declare: 'No problem! You can sign up on your own.',
-				help: 'We will help you form a team with other participants who are also looking for teammates.',
+				help: 'You can form a team with other participants later on, from the Team page.',
 				confirm: 'Sign up without a team'
 			},
 			mine: {
@@ -634,6 +634,31 @@ export const en: Dictionary = {
 			required: 'Required'
 		}
 	},
+	statsSheet: {
+		title: "Who's coming to the Datathon",
+		asOf: (day: string) => day,
+		figures: {
+			participants: 'Confirmed participants',
+			places: 'Universities and schools',
+			teams: 'Teams',
+			firstTimers: 'First datathon'
+		},
+		universities: 'Where they study',
+		fields: 'What they study',
+		levels: 'Level',
+		bachelorYears: "Bachelor's",
+		masterYears: "Master's & others",
+		yearName: (year: string) => `Year ${year}`,
+		genders: 'Gender',
+		others: 'Others',
+		unanswered: 'No answer',
+		fewerThan: (n: number) => `<${n}`,
+		print: 'Save as PDF',
+		back: 'Back',
+		empty: 'Nobody has a confirmed place yet.',
+		filename: (day: string) => `datathon-fme-stats-${day}`
+	},
+
 	footer: {
 		follow: 'FOLLOW US',
 		columns: { nav: 'NAVIGATION', about: 'ABOUT DATATHON', privacy: 'PRIVACY' },

@@ -453,7 +453,7 @@ export const ca = {
 			solo: {
 				title: 'Encara no tens equip?',
 				declare: "Cap problema! Pots inscriure't individualment.",
-				help: "T'ajudarem a formar un equip amb altres participants que també busquen companys.",
+				help: 'Podràs formar equip amb altres participants més endavant, des de la pàgina Equip.',
 				confirm: "Inscriure'm sense equip"
 			},
 			mine: {
@@ -709,6 +709,31 @@ export const ca = {
 			required: 'Obligatori'
 		}
 	},
+	statsSheet: {
+		title: 'Qui ve a la Datathon',
+		asOf: (day: string) => day,
+		figures: {
+			participants: 'Participants confirmats',
+			places: 'Universitats i centres',
+			teams: 'Equips',
+			firstTimers: 'Primera datathon'
+		},
+		universities: 'On estudien',
+		fields: 'Què estudien',
+		levels: 'Nivell',
+		bachelorYears: 'Grau',
+		masterYears: 'Màster i altres',
+		yearName: (year: string) => `${year}r curs`,
+		genders: 'Gènere',
+		others: 'Altres',
+		unanswered: 'Sense resposta',
+		fewerThan: (n: number) => `<${n}`,
+		print: 'Desar en PDF',
+		back: 'Tornar',
+		empty: 'Encara no hi ha ningú amb plaça confirmada.',
+		filename: (day: string) => `datathon-fme-estadistiques-${day}`
+	},
+
 	footer: {
 		follow: 'SEGUEIX-NOS',
 		columns: {

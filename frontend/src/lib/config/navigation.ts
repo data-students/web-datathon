@@ -75,5 +75,6 @@ export function canSee(item: NavItem, who: NavAudience): boolean {
 export const adminNav = [
 	{ href: '/admin/dashboard', label: 'Overview' },
 	{ href: '/admin/review', label: 'Applications' },
+	{ href: '/admin/people', label: 'People' },
 	{ href: '/admin/attendance', label: 'Scan attendance' }
 ] as const;

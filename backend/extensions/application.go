@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/mailer"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -136,7 +134,8 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 	registerSubmitAPI(app)
 	registerWaitlistAPI(app)
 	registerWithdrawAPI(app)
-	registerReminderAPI(app)
+	registerAnnouncementAPI(app, reminderAnnouncement)
+	registerAnnouncementAPI(app, draftAnnouncement)
 }
 
 // registerSubmitAPI lets a participant move their own application from DRAFT
@@ -613,10 +612,5 @@ func sendReviewEmail(app core.App, user *core.Record, decision string) error {
 		return err
 	}
 
-	return app.NewMailClient().Send(&mailer.Message{
-		From:    sender(app),
-		To:      []mail.Address{{Address: user.GetString("email")}},
-		Subject: subject,
-		HTML:    html,
-	})
+	return sendHTML(app, user.GetString("email"), subject, html)
 }

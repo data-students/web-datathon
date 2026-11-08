@@ -2,10 +2,11 @@
 	/**
 	 * Everyone who ever signed up: searchable, filterable, sortable.
 	 *
-	 * It answers the lookups that interrupt reviewing ("did we already turn her
-	 * down?", "how many from the UPC?") and hands the person over: pressing a
-	 * row opens them in the review view, with their team beside them. It shows
-	 * no record of its own, so there is one reader of an application, not two.
+	 * It answers the lookups that interrupt reviewing ("did we already turn them
+	 * down?", "how many from the UPC?"). Pressing a row hands the person to the
+	 * screen, which opens them beside the list; the list is left exactly as it
+	 * was. It shows no record of its own, so there is one reader of an
+	 * application, not two.
 	 *
 	 * The status counts are the filter: pressing one narrows the table, so the
 	 * number and the control are the same object. The degree is shown as typed,
@@ -17,7 +18,9 @@
 	import { AMBIGUOUS, nameOf, standingOf, submittedOn, type Person } from '$lib/config/review';
 	import {
 		ProfilesDegreeFieldOptions,
+		ProfilesGenderOptions,
 		ProfilesParticipationOptions,
+		ProfilesStudyLevelOptions,
 		UsersStatusOptions
 	} from '$lib/utils/pocketbase-types';
 	import { exportApplications } from '$lib/export';
@@ -25,7 +28,16 @@
 	import StatusPill from './StatusPill.svelte';
 	import VoteTally from './VoteTally.svelte';
 
-	let { people, onopen }: { people: Person[]; onopen: (userId: string) => void } = $props();
+	let {
+		people,
+		currentId = null,
+		onopen
+	}: {
+		people: Person[];
+		/** The person open beside the list, marked on their row. */
+		currentId?: string | null;
+		onopen: (userId: string) => void;
+	} = $props();
 
 	/** Every standing a person can be in, in the order an application moves. */
 	const STANDINGS = [
@@ -56,6 +68,8 @@
 	let field = $state('');
 	let university = $state('');
 	let team = $state<TeamFilter>('');
+	let level = $state('');
+	let gender = $state('');
 	let sortKey = $state<SortKey>('submitted');
 	let descending = $state(true);
 
@@ -114,6 +128,8 @@
 				(!field || person.profile?.degree_field === field) &&
 				(!university || placeOf(person) === university) &&
 				(!team || situation(person) === team) &&
+				(!level || person.profile?.study_level === level) &&
+				(!gender || person.profile?.gender === gender) &&
 				(!needle ||
 					`${nameOf(person)} ${person.user.email} ${person.profile?.degree_raw ?? ''} ${person.team?.name ?? ''}`
 						.toLowerCase()
@@ -128,7 +144,20 @@
 		});
 	});
 
-	const filtered = $derived(!!(standing || search || field || university || team));
+	/** The ids on screen, in order: what moving to the next person walks through. */
+	export const order = (): string[] => shown.map((person) => person.user.id);
+
+	const filtered = $derived(
+		!!(standing || search || field || university || team || level || gender)
+	);
+
+	let body = $state<HTMLElement | null>(null);
+
+	// Moving through people from the record keeps their row in view.
+	$effect(() => {
+		if (currentId)
+			body?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+	});
 
 	let exportError = $state('');
 
@@ -142,7 +171,7 @@
 	}
 
 	function clear() {
-		standing = search = field = university = '';
+		standing = search = field = university = level = gender = '';
 		team = '';
 	}
 
@@ -229,6 +258,24 @@
 			</select>
 		</label>
 		<label>
+			<span class="sr-only">{admin.register.levelLabel}</span>
+			<select bind:value={level} class={select}>
+				<option value="">{admin.register.anyLevel}</option>
+				{#each Object.values(ProfilesStudyLevelOptions) as option (option)}
+					<option value={option}>{locale.t.portal.form.options.study_level[option]}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
+			<span class="sr-only">{admin.register.genderLabel}</span>
+			<select bind:value={gender} class={select}>
+				<option value="">{admin.register.anyGender}</option>
+				{#each Object.values(ProfilesGenderOptions) as option (option)}
+					<option value={option}>{locale.t.portal.form.options.gender[option]}</option>
+				{/each}
+			</select>
+		</label>
+		<label>
 			<span class="sr-only">{admin.register.universityLabel}</span>
 			<select bind:value={university} class={select}>
 				<option value="">{admin.register.anyUniversity}</option>
@@ -296,11 +343,12 @@
 					</th>
 				</tr>
 			</thead>
-			<tbody>
+			<tbody bind:this={body}>
 				{#each shown as person (person.user.id)}
 					{@const profile = person.profile}
 					<tr
-						class="cursor-pointer border-b border-paper-sunk transition-colors duration-150 last:border-0 hover:bg-surface"
+						aria-current={currentId === person.user.id ? 'true' : undefined}
+						class="cursor-pointer scroll-mt-16 border-b border-paper-sunk transition-colors duration-150 last:border-0 hover:bg-surface aria-[current]:bg-teal-700/[0.08]"
 						onclick={() => onopen(person.user.id)}
 					>
 						<td class={cell}>
