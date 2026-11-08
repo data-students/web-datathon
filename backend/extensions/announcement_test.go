@@ -133,7 +133,7 @@ func TestReminderSaysWhatEachSituationNeeds(t *testing.T) {
 	cases := map[string]struct {
 		want, wantNot []string
 	}{
-		"equip complet":              {[]string{"ja és complet", "sou 4"}, []string{"discord.gg", "AB12CD"}},
+		"equip complet":              {[]string{"ja és complet", "sou 4"}, []string{"AB12CD"}},
 		"equip de 3":                 {[]string{"sou 3 amb plaça", "hi cap 1 persona més", "AB12CD", "discord.gg"}, nil},
 		"equip amb algú sense plaça": {[]string{"sou 2 amb plaça", "1 persona de l'equip encara no té"}, nil},
 		"sol en un equip":            {[]string{"només hi ets tu", "AB12CD", "discord.gg"}, nil},
@@ -150,7 +150,7 @@ func TestReminderSaysWhatEachSituationNeeds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range append(c.want, "8:30", "Vèrtex", "horari-datathon-fme.pdf", "Renuncia a la plaça") {
+			for _, want := range append(c.want, "8:30", "Vèrtex", "horari-datathon-fme.pdf", "Renuncia a la plaça", "discord.gg", "Uneix-te al nostre") {
 				if !strings.Contains(html, want) {
 					t.Errorf("missing %q", want)
 				}
