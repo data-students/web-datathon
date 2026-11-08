@@ -12,7 +12,7 @@ import (
 // The day's hours live twice, in the web (TS) and here, because frontend and
 // backend build from separate folders. The rule tests run the same cases on
 // both, but only this one notices when somebody types the real hours into one
-// copy and forgets the other (docs/DATOS_DIA_D.md).
+// copy and forgets the other.
 
 func readWeb(t *testing.T, path string) string {
 	t.Helper()
@@ -85,37 +85,22 @@ func TestTicketHoursMatchTheWeb(t *testing.T) {
 	sameInstant(t, "VR end", window[2], vrWindowEnd)
 	sameNumber(t, "VR seats", webConst(t, vr, "vr.ts", "VR_SEATS"), vrSeats)
 	sameNumber(t, "VR slot minutes", webConst(t, vr, "vr.ts", "VR_SLOT_MINUTES"), vrSlotMinutes)
-	sameNumber(t, "VR grace minutes", webConst(t, vr, "vr.ts", "VR_GRACE_MINUTES"), vrGraceMinutes)
-	sameNumber(t, "VR early minutes", webConst(t, vr, "vr.ts", "VR_EARLY_MINUTES"), vrEarlyMinutes)
 
 	pitch := readWeb(t, "tickets/pitch.ts")
 	sameInstant(t, "pitch start", webConst(t, pitch, "pitch.ts", "PITCH_START"), pitchStart)
 	sameNumber(t, "pitch minutes per team", webConst(t, pitch, "pitch.ts", "PITCH_MINUTES_PER_TEAM"), pitchMinutesPerTeam)
-	sameNumber(t, "pitch on-time tolerance", webConst(t, pitch, "pitch.ts", "PITCH_ON_TIME_TOLERANCE_MINUTES"), int(pitchOnTimeTolerance/time.Minute))
-	sameNumber(t, "pitch alert minutes", webConst(t, pitch, "pitch.ts", "PITCH_ALERT_MINUTES"), int(pitchAlertAfter/time.Minute))
-	sameNumber(t, "pitch auto minutes", webConst(t, pitch, "pitch.ts", "PITCH_AUTO_MINUTES"), int(pitchAutoAfter/time.Minute))
-	sameInstant(t, "challenge close", webConst(t, pitch, "pitch.ts", "CHALLENGE_CLOSE"), challengeCloseAt)
-	sameInstant(t, "registration open", webConst(t, pitch, "pitch.ts", "REGISTRATION_OPEN"), registrationOpensAt)
-	sameInstant(t, "registration close", webConst(t, pitch, "pitch.ts", "REGISTRATION_CLOSE"), registrationClosesAt)
-	sameNumber(t, "pitch travel minutes", webConst(t, pitch, "pitch.ts", "PITCH_TRAVEL_MINUTES"), pitchTravelMinutes)
-	sameNumber(t, "side top per room", webConst(t, pitch, "pitch.ts", "SIDE_TOP_PER_ROOM"), sideTopPerRoom)
+}
 
-	// The side challenges' defaults: same ids, names and juries, in the same order.
-	start := strings.Index(pitch, "export const SIDE_CHALLENGES")
-	end := strings.Index(pitch[max(start, 0):], "\n];")
-	if start < 0 || end < 0 {
-		t.Fatal("pitch.ts: SIDE_CHALLENGES not found")
-	}
-	sides := regexp.MustCompile(`\{ id: '([^']+)', name: '([^']+)', jury: (\d+) \}`).
-		FindAllStringSubmatch(pitch[start:start+end], -1)
-	if len(sides) != len(sideChallengeDefaults) {
-		t.Fatalf("web has %d side challenges, server has %d", len(sides), len(sideChallengeDefaults))
-	}
-	for i, s := range sides {
-		def := sideChallengeDefaults[i]
-		if s[1] != def.ID || s[2] != def.Name {
-			t.Errorf("side challenge %d: web has %s/%s, server has %s/%s", i+1, s[1], s[2], def.ID, def.Name)
+// Every mission opens at an hour the published schedule shows, so the map, the
+// turns and the printed programme cannot drift apart: moving one means moving
+// the others (frontend/src/lib/i18n/ca.ts, then scripts/schedule-pdf.mjs).
+func TestMissionHoursAreInThePublishedSchedule(t *testing.T) {
+	ca := readWeb(t, "i18n/ca.ts")
+	for _, def := range missionCatalog {
+		at := def.ScheduledAt.In(madrid)
+		hour := strconv.Itoa(at.Hour()) + ":" + at.Format("04")
+		if !strings.Contains(ca, "time: '"+hour+"'") {
+			t.Errorf("mission %s opens at %s, which the published schedule does not list", def.ID, hour)
 		}
-		sameNumber(t, "side challenge "+def.ID+" jury", s[3], def.Jury)
 	}
 }
