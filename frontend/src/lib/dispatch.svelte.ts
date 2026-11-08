@@ -26,6 +26,8 @@ export interface DispatchJob {
 	/** Not sent: could not be saved, or voted out of the pile meanwhile. */
 	failed: number;
 	running: boolean;
+	/** The mail provider asked to wait, so the send stopped early. */
+	held?: boolean;
 	started: string;
 	finished?: string;
 }

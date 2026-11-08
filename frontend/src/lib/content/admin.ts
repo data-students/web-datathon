@@ -344,6 +344,8 @@ export const admin = {
 				n === 1
 					? '1 was not sent. Send the pile again to retry.'
 					: `${n} were not sent. Send the pile again to retry.`,
+			held: (n: number) =>
+				`The mail provider asked us to slow down, so sending stopped. ${n} still to go: wait half an hour, then send again.`,
 			keepWorking: 'You can keep working; this carries on in the background.',
 			dismiss: 'Dismiss'
 		},

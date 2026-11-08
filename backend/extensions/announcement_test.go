@@ -2,21 +2,29 @@ package extensions
 
 import (
 	"errors"
+	"fmt"
+	"net/textproto"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pocketbase/pocketbase/core"
 )
 
-// A mail host going down mid-list must leave those people to be sent to again.
+// A mail host going down mid-list must leave those people to be sent to again,
+// and one that asks to be left alone must stop the list.
 func TestSendStamped(t *testing.T) {
+	throttled := errors.New(`454 "4.7.0 Too many login attempts, please try again later."`)
 	cases := map[string]struct {
-		stampErr, sendErr error
-		wantSent          bool
-		wantCalls         []string
+		stampErr, sendErr  error
+		wantSent, wantStop bool
+		wantCalls          []string
 	}{
 		"delivered": {wantSent: true, wantCalls: []string{"stamp", "send"}},
-		"send fails, the stamp comes back": {sendErr: errors.New("smtp down"),
+		"send fails, the stamp comes back": {sendErr: errors.New("550 no such user"),
+			wantCalls: []string{"stamp", "send", "unstamp"}},
+		"host asks to wait, the stamp comes back and the list stops": {sendErr: throttled, wantStop: true,
 			wantCalls: []string{"stamp", "send", "unstamp"}},
 		"could not stamp, nothing goes out": {stampErr: errors.New("db"), wantCalls: []string{"stamp"}},
 	}
@@ -26,14 +34,60 @@ func TestSendStamped(t *testing.T) {
 			record := func(call string, err error) func() error {
 				return func() error { calls = append(calls, call); return err }
 			}
-			sent := sendStamped("id", record("stamp", c.stampErr), record("unstamp", nil), record("send", c.sendErr))
+			sent, err := sendStamped("id", record("stamp", c.stampErr), record("unstamp", nil), record("send", c.sendErr))
 			if sent != c.wantSent {
 				t.Errorf("sent = %v, want %v", sent, c.wantSent)
+			}
+			if (err != nil) != c.wantStop {
+				t.Errorf("stop = %v, want %v", err != nil, c.wantStop)
 			}
 			if !reflect.DeepEqual(calls, c.wantCalls) {
 				t.Errorf("calls = %v, want %v", calls, c.wantCalls)
 			}
 		})
+	}
+}
+
+func TestHoldOff(t *testing.T) {
+	cases := map[string]struct {
+		err  error
+		want bool
+	}{
+		"gmail login burst":  {errors.New(`454 "4.7.0 Too many login attempts, please try again later."`), true},
+		"smtp reply 421":     {&textproto.Error{Code: 421, Msg: "try again later"}, true},
+		"wrapped reply":      {fmt.Errorf("send: %w", &textproto.Error{Code: 451, Msg: "busy"}), true},
+		"no answer":          {fmt.Errorf("%w within 30s", errNoAnswer), true},
+		"bad address":        {&textproto.Error{Code: 550, Msg: "no such user"}, false},
+		"permanent as text":  {errors.New("550 5.1.1 no such user"), false},
+		"nothing went wrong": {nil, false},
+	}
+	for name, c := range cases {
+		if got := holdOff(c.err); got != c.want {
+			t.Errorf("%s: holdOff = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// Once the host asks to wait, nobody else on the list is tried, and all of them
+// count as not sent.
+func TestRunJobStopsWhenTheHostAsksToWait(t *testing.T) {
+	if !startJob("TEST", 5) {
+		t.Fatal("the send slot is taken")
+	}
+	var tried []string
+	runJob(nil, []string{"a", "b", "c", "d", "e"}, 0, func(_ core.App, id string) (bool, error) {
+		tried = append(tried, id)
+		if id == "b" {
+			return false, errors.New("454 4.7.0 Too many login attempts")
+		}
+		return true, nil
+	})
+	job := dispatchSnapshot()
+	if !reflect.DeepEqual(tried, []string{"a", "b"}) {
+		t.Errorf("tried %v, want only a and b", tried)
+	}
+	if job.Sent != 1 || job.Failed != 4 || !job.Held || job.Running {
+		t.Errorf("job = %+v, want 1 sent, 4 not sent, held, finished", job)
 	}
 }
 

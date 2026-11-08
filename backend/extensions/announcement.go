@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
@@ -84,7 +85,7 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 			for i, user := range users {
 				ids[i] = user.Id
 			}
-			go runJob(re.App, ids, a.deliver)
+			go runJob(re.App, ids, sendInterval(), a.deliver)
 
 			return re.JSON(http.StatusAccepted, dispatchSnapshot())
 		}).Bind(apis.RequireAuth("admins"))
@@ -93,9 +94,15 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 		e.Router.POST(route+"/preview", func(re *core.RequestEvent) error {
 			to := re.Auth.GetString("email")
 			previews := a.Previews(re.App)
-			for _, preview := range previews {
+			for i, preview := range previews {
+				if i > 0 {
+					time.Sleep(sendInterval())
+				}
 				subject := "[Prova: " + preview.Variant + "] " + preview.Subject
 				if err := sendHTML(re.App, to, subject, preview.HTML); err != nil {
+					if holdOff(err) {
+						return re.Error(http.StatusServiceUnavailable, "The mail host asked us to wait; try again later", nil)
+					}
 					return re.InternalServerError("Could not send the preview", err)
 				}
 			}
@@ -122,16 +129,17 @@ func (a announcement) counts(app core.App) (pending, sent int, err error) {
 	return pending, sent, nil
 }
 
-// deliver mails one person, if they are still who it is for and have not had it.
-func (a announcement) deliver(app core.App, id string) bool {
+// deliver mails one person, if they are still who it is for and have not had
+// it. The error is the mail host asking to be left alone.
+func (a announcement) deliver(app core.App, id string) (bool, error) {
 	user, err := app.FindRecordById("users", id)
 	if err != nil {
 		log.Println("Could not read", id, "for", a.Route+":", err)
-		return false
+		return false, nil
 	}
 	// Moved on, or was reached by an earlier send, since this one started.
 	if user.GetString("status") != a.Status || !user.GetDateTime(a.Stamp).IsZero() {
-		return false
+		return false, nil
 	}
 	return sendStamped(id,
 		func() error {
@@ -147,18 +155,22 @@ func (a announcement) deliver(app core.App, id string) bool {
 
 // sendStamped sends one message, stamped first so that a crash mid-send cannot
 // mail somebody twice. A send that fails takes the stamp back and counts as not
-// sent, so pressing send again reaches them.
-func sendStamped(id string, stamp, unstamp, send func() error) bool {
+// sent, so pressing send again reaches them. The error is returned only when the
+// mail host asked to be left alone, which stops the list.
+func sendStamped(id string, stamp, unstamp, send func() error) (bool, error) {
 	if err := stamp(); err != nil {
 		log.Println("Could not stamp", id, err)
-		return false
+		return false, nil
 	}
 	if err := send(); err != nil {
 		log.Println("Failed to send to", id, err)
 		if err := unstamp(); err != nil {
 			log.Println("Could not take the stamp back from", id, err)
 		}
-		return false
+		if holdOff(err) {
+			return false, err
+		}
+		return false, nil
 	}
-	return true
+	return true, nil
 }
