@@ -2,10 +2,13 @@ package extensions
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"net/mail"
+	"net/textproto"
+	"regexp"
 	"strings"
 	"time"
 
@@ -116,10 +119,40 @@ func sendHTML(app core.App, to, subject, html string) error {
 	})
 }
 
-const defaultSendTimeoutSeconds = 30
+const (
+	defaultSendTimeoutSeconds  = 30
+	defaultSendIntervalSeconds = 5
+)
 
 func sendTimeout() time.Duration {
 	return time.Duration(envInt("SMTP_SEND_TIMEOUT_SECONDS", defaultSendTimeoutSeconds)) * time.Second
+}
+
+// sendInterval is the pause between two messages of a list. Every message is a
+// fresh SMTP connection and a fresh login, and Gmail answers a burst of logins
+// with "454 4.7.0 Too many login attempts" and then refuses every one after it.
+func sendInterval() time.Duration {
+	return time.Duration(envInt("SMTP_SEND_INTERVAL_SECONDS", defaultSendIntervalSeconds)) * time.Second
+}
+
+// errNoAnswer is a mail host that did not answer in time.
+var errNoAnswer = errors.New("the mail host did not answer")
+
+// temporaryReply is an SMTP reply in the 4xx range, as the client words it.
+var temporaryReply = regexp.MustCompile(`^4\d\d\b`)
+
+// holdOff reports whether the mail host asked to be left alone for a while: a
+// 4xx reply, or silence. Carrying on down a list after one only burns through it,
+// since every later message is refused the same way.
+func holdOff(err error) bool {
+	if err == nil {
+		return false
+	}
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return reply.Code >= 400 && reply.Code < 500
+	}
+	return errors.Is(err, errNoAnswer) || temporaryReply.MatchString(err.Error())
 }
 
 // postWithin gives up waiting on a mail host that has stopped answering.
@@ -137,7 +170,7 @@ func postWithin(timeout time.Duration, post func() error) error {
 	case err := <-done:
 		return err
 	case <-time.After(timeout):
-		return fmt.Errorf("the mail host did not answer within %s", timeout)
+		return fmt.Errorf("%w within %s", errNoAnswer, timeout)
 	}
 }
 

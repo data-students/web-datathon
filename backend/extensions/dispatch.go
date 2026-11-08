@@ -32,11 +32,14 @@ import (
 
 // dispatchJob is one pile being sent, as the staff screens see it.
 type dispatchJob struct {
-	Pile     string    `json:"pile"`
-	Total    int       `json:"total"`
-	Sent     int       `json:"sent"`
-	Failed   int       `json:"failed"`
-	Running  bool      `json:"running"`
+	Pile    string `json:"pile"`
+	Total   int    `json:"total"`
+	Sent    int    `json:"sent"`
+	Failed  int    `json:"failed"`
+	Running bool   `json:"running"`
+	// The mail host asked to be left alone, so the send stopped; whoever it had
+	// not reached is counted in Failed and goes on the next press.
+	Held     bool      `json:"held"`
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitzero"`
 }
@@ -94,7 +97,7 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 			}
 			// The app, not the request: the request is over long before the
 			// pile is.
-			go runJob(re.App, ids, func(app core.App, id string) bool {
+			go runJob(re.App, ids, sendInterval(), func(app core.App, id string) (bool, error) {
 				return sendOne(app, id, body.Pile, outcome)
 			})
 
@@ -120,7 +123,11 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 			if !ok {
 				return re.BadRequestError("Only an accepted or declined application can be sent", nil)
 			}
-			if !sendOne(re.App, id, pile, outcome) {
+			sent, err := sendOne(re.App, id, pile, outcome)
+			if holdOff(err) {
+				return re.Error(http.StatusServiceUnavailable, "The mail host asked us to wait; try again later", nil)
+			}
+			if !sent {
 				return re.InternalServerError("Could not send the decision", nil)
 			}
 			return re.JSON(http.StatusOK, map[string]string{"id": id, "status": outcome})
@@ -148,12 +155,16 @@ func startJob(pile string, total int) bool {
 	return true
 }
 
-// runJob sends to each person in turn, counting what went and what did not.
-// For a decision, every person is read again before sending (sendOne): votes
-// stay open while the pile goes out, and somebody whose vote moved them out
-// of it in the meantime is left where they now are rather than sent the wrong
-// decision.
-func runJob(app core.App, ids []string, send func(app core.App, id string) bool) {
+// runJob sends to each person in turn, `interval` apart, counting what went and
+// what did not. For a decision, every person is read again before sending
+// (sendOne): votes stay open while the pile goes out, and somebody whose vote
+// moved them out of it in the meantime is left where they now are rather than
+// sent the wrong decision.
+//
+// A send that returns an error is the mail host asking to be left alone, and
+// the job stops there: the rest are counted as not sent, and are still unsent,
+// so pressing send again later picks them up.
+func runJob(app core.App, ids []string, interval time.Duration, send func(app core.App, id string) (bool, error)) {
 	defer func() {
 		// A panic in one mail must not leave the job "running" for ever,
 		// which would refuse every later send.
@@ -166,40 +177,62 @@ func runJob(app core.App, ids []string, send func(app core.App, id string) bool)
 		dispatch.Unlock()
 	}()
 
-	for _, id := range ids {
-		sent := send(app, id)
+	for i, id := range ids {
+		if i > 0 {
+			time.Sleep(interval)
+		}
+		sent, err := send(app, id)
 		dispatch.Lock()
 		if sent {
 			dispatch.job.Sent++
 		} else {
 			dispatch.job.Failed++
 		}
+		if err != nil {
+			dispatch.job.Failed += len(ids) - i - 1
+			dispatch.job.Held = true
+			dispatch.Unlock()
+			log.Println("Send stopped, the mail host asked to wait:", err)
+			return
+		}
 		dispatch.Unlock()
 	}
 }
 
 // sendOne moves one person from the pile to its outcome and mails them. False
-// when they could not be moved; a mail that fails after the move still counts
-// as sent, because the decision stands and they see it on their next visit.
-func sendOne(app core.App, id, pile, outcome string) bool {
+// when they could not be moved or mailed.
+//
+// A mail the host refused for now puts the decision back in the pile, so the
+// next press sends it again; the error says to stop. A mail that fails for any
+// other reason leaves the decision standing, as before: they see it on their
+// next visit, and resending would only fail the same way.
+func sendOne(app core.App, id, pile, outcome string) (bool, error) {
 	user, err := app.FindRecordById("users", id)
 	if err != nil {
 		log.Println("Could not read", id, "for dispatch:", err)
-		return false
+		return false, nil
 	}
 	if user.GetString("status") != pile {
 		// Voted out of the pile since the send started. Not a failure of the
 		// send, and not sent: they stay where the votes put them.
-		return false
+		return false, nil
 	}
 
 	user.Set("status", outcome)
 	if err := app.Save(user); err != nil {
 		log.Println("Could not dispatch decision for", id, err)
-		return false
+		return false, nil
 	}
 	if err := sendReviewEmail(app, user, outcome); err != nil {
 		log.Println("Failed to send review email:", err)
+		if !holdOff(err) {
+			return true, nil
+		}
+		user.Set("status", pile)
+		if err := app.Save(user); err != nil {
+			log.Println("Could not put", id, "back in the pile after a refused mail:", err)
+		}
+		return false, err
 	}
-	return true
+	return true, nil
 }

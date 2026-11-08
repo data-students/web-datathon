@@ -69,7 +69,7 @@
 			{:else}
 				<div class="mt-2 flex items-start justify-between gap-3">
 					<p class="text-[0.75rem] {job.failed ? 'text-caution' : 'text-ink-muted'}">
-						{#if job.failed}{p.notSent(job.failed)}{/if}
+						{#if job.held}{p.held(job.failed)}{:else if job.failed}{p.notSent(job.failed)}{/if}
 					</p>
 					<button
 						type="button"
