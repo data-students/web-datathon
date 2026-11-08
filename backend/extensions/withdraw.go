@@ -69,6 +69,9 @@ func answerWithdrawal(re *core.RequestEvent, userID, by string) error {
 		if departure, err = leaveTeam(tx, user.Id); err != nil {
 			return err
 		}
+		if err := releaseVrTurn(tx, user.Id); err != nil {
+			return err
+		}
 
 		user.Set("status", StatusWithdrawn)
 		user.Set("withdrawn_at", types.NowDateTime())

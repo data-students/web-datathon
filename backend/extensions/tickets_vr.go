@@ -393,6 +393,25 @@ func vrDoorCheckIn(app core.App, uid, recorder string) error {
 	return app.Save(row)
 }
 
+// releaseVrTurn frees the VR seat of somebody who gave up their place, so the
+// next person can book it. A turn already used, or already given up, stays as
+// it is; with no VR turn there is nothing to do.
+func releaseVrTurn(tx core.App, uid string) error {
+	row, err := tx.FindFirstRecordByData("vr_tickets", "uid", uid)
+	if err != nil || row.GetString("status") != vrBooked {
+		return nil
+	}
+	before := row.GetString("status")
+	row.Set("status", vrCancelled)
+	if err := tx.Save(row); err != nil {
+		return err
+	}
+	return writeAudit(tx, auditEntry{
+		User: uid, Action: "withdrawn", TargetType: "vr_ticket", TargetID: uid,
+		Before: map[string]any{"status": before}, After: map[string]any{"status": vrCancelled},
+	})
+}
+
 /* ------------------------------------------------------------------ */
 /*  Staff                                                              */
 /* ------------------------------------------------------------------ */
