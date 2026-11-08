@@ -97,7 +97,7 @@ func registerDispatchAPI(app *pocketbase.PocketBase) {
 			}
 			// The app, not the request: the request is over long before the
 			// pile is.
-			go runJob(re.App, ids, sendInterval(), func(app core.App, id string) (bool, error) {
+			go runJob(re.App, ids, func(app core.App, id string) (bool, error) {
 				return sendOne(app, id, body.Pile, outcome)
 			})
 
@@ -155,8 +155,8 @@ func startJob(pile string, total int) bool {
 	return true
 }
 
-// runJob sends to each person in turn, `interval` apart, counting what went and
-// what did not. For a decision, every person is read again before sending
+// runJob sends to each person in turn, counting what went and what did not; the
+// outbox (mail.go) keeps the messages apart. For a decision, every person is read again before sending
 // (sendOne): votes stay open while the pile goes out, and somebody whose vote
 // moved them out of it in the meantime is left where they now are rather than
 // sent the wrong decision.
@@ -164,7 +164,7 @@ func startJob(pile string, total int) bool {
 // A send that returns an error is the mail host asking to be left alone, and
 // the job stops there: the rest are counted as not sent, and are still unsent,
 // so pressing send again later picks them up.
-func runJob(app core.App, ids []string, interval time.Duration, send func(app core.App, id string) (bool, error)) {
+func runJob(app core.App, ids []string, send func(app core.App, id string) (bool, error)) {
 	defer func() {
 		// A panic in one mail must not leave the job "running" for ever,
 		// which would refuse every later send.
@@ -178,9 +178,6 @@ func runJob(app core.App, ids []string, interval time.Duration, send func(app co
 	}()
 
 	for i, id := range ids {
-		if i > 0 {
-			time.Sleep(interval)
-		}
 		sent, err := send(app, id)
 		dispatch.Lock()
 		if sent {

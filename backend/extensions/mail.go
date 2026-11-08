@@ -62,6 +62,7 @@ var emailTemplates = map[string]*template.Template{
 	"reminder":              parseEmail("reminder.html"),
 	"draft_reminder":        parseEmail("draft_reminder.html"),
 	"team_member_left":      parseEmail("team_member_left.html"),
+	"pitch_turn":            parseEmail("pitch_turn.html"),
 }
 
 func parseEmail(file string) *template.Template {
@@ -107,16 +108,55 @@ func sendEmail(app core.App, to string, subject string, name string, data any) e
 }
 
 // sendHTML posts a message that is already drawn, for the senders that need
-// the rendered subject or body before it goes.
+// the rendered subject or body before it goes. It waits for its turn in the
+// outbox and returns how the send went.
 func sendHTML(app core.App, to, subject, html string) error {
-	return postWithin(sendTimeout(), func() error {
-		return app.NewMailClient().Send(&mailer.Message{
-			From:    sender(app),
-			To:      []mail.Address{{Address: to}},
-			Subject: subject,
-			HTML:    html,
-		})
-	})
+	done := make(chan error, 1)
+	outbox <- outgoing{app: app, done: done, message: &mailer.Message{
+		From:    sender(app),
+		To:      []mail.Address{{Address: to}},
+		Subject: subject,
+		HTML:    html,
+	}}
+	return <-done
+}
+
+// The outbox: every message the server sends goes through this one queue, one
+// at a time and sendInterval() apart, whoever sent it — a welcome, an invitation,
+// a pile of decisions or a team's presentation turn. Every message is a fresh
+// SMTP login, and Gmail answers a burst of them, from however many places at
+// once, with "454 Too many login attempts" and then refuses everything for a
+// while. One queue is the only place that can keep them apart.
+//
+// When the host asks to be left alone (holdOff), the queue itself waits
+// holdOffPause before trying the next message, so whatever is still queued goes
+// out later instead of failing one after another.
+type outgoing struct {
+	app     core.App
+	message *mailer.Message
+	done    chan error
+}
+
+const holdOffPause = 15 * time.Minute
+
+var outbox = make(chan outgoing)
+
+func init() {
+	go func() {
+		var last time.Time
+		for next := range outbox {
+			if wait := sendInterval() - time.Since(last); !last.IsZero() && wait > 0 {
+				time.Sleep(wait)
+			}
+			err := postWithin(sendTimeout(), func() error { return next.app.NewMailClient().Send(next.message) })
+			last = time.Now()
+			next.done <- err
+			if holdOff(err) {
+				log.Printf("Mail host asked to wait (%v); the outbox pauses for %s", err, holdOffPause)
+				time.Sleep(holdOffPause)
+			}
+		}
+	}()
 }
 
 const (
@@ -128,9 +168,7 @@ func sendTimeout() time.Duration {
 	return time.Duration(envInt("SMTP_SEND_TIMEOUT_SECONDS", defaultSendTimeoutSeconds)) * time.Second
 }
 
-// sendInterval is the pause between two messages of a list. Every message is a
-// fresh SMTP connection and a fresh login, and Gmail answers a burst of logins
-// with "454 4.7.0 Too many login attempts" and then refuses every one after it.
+// sendInterval is the pause between two messages leaving the outbox.
 func sendInterval() time.Duration {
 	return time.Duration(envInt("SMTP_SEND_INTERVAL_SECONDS", defaultSendIntervalSeconds)) * time.Second
 }

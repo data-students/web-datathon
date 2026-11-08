@@ -257,7 +257,7 @@
 					<button
 						type="button"
 						onclick={copyCode}
-						class="inline-flex items-center gap-1.5 text-[0.8125rem] text-teal-700 hover:underline"
+						class="-my-3 inline-flex min-h-11 items-center gap-1.5 text-[0.8125rem] text-teal-700 hover:underline"
 					>
 						<Icon name="copy" size="0.95rem" />
 						{tm.create.copy}
@@ -292,7 +292,7 @@
 									type="button"
 									disabled={busy === 'remove'}
 									onclick={() => onRemove(member)}
-									class="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[0.875rem] text-danger transition-opacity hover:underline disabled:opacity-45"
+									class="-my-2.5 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 text-[0.875rem] text-danger transition-opacity hover:underline disabled:opacity-45"
 								>
 									<Icon name="close" size="0.9rem" />
 									{tm.mine.remove}
