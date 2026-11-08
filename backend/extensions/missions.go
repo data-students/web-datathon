@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -27,28 +26,6 @@ func registerMissions(app *pocketbase.PocketBase) {
 		return e.Next()
 	})
 	registerMissionReminders(app)
-}
-
-// qrTokenUser reads the participant out of an entry QR, checking the signature
-// exactly as confirmAttendance in apis.go does. The missions reuse that QR so a
-// participant has one code for the whole weekend. It has no expiry; a code
-// minted before that change still carries one, and it is still honoured.
-func qrTokenUser(token string) (string, bool) {
-	if len(jwtSecret) == 0 {
-		return "", false
-	}
-	parsed, err := jwt.Parse(token, func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, jwt.ErrSignatureInvalid
-		}
-		return jwtSecret, nil
-	})
-	if err != nil || !parsed.Valid {
-		return "", false
-	}
-	claims, _ := parsed.Claims.(jwt.MapClaims)
-	uid, _ := claims["uid"].(string)
-	return uid, uid != ""
 }
 
 // loadMissionStates is the catalogue with staff's changes applied, and the

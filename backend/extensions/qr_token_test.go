@@ -8,46 +8,48 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// The participant's QR is static: no expiry, the same code every time, and
-// still only good with the server's signature.
-func TestQrTokenIsStaticAndSigned(t *testing.T) {
+// The participant's QR lives a quarter of an hour, and only with the server's
+// signature. Every scanner reads it through qrTokenUser, so this is the rule
+// for the door, the missions, the VR and the jury alike.
+func TestQrTokenExpiresAndIsSigned(t *testing.T) {
 	saved := jwtSecret
 	jwtSecret = []byte("prueba")
 	defer func() { jwtSecret = saved }()
 
-	first, err := qrToken("user123")
+	fresh, err := qrToken("user123", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, _ := qrToken("user123")
-	if first != second {
-		t.Error("the same participant must get the same code every time")
-	}
-	claims := jwt.MapClaims{}
-	if _, _, err := jwt.NewParser().ParseUnverified(first, claims); err != nil {
-		t.Fatal(err)
-	}
-	if _, has := claims["exp"]; has {
-		t.Error("the code must not expire")
-	}
-	if uid, ok := qrTokenUser(first); !ok || uid != "user123" {
-		t.Errorf("qrTokenUser: got %q, %v", uid, ok)
+	if uid, ok := qrTokenUser(fresh); !ok || uid != "user123" {
+		t.Errorf("a fresh code: got %q, %v", uid, ok)
 	}
 
-	// Anything not signed with the server's key is refused.
-	forged, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"uid": "user123"}).SignedString([]byte("other"))
+	claims := jwt.MapClaims{}
+	if _, _, err := jwt.NewParser().ParseUnverified(fresh, claims); err != nil {
+		t.Fatal(err)
+	}
+	exp, _ := claims.GetExpirationTime()
+	if exp == nil || exp.Sub(time.Now()) > qrLifetime || exp.Sub(time.Now()) < qrLifetime-time.Minute {
+		t.Errorf("the code must live %s, it expires at %v", qrLifetime, exp)
+	}
+
+	stale, _ := qrToken("user123", time.Now().Add(-qrLifetime-time.Minute))
+	if _, ok := qrTokenUser(stale); ok {
+		t.Error("an expired code was accepted")
+	}
+
+	forever, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"uid": "user123"}).SignedString(jwtSecret)
+	if _, ok := qrTokenUser(forever); ok {
+		t.Error("a code with no expiry was accepted")
+	}
+
+	forged, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"uid": "user123", "exp": time.Now().Add(time.Minute).Unix(),
+	}).SignedString([]byte("other"))
 	if _, ok := qrTokenUser(forged); ok {
 		t.Error("a code signed with another key was accepted")
 	}
-	if _, ok := qrTokenUser(strings.Replace(first, "e", "f", 1)); ok {
+	if _, ok := qrTokenUser(strings.Replace(fresh, "e", "f", 1)); ok {
 		t.Error("a tampered code was accepted")
-	}
-	// A code minted before the change still carries an expiry, and it holds.
-	old, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"uid": "user123",
-		"exp": time.Now().Add(-time.Minute).Unix(),
-	}).SignedString(jwtSecret)
-	if _, ok := qrTokenUser(old); ok {
-		t.Error("an expired old-style code was accepted")
 	}
 }

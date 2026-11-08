@@ -28,28 +28,58 @@ func RegisterAPIRoutes(app core.App) {
 	})
 }
 
-// generateQRToken issues the participant's QR: a signed id with no expiry, the
-// same code all weekend at the door, the missions and the jury. Nothing in it
-// changes between calls, so it is the same token every time. What keeps it safe
-// is checked on every scan: the signature, the participant still verified, one
-// record per person and activity (unique indexes), and the name read back by
-// staff. Changing JWT_SECRET invalidates every code at once.
+// qrLifetime is how long an entry QR is good for. The participant's screen
+// renews it before it runs out, so a code on screen always works and a
+// screenshot passed to somebody else stops working within the quarter hour.
+const qrLifetime = 15 * time.Minute
+
+// generateQRToken issues the participant's QR: their id, signed, valid for
+// qrLifetime. The same code serves the door, the missions, the VR and the jury.
 func generateQRToken(re *core.RequestEvent) error {
 	// The QR is the ticket, so only somebody with a place gets one.
 	if re.Auth.GetString("status") != StatusVerified {
 		return re.ForbiddenError("Only verified participants have an entry QR", nil)
 	}
 
-	signed, err := qrToken(re.Auth.Id)
+	signed, err := qrToken(re.Auth.Id, time.Now())
 	if err != nil {
 		return re.InternalServerError("Could not generate token", err)
 	}
 
-	return re.JSON(http.StatusOK, map[string]string{"token": signed})
+	return re.JSON(http.StatusOK, map[string]any{
+		"token":   signed,
+		"expires": time.Now().Add(qrLifetime).UTC().Format(time.RFC3339),
+	})
 }
 
-func qrToken(uid string) (string, error) {
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"uid": uid}).SignedString(jwtSecret)
+func qrToken(uid string, now time.Time) (string, error) {
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"uid": uid,
+		"exp": now.Add(qrLifetime).Unix(),
+	}).SignedString(jwtSecret)
+}
+
+// qrTokenUser reads the participant out of an entry QR: signed with the
+// server's key and not expired, or nothing. Every scanner goes through here —
+// the door, the missions, the VR and the jury — so one rule decides what a
+// valid code is. Whether that participant still has a place is the caller's
+// to check, at the moment of the scan.
+func qrTokenUser(token string) (string, bool) {
+	if len(jwtSecret) == 0 {
+		return "", false
+	}
+	parsed, err := jwt.Parse(token, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrSignatureInvalid
+		}
+		return jwtSecret, nil
+	}, jwt.WithExpirationRequired())
+	if err != nil || !parsed.Valid {
+		return "", false
+	}
+	claims, _ := parsed.Claims.(jwt.MapClaims)
+	uid, _ := claims["uid"].(string)
+	return uid, uid != ""
 }
 
 // attendeeName is who the scanner just admitted.
@@ -73,24 +103,13 @@ func attendeeName(app core.App, userID string) string {
 
 // confirmAttendance validates a QR token and records attendance under the scanning admin.
 func confirmAttendance(re *core.RequestEvent) error {
-	parsed, err := jwt.Parse(re.Request.PathValue("token"), func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, re.ForbiddenError("Invalid signing method", nil)
-		}
-		return jwtSecret, nil
-	})
-	if err != nil || !parsed.Valid {
+	userID, ok := qrTokenUser(re.Request.PathValue("token"))
+	if !ok {
 		return re.ForbiddenError("Invalid or expired token", nil)
 	}
 
-	claims, _ := parsed.Claims.(jwt.MapClaims)
-	userID, _ := claims["uid"].(string)
-	if userID == "" {
-		return re.ForbiddenError("Invalid or expired token", nil)
-	}
-
-	// Checked again at the door, not only when the QR was issued: the code does
-	// not expire, and a decision can be reversed after it. The scanner reads
+	// Checked again at the door, not only when the QR was issued: a decision
+	// can be reversed inside the quarter hour a code lives. The scanner reads
 	// any 403 as "do not let this person in", which is the point.
 	attendee, err := re.App.FindRecordById("users", userID)
 	if err != nil || attendee.GetString("status") != StatusVerified {
