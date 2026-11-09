@@ -59,6 +59,8 @@ export const ca = {
 		// Once the backend has gone to the waitlist (REGISTRATION_WAITLIST).
 		waitlist: 'Places esgotades',
 		waitlistNudge: "Apunta't a la llista d'espera",
+		// The same ask where a button has little room: the nav.
+		waitlistShort: "Llista d'espera",
 		dismiss: "Amaga l'avís"
 	},
 
@@ -99,6 +101,8 @@ export const ca = {
 		aside:
 			"Entra amb el teu compte i envia la sol·licitud d'inscripció. L'equip organitzador la revisarà abans de confirmar-te la plaça.",
 		asideCta: 'Crear Usuari',
+		asideWaitlist:
+			"Les places s'han esgotat. Encara pots enviar la sol·licitud: entraràs a la llista d'espera i, si algú deixa la seva plaça, revisarem la teva.",
 		asideSoon:
 			"Les inscripcions obren aviat. Ho anunciarem a Instagram: segueix-nos i no te'n perdràs l'obertura.",
 		asideSoonCta: 'Segueix-nos a Instagram',
