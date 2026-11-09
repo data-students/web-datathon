@@ -10,10 +10,13 @@
 	import { locale } from '$lib/i18n/index.svelte';
 	import { EVENT, VENUE, REGISTRATION_OPEN, REGISTRATION_ANNOUNCEMENTS } from '$lib/config/site';
 	import { CALENDAR_PATH } from '$lib/calendar';
+	import { registration } from '$lib/stores/registration.svelte';
 	import Icon from './Icon.svelte';
 	import VenueMap from './VenueMap.svelte';
 
 	const t = $derived(locale.t);
+
+	$effect(() => registration.ask());
 
 	/** Monday-first month grid, with the neighbouring months' days dimmed. */
 	function monthGrid(year: number, month: number) {
@@ -52,7 +55,11 @@
 
 			<div class="flex max-w-[34rem] flex-col items-center gap-4">
 				<p class="text-[0.9375rem] leading-[1.55] text-white/55">
-					{REGISTRATION_OPEN ? t.factsheet.aside : t.factsheet.asideSoon}
+					{!REGISTRATION_OPEN
+						? t.factsheet.asideSoon
+						: registration.waitlist
+							? t.factsheet.asideWaitlist
+							: t.factsheet.aside}
 				</p>
 				<a
 					href={REGISTRATION_OPEN ? '/login' : REGISTRATION_ANNOUNCEMENTS}
@@ -60,7 +67,11 @@
 					rel={REGISTRATION_OPEN ? undefined : 'noreferrer'}
 					class="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white transition-colors hover:text-teal-500"
 				>
-					{REGISTRATION_OPEN ? t.factsheet.asideCta : t.factsheet.asideSoonCta}
+					{!REGISTRATION_OPEN
+						? t.factsheet.asideSoonCta
+						: registration.waitlist
+							? t.registration.waitlistNudge
+							: t.factsheet.asideCta}
 					<Icon name="arrow-up-right" size="0.9rem" />
 				</a>
 			</div>

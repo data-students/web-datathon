@@ -191,7 +191,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Publicarem la data límit d'inscripció properament. Si s'omplen les places, podríem tancar abans, així que inscriu-te com més aviat millor."
+							"v": "Les places ja s'han esgotat. Encara pots enviar la sol·licitud: entraràs a la llista d'espera i, si algú deixa la seva plaça, revisarem la teva."
 						}
 					]
 				}
@@ -458,7 +458,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "We will announce the registration deadline shortly. If we reach the maximum number of participants we may close registration earlier, so sign up as soon as you can."
+							"v": "All places are taken. You can still send your application: it joins the waitlist, and if somebody gives up their place we review yours."
 						}
 					]
 				}

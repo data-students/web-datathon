@@ -56,6 +56,7 @@ export const en: Dictionary = {
 		fewLeftNudge: "Sign up before they're gone",
 		waitlist: 'All places are taken',
 		waitlistNudge: 'Join the waitlist',
+		waitlistShort: 'Waitlist',
 		dismiss: 'Hide this notice'
 	},
 
@@ -92,6 +93,8 @@ export const en: Dictionary = {
 		aside:
 			'Sign in with your account and send your application. The organising team reviews it before confirming your place.',
 		asideCta: 'Create account',
+		asideWaitlist:
+			'All places are taken. You can still send your application: it joins the waitlist, and if somebody gives up their place we review yours.',
 		asideSoon:
 			"Sign-ups open soon. We'll announce it on Instagram, so follow us and you won't miss the day they open.",
 		asideSoonCta: 'Follow us on Instagram',
