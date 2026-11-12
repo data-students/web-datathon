@@ -116,4 +116,4 @@ Para verlo en el navegador, levanta el backend con los interruptores del servido
 
 ## Pendiente fuera del código
 
-- **Texto legal de privacidad** para Misiones y VR: se guarda quién va a qué actividad. Lo redacta o aprueba AED antes de encender.
+- **Texto legal de privacidad** para Misiones, VR y presentaciones: redactado el 2026-11-12 y aprobado por AED, en `frontend/src/lib/policies/{ca,en}/privacy.md` (qué se guarda, para qué y con qué base legal). Si cambia lo que guardan las actividades, hay que cambiar también ese texto.

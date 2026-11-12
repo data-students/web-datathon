@@ -72,7 +72,7 @@
 				tabindex={day === i ? 0 : -1}
 				onclick={() => (day = i)}
 				onkeydown={step}
-				class="relative pb-4 text-left text-white/45 transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-teal-500 after:opacity-0 after:transition-opacity hover:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal aria-selected:text-white aria-selected:after:opacity-100"
+				class="relative pb-4 text-left text-white/50 transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-teal-500 after:opacity-0 after:transition-opacity hover:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal aria-selected:text-white aria-selected:after:opacity-100"
 			>
 				<span class="block text-[1.35rem] leading-none tracking-[-0.03em] sm:text-[1.6rem]"
 					>{d.name}</span

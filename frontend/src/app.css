@@ -30,8 +30,11 @@
 	 * on white would be too weak to read. */
 	--color-teal-300: #7fd9dd;
 	--color-teal-500: #0cbcc2;
-	--color-teal-600: #10a5ac;
-	--color-teal-700: #21918c;
+	/* 600 and 700 carry text and white-on-teal buttons on light surfaces, so
+	 * both clear 4.5:1 against white (4.7 and 5.1). They were #10a5ac and
+	 * #21918c, at 3.0 and 3.8. */
+	--color-teal-600: #0c8086;
+	--color-teal-700: #1c7a76;
 	--color-sky-300: #b1def2;
 	/* The comp's kicker cyan. Bright enough for dark grounds; on white it measures
 	 * 2.16:1, so text-sized use takes `signal-ink` instead — the same split the
@@ -337,15 +340,18 @@
 }
 
 @layer utilities {
-	/* The comp's signature: a headline that cools from teal to pale sky across the
-	 * line. Pinned by the approved design. */
+	/* The comp's signature: a headline that cools from teal to sky across the
+	 * line. On light surfaces the pinned stops (teal-500 to sky-300) read at
+	 * 2.3:1 down to 1.3:1, so there it takes deeper stops in the same direction,
+	 * each clearing 4.5:1 on white. On night (the rule after this one) the
+	 * pinned stops stay: they read at 8.5:1 and up there. */
 	.text-cooling {
 		background-image: linear-gradient(
 			100deg,
-			var(--color-teal-500) 0%,
-			var(--color-teal-500) 42%,
-			#4fc9d8 68%,
-			var(--color-sky-300) 100%
+			var(--color-teal-700) 0%,
+			var(--color-teal-600) 42%,
+			#1a7d9c 68%,
+			#2672a8 100%
 		);
 		-webkit-background-clip: text;
 		background-clip: text;
@@ -359,6 +365,16 @@
 		margin-bottom: -0.14em;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
+	}
+
+	.on-night .text-cooling {
+		background-image: linear-gradient(
+			100deg,
+			var(--color-teal-500) 0%,
+			var(--color-teal-500) 42%,
+			#4fc9d8 68%,
+			var(--color-sky-300) 100%
+		);
 	}
 
 	.shell {
