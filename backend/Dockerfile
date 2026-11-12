@@ -12,7 +12,9 @@ COPY . .
 RUN go build -o pocketbase main.go
 
 # Stage 2: Minimal production image
-FROM alpine:latest
+# Pinned: `latest` changes under a rebuild, and a rebuild on an event day must
+# produce the image that was tested. Bump it on purpose, between events.
+FROM alpine:3.24.4
 
 RUN apk add --no-cache ca-certificates libc6-compat
 
