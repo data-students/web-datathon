@@ -52,6 +52,41 @@
 	let input = $state<HTMLInputElement | null>(null);
 	let list = $state<HTMLElement | null>(null);
 
+	/**
+	 * The list opens downward, which on a phone is where the keyboard is: the
+	 * options were drawn behind it. Bounded by what is actually visible, and when
+	 * too little is left the field moves up to make room.
+	 */
+	const LIST_MAX = 256;
+	const LIST_MIN = 160;
+	let listHeight = $state(LIST_MAX);
+
+	const room = () => {
+		const view = window.visualViewport;
+		return view && input
+			? view.offsetTop + view.height - input.getBoundingClientRect().bottom - 12
+			: LIST_MAX;
+	};
+	const fitList = () => (listHeight = Math.min(LIST_MAX, Math.max(room(), 96)));
+
+	$effect(() => {
+		if (!open) return;
+		const view = window.visualViewport;
+		// Only a resize moves the field. Doing so on scroll as well would fight
+		// the finger of anybody scrolling the page with the list open.
+		const onResize = () => {
+			if (room() < LIST_MIN) input?.scrollIntoView({ block: 'start' });
+			fitList();
+		};
+		onResize();
+		view?.addEventListener('resize', onResize);
+		view?.addEventListener('scroll', fitList);
+		return () => {
+			view?.removeEventListener('resize', onResize);
+			view?.removeEventListener('scroll', fitList);
+		};
+	});
+
 	const selected = $derived(options.find((option) => option.value === value) ?? null);
 
 	/**
@@ -202,7 +237,8 @@
 			id={listId}
 			role="listbox"
 			bind:this={list}
-			class="rounded-tile absolute z-20 mt-1 max-h-64 w-full overflow-y-auto border border-black/10 bg-white py-1 shadow-[0_12px_32px_-12px_rgba(4,10,11,0.28)]"
+			style:max-height="{listHeight}px"
+			class="rounded-tile absolute z-20 mt-1 w-full overflow-y-auto border border-black/10 bg-white py-1 shadow-[0_12px_32px_-12px_rgba(4,10,11,0.28)]"
 		>
 			{#each matches as option, index (option.value)}
 				<li
@@ -215,7 +251,7 @@
 						choose(option);
 					}}
 					onmouseenter={() => (active = index)}
-					class="cursor-pointer px-4 py-2 text-[0.9375rem] text-graphite data-[active=true]:bg-paper-sunk"
+					class="flex min-h-11 cursor-pointer items-center px-4 py-2 text-[0.9375rem] text-graphite data-[active=true]:bg-paper-sunk"
 				>
 					{option.label}
 				</li>

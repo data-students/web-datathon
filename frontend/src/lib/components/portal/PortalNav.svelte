@@ -23,6 +23,16 @@
 	let { tone = 'teal', name = '' }: { tone?: 'night' | 'teal'; name?: string } = $props();
 
 	let open = $state(false);
+	let menuButton = $state<HTMLButtonElement | null>(null);
+	let closeButton = $state<HTMLButtonElement | null>(null);
+
+	// The sheet covers the page, so focus has to enter it and come back: left
+	// behind, a screen reader goes on reading what is underneath.
+	$effect(() => {
+		if (!open) return;
+		closeButton?.focus();
+		return () => menuButton?.focus();
+	});
 
 	/**
 	 * The account menu behind the name chip.
@@ -114,7 +124,7 @@
 		     control on every screen it appears on. -->
 		<a
 			href="/"
-			class="mr-1 shrink-0 rounded-full px-1 text-[0.9375rem] font-semibold tracking-[-0.02em] whitespace-nowrap sm:mr-4 sm:text-lg xl:text-xl"
+			class="mr-1 inline-flex min-h-11 shrink-0 items-center rounded-full px-1 text-[0.9375rem] font-semibold tracking-[-0.02em] whitespace-nowrap sm:mr-4 sm:text-lg xl:text-xl"
 		>
 			Datathon FME
 		</a>
@@ -210,11 +220,12 @@
 			</div>
 
 			<button
+				bind:this={menuButton}
 				type="button"
 				onclick={() => (open = true)}
 				aria-label={t.portal.nav.openMenu}
 				aria-expanded={open}
-				class="grid size-9 place-items-center rounded-full text-white transition-colors hover:bg-white/15 md:hidden"
+				class="grid size-11 place-items-center rounded-full text-white transition-colors hover:bg-white/15 md:hidden"
 			>
 				<Icon name="menu" size="1.35rem" />
 			</button>
@@ -224,15 +235,25 @@
 
 {#if open}
 	<!-- The comp's sheet: the page stays visible and blurred behind it. -->
-	<div class="on-night fixed inset-0 z-50 overflow-y-auto bg-night/70 backdrop-blur-xl md:hidden">
+	<div
+		role="dialog"
+		aria-modal="true"
+		aria-label={t.portal.nav.landmark}
+		class="on-night fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-night/70 backdrop-blur-xl md:hidden"
+	>
 		<div class="shell flex min-h-full flex-col gap-4 py-5 text-white">
 			<div class="flex items-center justify-between">
-				<a href="/" class="text-[1.0625rem] font-semibold tracking-[-0.02em]">Datathon FME</a>
+				<a
+					href="/"
+					class="inline-flex min-h-11 items-center text-[1.0625rem] font-semibold tracking-[-0.02em]"
+					>Datathon FME</a
+				>
 				<button
+					bind:this={closeButton}
 					type="button"
 					onclick={() => (open = false)}
 					aria-label={t.portal.nav.closeMenu}
-					class="grid size-9 place-items-center rounded-full transition-colors hover:bg-white/15"
+					class="grid size-11 place-items-center rounded-full transition-colors hover:bg-white/15"
 				>
 					<Icon name="close" size="1.35rem" />
 				</button>
@@ -247,7 +268,7 @@
 						{#if group.key === 'profile' && name}
 							<p class="mt-4 flex items-center gap-3 text-[0.95rem]">
 								<span
-									class="grid size-8 place-items-center rounded-full bg-white/20 text-[0.8125rem] font-medium"
+									class="grid size-8 shrink-0 place-items-center rounded-full bg-white/20 text-[0.8125rem] font-medium"
 									aria-hidden="true"
 								>
 									{name.slice(0, 1).toUpperCase()}
@@ -256,14 +277,15 @@
 							</p>
 						{/if}
 
-						<ul class="mt-4 flex flex-col gap-3.5">
+						<ul class="mt-2 flex flex-col">
 							{#each groupItems as item (item.href)}
 								<li>
 									<a
 										href={item.href}
 										aria-current={current(item) ? 'page' : undefined}
 										aria-label={accessibleName(item)}
-										class="flex items-center gap-3 text-[0.95rem] text-white/85 aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:underline-offset-[0.3em]"
+										onclick={() => (open = false)}
+										class="flex min-h-11 items-center gap-3 text-[0.95rem] text-white/85 aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:underline-offset-[0.3em]"
 									>
 										<Icon name={locked(item) ? 'lock' : item.icon} size="1.1rem" />
 										{t.portal.nav[item.label]}
@@ -277,7 +299,7 @@
 
 			<fieldset class="rounded-tile bg-white/12 p-5">
 				<legend class="kicker text-white/65">{t.portal.nav.groups.language}</legend>
-				<div class="mt-4 flex flex-col gap-3.5">
+				<div class="mt-2 flex flex-col">
 					{#each LOCALES as code (code)}
 						<label class="flex items-center gap-3 text-[0.95rem] text-white/85">
 							<input
@@ -299,7 +321,7 @@
 				<button
 					type="button"
 					onclick={() => logout()}
-					class="mt-4 flex items-center gap-3 text-[0.95rem] text-white/85 hover:text-white"
+					class="mt-2 flex min-h-11 w-full items-center gap-3 text-[0.95rem] text-white/85 hover:text-white"
 				>
 					<Icon name="log-out" size="1.1rem" />
 					{t.portal.nav.logout}

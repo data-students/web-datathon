@@ -231,6 +231,47 @@ después el `up -d` de arriba.
 local (`cd backend && JWT_SECRET=x go run main.go serve --dir=<carpeta descomprimida>`).
 Una copia que nunca se ha restaurado no se sabe si funciona.
 
+## Antes de un evento
+
+- **Capacidad:** con 500 personas la prueba de carga usó como máximo 1,5 núcleos y 150 MB de
+  RAM. El CX22 basta, pero sube a 4 vCPU / 8 GB el día antes, por margen (Hetzner →
+  *Rescale*, unos minutos de corte). Nunca durante el evento. Deja ≥ 10 GB de disco libres
+  (`df -h`).
+- **Monitor:** un servicio de uptime (UptimeRobot, Better Stack) cada minuto contra
+  `https://api.datathon.cat/api/health` y `https://www.datathon.cat`, con aviso al móvil.
+- **Imagen de vuelta atrás:** `alpine` y `cloudflared` van en `:latest`, así que cada
+  `--build` puede traer versiones nuevas. Antes de cada despliegue, guarda la imagen que
+  funciona:
+
+  ```bash
+  docker tag datathon-pocketbase datathon-pocketbase:pre-evento
+  ```
+
+- **Durante el evento, ningún push a ninguna rama:** `PB_ORIGINS` admite las previews de
+  Pages, y cada preview habla con la API real.
+
+## Volver atrás un despliegue del backend
+
+```bash
+cd /opt/datathon
+docker compose -f deploy/compose.yaml stop pocketbase
+docker tag datathon-pocketbase:pre-evento datathon-pocketbase
+docker compose -f deploy/compose.yaml up -d --no-build
+```
+
+Si el despliegue aplicó una migración que rompe los datos, restaura además la copia de
+antes (sección de copias). La web se vuelve atrás desde Pages → *Deployments* → *Rollback*.
+
+## Si la API cae: los primeros 5 minutos
+
+1. `curl https://api.datathon.cat/api/health`.
+2. `docker compose -f deploy/compose.yaml ps` y `logs --tail=200 pocketbase`.
+3. `docker compose -f deploy/compose.yaml restart pocketbase` (y `cloudflared` si el
+   backend está sano pero no se llega desde fuera).
+4. Si ha empezado justo después de un despliegue, vuelve atrás (sección anterior).
+5. Aviso en el canal de Discord del evento.
+6. Puerta en modo manual: `/admin/attendance` o la lista impresa.
+
 ## Si algo va mal: cerrar las inscripciones
 
 De más rápido a más drástico:
@@ -253,8 +294,11 @@ De más rápido a más drástico:
   abierta una conexión en tiempo real con el backend. Mira
   `docker compose -f deploy/compose.yaml logs pocketbase` y comprueba que la URL de
   redirección registrada en el proveedor es exactamente la de arriba.
-- **"Too many requests" al iniciar sesión.** Mucha gente detrás de la misma IP (eduroam, la
-  wifi de la facultad). Panel → *Settings → Application → Rate limiting* → sube la regla `*:auth`.
+- **"Too many requests" al iniciar sesión o en el portal.** Mucha gente detrás de la misma IP
+  (eduroam, la wifi de la facultad). Panel → *Settings → Application → Rate limiting*. Subir
+  solo `*:auth` o `/api/` no basta: con 500 personas detrás de una IP sigue fallando el 16 %.
+  Usa el juego de reglas que pasó la prueba de carga, en `docs/README_ACTIVITIES_TICKETS.md`
+  (§ Llevarlo a producción).
 - **Los correos no llegan.** Prueba con *Send test email* y fíjate en **cuánto tarda en
   fallar**, que es lo que distingue las dos causas. Si falla al instante, es la contraseña
   (¿16 caracteres, sin los espacios de Google?). Si tarda y luego muere, no hay conexión:

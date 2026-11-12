@@ -219,7 +219,7 @@
 							<button
 								type="button"
 								onclick={() => (newName = team.record.name)}
-								class="inline-flex items-center gap-1.5 text-[0.8125rem] text-teal-700 hover:underline"
+								class="-my-3 inline-flex min-h-11 items-center gap-1.5 text-[0.8125rem] text-teal-700 hover:underline"
 							>
 								{tm.mine.rename}
 							</button>

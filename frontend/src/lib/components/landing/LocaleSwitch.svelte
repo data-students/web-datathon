@@ -20,7 +20,7 @@
 	type="button"
 	onclick={() => locale.toggle()}
 	aria-label={`${locale.t.nav.language}: ${LOCALE_NAMES[locale.current]}`}
-	class="items-center gap-1 rounded-full px-3 py-2 text-[0.8125rem] transition-colors xl:text-[0.875rem] {tone ===
+	class="min-h-11 items-center gap-1 rounded-full px-3 py-2 text-[0.8125rem] md:min-h-0 transition-colors xl:text-[0.875rem] {tone ===
 	'night'
 		? 'text-white/70 hover:text-white'
 		: 'text-slate hover:text-night'} {klass}"
