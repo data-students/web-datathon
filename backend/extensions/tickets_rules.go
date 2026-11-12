@@ -1095,7 +1095,7 @@ func challengeFollowJury(slot *pitchSlot, juries []pitchJury, challenge string) 
 // movePitchSlot puts one team at a place in a jury's queue — the same jury or
 // another — and renumbers both queues without gaps, replanning their pending
 // turns from each jury's first. A place past the end is the end, which is how
-// "back in the queue" is asked for. Mirrors moveTeam in mock.ts.
+// "back in the queue" is asked for.
 func movePitchSlot(slots []pitchSlot, team string, jury, position, minutesPerTeam int, startAt time.Time) []pitchSlot {
 	out := slices.Clone(slots)
 	from := -1

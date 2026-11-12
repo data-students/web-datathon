@@ -16,8 +16,8 @@
 	const a = admin.tickets;
 	const l = a.log;
 	// The server stores an empty reason as this placeholder (auditNoReason in
-	// backend/extensions/tickets.go, the column is required); the mock stores
-	// nothing. Both read the same here.
+	// backend/extensions/tickets.go, the column is required). It reads as no
+	// reason here.
 	const NO_REASON = '(sense motiu)';
 
 	let entries = $state<AuditEntry[]>([]);
