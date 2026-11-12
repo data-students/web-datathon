@@ -35,6 +35,17 @@ Below are the details of what personal data may be collected when you register a
 - Business contact data: Corporate email of the contact person or the Sponsor's employee. We also collect which company you are currently working at, as well as your job title.
 - Data on personal characteristics: Gender, t-shirt size, and menu preferences.
 
+Below are the details of what personal data is generated during the event if you take part in its activities (check-in, Data Missions, VR and presentations):
+
+- Personal QR code: it identifies your account, is signed by AED and expires after 15 minutes.
+- Attendance: the time you enter the event.
+- Data Missions: which missions you attended and when, which member of the organization scanned your QR, and whether you collected your prize.
+- VR: the time slot you booked, the time you went in and the scores of your games.
+- Presentations: the challenge your team chose, your sign-up to present, and the order, jury, room and time you are given.
+- Change log: actions taken by the organization's staff on these activities (for example, moving someone to another slot) are recorded with the name of the person who took them and the reason.
+
+When a member of the organization scans your QR, they see your name to confirm that it is you. VR scores are seen only by the organization. The notices we post on Discord contain no personal data, and presentation notices are emailed only to the members of each team.
+
 Below are the details of what personal data is collected to verify if cheating has occurred (see the "Cheating" section in our [terms and conditions](/condicions)):
 
 - Identifying and contact data of the complainant: Name, email, telephone, etc.
@@ -48,6 +59,10 @@ When you subscribe to be the first to know when applications open, register as a
 
 - AED will process your personal data to manage and process the requests received from you, providing services before and during the event, whether for information, registration, participation in promotions, or the provision of services.
 - In addition, your personal data will be processed to send, including by electronic means, commercial communications about activities, services, or products offered by AED that are of a similar nature to those previously requested by you.
+
+When you take part in the event's activities:
+
+- AED will process this data to run the activities (slots, queues and presentation order), control access, make sure no prize is handed out twice, decide the winners and tell you about your turns.
 
 When you register as a Sponsor:
 
@@ -69,6 +84,10 @@ When you subscribe to be the first to know when applications open, register as a
 - AED is legally authorized to process personal data to manage and process requests received from you, as this is necessary for AED to fulfill its contractual obligations regarding these requests.
 - Regarding commercial communications sent about activities, services, or products offered by AED of a similar nature to those previously requested or acquired by you, the processing of your personal data responds to a legitimate interest of AED, expressly recognized by data protection regulations as well as by regulations on information society services.
 - Now or at any time in the future, you may object to receiving commercial communications about activities, services, or products offered by AED by sending an email to [hola@aed.cat](mailto:hola@aed.cat).
+
+When you take part in the event's activities:
+
+- AED is legally authorized to process this data because it is necessary to provide the activities you choose to take part in, as part of your participation in the event. Taking part in Data Missions and the VR is voluntary: if you do not take part, this data is not generated.
 
 When you register as a Sponsor:
 
@@ -126,4 +145,4 @@ You must be at least 16 years old to take part in Datathon FME. The registration
 
 If you are 16 or 17, you can consent to the processing of your personal data yourself, under article 7 of Organic Law 3/2018 on the Protection of Personal Data and Guarantee of Digital Rights. Even so, we recommend that you tell your parents or legal guardians before you register, so that they can explain the implications of our [Terms and Conditions](/condicions) and, specifically, of the Privacy Policy contained in this document.
 
-**Last review:** September 23, 2026.
+**Last review:** November 12, 2026.
