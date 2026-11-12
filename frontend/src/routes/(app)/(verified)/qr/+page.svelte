@@ -11,6 +11,7 @@
 	 * The code is rendered here, in the browser: the token is a credential for
 	 * this event, so it never goes to a third-party image service.
 	 */
+	import { untrack } from 'svelte';
 	import QRCode from 'qrcode';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
@@ -59,7 +60,10 @@
 	};
 
 	$effect(() => {
-		load();
+		// untrack: load() reads `busy`, so calling it tracked made this effect
+		// depend on it. Every finished request flipped `busy` back, re-ran the
+		// effect and asked for another code: a new QR several times a second.
+		untrack(load);
 		const id = setInterval(renewIfDue, 30_000);
 		document.addEventListener('visibilitychange', renewIfDue);
 		return () => {
