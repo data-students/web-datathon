@@ -31,6 +31,17 @@ A continuació es detallen quines dades personals es poden recollir quan us regi
 - Dades de contacte empresarial: Correu electrònic corporatiu de la persona de contacte o l'empleat del Patrocinador. També recollim a quina empresa esteu treballant actualment, així com el vostre títol de treball.
 - Dades sobre característiques personals: Gènere, talla de samarreta i preferències de menú.
 
+A continuació es detallen quines dades personals es generen durant l'esdeveniment si participeu en les activitats (check-in, Data Missions, VR i presentacions):
+
+- Codi QR personal: identifica el vostre compte, està signat per AED i caduca als 15 minuts.
+- Assistència: l'hora en què entreu a l'esdeveniment.
+- Data Missions: a quines missions heu anat i a quina hora, quina persona de l'organització us ha escanejat el QR i si heu recollit el premi.
+- VR: la franja horària que heu reservat, l'hora en què hi heu entrat i les puntuacions de les vostres partides.
+- Presentacions: la challenge que ha escollit el vostre equip, la inscripció per presentar i l'ordre, el jurat, la sala i l'hora que se us assignen.
+- Registre de canvis: les accions que fa el personal de l'organització en aquestes activitats (per exemple, canviar una persona de franja) queden registrades amb el nom de qui les fa i el motiu.
+
+Quan el personal de l'organització escaneja el vostre QR, veu el vostre nom per confirmar que sou vosaltres. Les puntuacions de la VR només les veu l'organització. Els avisos que publiquem a Discord no contenen cap dada personal, i els avisos de les presentacions s'envien per correu electrònic només als membres de cada equip.
+
 A continuació es detallen quines dades personals es recullen per comprovar si s'ha produït trampa (consulteu la secció "Trampes" en els nostres [termes i condicions](/condicions)):
 
 - Dades identificatives i de contacte del denunciant: Nom, correu electrònic, telèfon, etc.
@@ -44,6 +55,10 @@ Quan us subscriviu per ser els primers a saber quan s'obren les sol·licituds, u
 
 - AED tractarà les vostres dades personals per gestionar i processar les sol·licituds rebudes de vosaltres, proporcionant serveis abans i durant l'esdeveniment, ja sigui per a informació, registre, participació en promocions o la prestació de serveis.
 - A més, les vostres dades personals es tractaran per enviar, incloent-hi mitjans electrònics, comunicacions comercials sobre activitats, serveis o productes oferts per AED que siguin de naturalesa similar als sol·licitats anteriorment per vosaltres.
+
+Quan participeu en les activitats de l'esdeveniment:
+
+- AED tractarà aquestes dades per organitzar les activitats (franges, cues i ordre de presentació), controlar l'accés, evitar que un premi es lliuri dues vegades, decidir els guanyadors i avisar-vos dels vostres torns.
 
 Quan us registreu com a Patrocinador:
 
@@ -65,6 +80,10 @@ Quan us subscriviu per ser els primers a saber quan s'obren les sol·licituds, u
 - AED està legalment autoritzada a tractar dades personals per gestionar i processar les sol·licituds rebudes de vosaltres, ja que això és necessari perquè AED compleixi les seves obligacions contractuals respecte a aquestes sol·licituds.
 - Pel que fa a les comunicacions comercials enviades sobre activitats, serveis o productes oferts per AED de naturalesa similar als sol·licitats o adquirits anteriorment per vosaltres, el tractament de les vostres dades personals respon a un interès legítim d'AED, expressament reconegut per la normativa de protecció de dades així com per la normativa sobre serveis de la societat de la informació.
 - Ara o en qualsevol moment en el futur podeu oposar-vos a rebre comunicacions comercials sobre activitats, serveis o productes oferts per AED enviant un correu electrònic a [hola@aed.cat](mailto:hola@aed.cat).
+
+Quan participeu en les activitats de l'esdeveniment:
+
+- AED està legalment autoritzada a tractar aquestes dades perquè són necessàries per oferir-vos les activitats en què decidiu participar, com a part de la vostra participació a l'esdeveniment. Participar en Data Missions i en la VR és voluntari: si no hi participeu, aquestes dades no es generen.
 
 Quan us registreu com a Patrocinador:
 
@@ -122,4 +141,4 @@ Per participar a la Datathon FME cal tenir com a mínim 16 anys. El formulari d'
 
 Si teniu 16 o 17 anys, podeu consentir vosaltres mateixos el tractament de les vostres dades personals, d'acord amb l'article 7 de la Llei Orgànica 3/2018, de protecció de dades personals i garantia dels drets digitals. Tot i així, us recomanem que informeu els vostres pares o tutors legals abans d'inscriure-us, perquè us expliquin les implicacions dels nostres [Termes i Condicions](/condicions) i, específicament, de la Política de Privacitat continguda en aquest document.
 
-**Última revisió:** 23 de setembre de 2026.
+**Última revisió:** 12 de novembre de 2026.
