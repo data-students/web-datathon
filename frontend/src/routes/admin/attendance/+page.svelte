@@ -231,13 +231,13 @@
 			<div class="absolute inset-0 flex flex-col items-center justify-center gap-7 px-6">
 				<!-- The bracket is the contract: what is inside it is what gets read. -->
 				<div class="relative aspect-square w-[min(72vw,20rem)]">
-					<div class="absolute inset-0 rounded-2xl shadow-[0_0_0_100vmax_rgba(4,10,11,0.55)]"></div>
+					<div class="absolute inset-0 rounded-2xl shadow-[0_0_0_100vmax_rgba(4,10,11,0.7)]"></div>
 					{#each ['left-0 top-0 border-l-3 border-t-3 rounded-tl-2xl', 'right-0 top-0 border-r-3 border-t-3 rounded-tr-2xl', 'left-0 bottom-0 border-l-3 border-b-3 rounded-bl-2xl', 'right-0 bottom-0 border-r-3 border-b-3 rounded-br-2xl'] as corner (corner)}
 						<span class="absolute size-9 border-white/90 {corner}" aria-hidden="true"></span>
 					{/each}
 				</div>
 
-				<p class="max-w-[34ch] text-center text-[1.0625rem] leading-[1.4] text-white/90">
+				<p class="max-w-[34ch] text-center text-[1.0625rem] leading-[1.4] text-white">
 					{admin.door.aim}
 				</p>
 			</div>
