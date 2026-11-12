@@ -425,7 +425,9 @@
 {/snippet}
 
 {#snippet reasonField(id: string)}
-	<label class="flex min-w-0 flex-1 flex-col gap-1.5 text-[0.8125rem] text-ink-muted">
+	<label
+		class="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-1.5 text-[0.8125rem] text-ink-muted"
+	>
 		{a.reason}
 		<input name="reason" autocomplete="off" class="{field} w-full" aria-describedby="{id}-hint" />
 		<span id="{id}-hint" class="text-[0.75rem]">{a.reasonHint}</span>
@@ -438,7 +440,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="rounded-md border border-border-subtle px-3 py-2.5 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
+			class="rounded-md border border-border-subtle min-h-11 px-3 py-2.5 sm:min-h-0 sm:py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface disabled:opacity-50"
 		>
 			{a.refresh}
 		</button>

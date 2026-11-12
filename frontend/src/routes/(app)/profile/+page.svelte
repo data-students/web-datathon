@@ -83,6 +83,11 @@
 		seededFor = id;
 	});
 
+	// Seeding replaces every answer, so nothing can be typed until it has run.
+	// On a slow connection the form used to appear first, and the profile landing
+	// wiped whatever had been filled in by then, seen only at the very end.
+	const seeded = $derived(seededFor !== null);
+
 	/**
 	 * The answers as the *rules* see them, which is not quite what the controls
 	 * are bound to: an upload chosen but not yet saved lives in `files`, and a
@@ -310,111 +315,128 @@
 			</div>
 		{/snippet}
 
-		{#key step}
-			{#if current.section}
-				<Card title={formCopy.sections[current.id as keyof typeof formCopy.sections]} bind:heading>
+		{#if !seeded}
+			<p role="status" class="text-white">{t.portal.common.loading}</p>
+		{:else}
+			{#key step}
+				{#if current.section}
+					<Card
+						title={formCopy.sections[current.id as keyof typeof formCopy.sections]}
+						bind:heading
+					>
+						<div class="flex flex-col gap-7">
+							{#each visibleFields(current.section) as field (field.name)}
+								<FormField
+									{field}
+									bind:value={values[field.name]}
+									bind:file={files[field.name]}
+									invalid={showMissing && missingNames.has(field.name)}
+									required={isFieldRequired(field, ruleValues)}
+									profile={participant.profile}
+								/>
+							{/each}
+
+							{#if step === steps.length - 1 && consents}
+								<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
+									{#each visibleFields(consents) as field (field.name)}
+										<FormField
+											{field}
+											bind:value={values[field.name]}
+											bind:file={files[field.name]}
+											invalid={showMissing && missingNames.has(field.name)}
+											required={isFieldRequired(field, ruleValues)}
+											profile={participant.profile}
+										/>
+									{/each}
+								</div>
+							{/if}
+						</div>
+
+						{#if error}
+							<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
+						{/if}
+
+						{#if showMissing && missing.length && step === steps.length - 1}
+							<div
+								bind:this={missingBox}
+								tabindex="-1"
+								class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
+								role="alert"
+							>
+								<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
+								<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
+									{#each missing as field (field.name)}
+										<li>
+											<button
+												type="button"
+												onclick={() => goToField(field.name)}
+												class="text-left text-danger underline underline-offset-2"
+											>
+												{nameOf(field.name)}
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+
+						{@render stepNav()}
+					</Card>
+				{:else}
+					<!-- The team step: the same panel as the team screen, so a group can
+				     form while applying. Optional — the application sends without it. -->
+					<Card
+						title={formCopy.sections[current.id as keyof typeof formCopy.sections]}
+						bind:heading
+					>
+						<p class="measure text-slate">{p.teamIntro}</p>
+					</Card>
+					<TeamPanel />
+					{@render stepNav()}
+				{/if}
+			{/key}
+		{/if}
+	</PortalShell>
+{:else}
+	<PortalShell title={p.title} name={participant.fullName} sections={sectionsFor}>
+		{#if !seeded}
+			<p role="status" class="text-white">{t.portal.common.loading}</p>
+		{:else}
+			{#each registrationForm as section (section.id)}
+				<Card
+					id={section.id}
+					title={formCopy.sections[section.id as keyof typeof formCopy.sections]}
+				>
 					<div class="flex flex-col gap-7">
-						{#each visibleFields(current.section) as field (field.name)}
+						{#each visibleFields(section) as field (field.name)}
 							<FormField
 								{field}
 								bind:value={values[field.name]}
 								bind:file={files[field.name]}
-								invalid={showMissing && missingNames.has(field.name)}
 								required={isFieldRequired(field, ruleValues)}
 								profile={participant.profile}
+								locked={consentLocked(field, participant.profile, participant.status)}
 							/>
 						{/each}
-
-						{#if step === steps.length - 1 && consents}
-							<div class="mt-2 flex flex-col gap-4 border-t border-black/8 pt-7">
-								{#each visibleFields(consents) as field (field.name)}
-									<FormField
-										{field}
-										bind:value={values[field.name]}
-										bind:file={files[field.name]}
-										invalid={showMissing && missingNames.has(field.name)}
-										required={isFieldRequired(field, ruleValues)}
-										profile={participant.profile}
-									/>
-								{/each}
-							</div>
-						{/if}
 					</div>
-
-					{#if error}
-						<p role="alert" class="mt-7 text-[0.9375rem] text-danger">{error}</p>
-					{/if}
-
-					{#if showMissing && missing.length && step === steps.length - 1}
-						<div
-							bind:this={missingBox}
-							tabindex="-1"
-							class="rounded-tile mt-7 bg-paper-sunk p-5 focus:outline-none"
-							role="alert"
-						>
-							<p class="text-[0.9375rem] text-graphite">{p.missingIntro}</p>
-							<ul class="mt-2 flex flex-col gap-1.5 text-[0.9375rem]">
-								{#each missing as field (field.name)}
-									<li>
-										<button
-											type="button"
-											onclick={() => goToField(field.name)}
-											class="text-left text-danger underline underline-offset-2"
-										>
-											{nameOf(field.name)}
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-
-					{@render stepNav()}
 				</Card>
-			{:else}
-				<!-- The team step: the same panel as the team screen, so a group can
-				     form while applying. Optional — the application sends without it. -->
-				<Card title={formCopy.sections[current.id as keyof typeof formCopy.sections]} bind:heading>
-					<p class="measure text-slate">{p.teamIntro}</p>
-				</Card>
-				<TeamPanel />
-				{@render stepNav()}
-			{/if}
-		{/key}
-	</PortalShell>
-{:else}
-	<PortalShell title={p.title} name={participant.fullName} sections={sectionsFor}>
-		{#each registrationForm as section (section.id)}
-			<Card id={section.id} title={formCopy.sections[section.id as keyof typeof formCopy.sections]}>
-				<div class="flex flex-col gap-7">
-					{#each visibleFields(section) as field (field.name)}
-						<FormField
-							{field}
-							bind:value={values[field.name]}
-							bind:file={files[field.name]}
-							required={isFieldRequired(field, ruleValues)}
-							profile={participant.profile}
-							locked={consentLocked(field, participant.profile, participant.status)}
-						/>
-					{/each}
-				</div>
-			</Card>
-		{/each}
+			{/each}
 
-		<!-- Sticky, because the editor is five cards long and the save must not be
+			<!-- Sticky, because the editor is five cards long and the save must not be
 		     something you scroll to find. -->
-		<div
-			class="rounded-card sticky bottom-4 flex flex-wrap items-center gap-4 border border-black/[0.06] bg-white/90 px-6 py-4 shadow-[0_10px_30px_-18px_rgba(4,10,11,0.4)] backdrop-blur-md"
-		>
-			<Pill variant="dark" onclick={onSave} disabled={busy}>
-				{busy ? p.saving : p.save}
-			</Pill>
-			{#if notice}
-				<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
-			{/if}
-			{#if error}
-				<span role="alert" class="text-[0.9375rem] text-danger">{error}</span>
-			{/if}
-		</div>
+			<div
+				class="rounded-card sticky bottom-4 flex flex-wrap items-center gap-4 border border-black/[0.06] bg-white/90 px-6 py-4 shadow-[0_10px_30px_-18px_rgba(4,10,11,0.4)] backdrop-blur-md"
+			>
+				<Pill variant="dark" onclick={onSave} disabled={busy}>
+					{busy ? p.saving : p.save}
+				</Pill>
+				{#if notice}
+					<span role="status" class="text-[0.9375rem] text-teal-700">{notice}</span>
+				{/if}
+				{#if error}
+					<span role="alert" class="text-[0.9375rem] text-danger">{error}</span>
+				{/if}
+			</div>
+		{/if}
 	</PortalShell>
 {/if}

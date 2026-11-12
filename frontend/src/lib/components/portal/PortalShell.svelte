@@ -123,7 +123,7 @@
 						<a
 							href="#{section.id}"
 							aria-current={active === section.id ? 'true' : undefined}
-							class="shrink-0 rounded-full border border-white/60 px-4 py-2 text-[0.8125rem] whitespace-nowrap text-white no-underline transition-colors aria-[current]:border-transparent aria-[current]:bg-white aria-[current]:text-teal-700"
+							class="inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/60 px-4 py-2 text-[0.8125rem] whitespace-nowrap text-white no-underline transition-colors aria-[current]:border-transparent aria-[current]:bg-white aria-[current]:text-teal-700"
 						>
 							{section.label}
 						</a>

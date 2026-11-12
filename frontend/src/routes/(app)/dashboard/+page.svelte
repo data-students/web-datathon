@@ -185,7 +185,7 @@
 									type="button"
 									onclick={withdraw}
 									disabled={withdrawing}
-									class="inline-flex h-10 items-center rounded-full bg-danger-night px-5 font-medium text-night transition-opacity hover:opacity-90 disabled:opacity-50"
+									class="inline-flex h-11 items-center rounded-full bg-danger-night px-5 font-medium text-night transition-opacity hover:opacity-90 disabled:opacity-50"
 								>
 									{withdrawing ? d.withdraw.busy : d.withdraw.confirm}
 								</button>
@@ -205,7 +205,7 @@
 							<button
 								type="button"
 								onclick={() => (confirming = true)}
-								class="ml-1 text-white/80 underline decoration-white/35 underline-offset-[3px] transition-colors hover:text-white hover:decoration-white"
+								class="ml-1 inline-flex min-h-11 items-center text-white/80 underline decoration-white/35 underline-offset-[3px] transition-colors hover:text-white hover:decoration-white"
 							>
 								{d.withdraw.link}
 							</button>

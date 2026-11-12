@@ -33,7 +33,8 @@
 		'active:translate-y-px disabled:pointer-events-none disabled:opacity-45';
 
 	const sizes = {
-		sm: 'h-9 px-4 text-[0.8125rem]',
+		// 36px is a pointer size; on a phone the same pill takes a thumb.
+		sm: 'h-9 max-md:h-11 px-4 text-[0.8125rem]',
 		md: 'h-11 px-6 text-[0.9375rem]'
 	};
 
