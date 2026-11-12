@@ -101,11 +101,12 @@ func announceMission(app core.App, url string, mission missionState, dryRun bool
 	}
 }
 
+// missionTimeInMadrid uses the package's `madrid` clock (tickets_vr.go), which
+// falls back to CET when there is no zone database. The production image is
+// alpine without tzdata, so loading the zone here and keeping UTC on failure
+// announced every mission an hour early.
 func missionTimeInMadrid(at time.Time) string {
-	if madrid, err := time.LoadLocation("Europe/Madrid"); err == nil {
-		at = at.In(madrid)
-	}
-	return at.Format("15:04")
+	return clock(at)
 }
 
 func postToDiscord(url, text string) error {
