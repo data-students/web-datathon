@@ -347,7 +347,7 @@
 				{/if}
 
 				<label
-					class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-teal-700 px-4 text-[0.8125rem] font-medium text-white transition-colors hover:bg-teal-600"
+					class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-teal-700 px-4 text-[0.8125rem] font-medium text-white transition-colors hover:bg-teal-600"
 				>
 					<Icon name="upload" size="0.95rem" />
 					{t.file.upload}

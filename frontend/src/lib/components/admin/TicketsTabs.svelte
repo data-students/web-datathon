@@ -23,12 +23,15 @@
 	];
 </script>
 
-<nav aria-label={admin.tickets.title} class="mb-6 flex gap-1 border-b border-border-subtle">
+<nav
+	aria-label={admin.tickets.title}
+	class="mb-6 flex flex-wrap gap-x-1 border-b border-border-subtle"
+>
 	{#each tabs as tab (tab.href)}
 		<a
 			href={tab.href}
 			aria-current={page.url.pathname === tab.href ? 'page' : undefined}
-			class="-mb-px border-b-2 border-transparent px-3 py-2 text-[0.9375rem] text-ink-muted transition-colors duration-150 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink"
+			class="-mb-px inline-flex min-h-11 items-center border-b-2 border-transparent px-3 py-2 text-[0.9375rem] whitespace-nowrap text-ink-muted transition-colors duration-150 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink"
 		>
 			{tab.label}
 		</a>
