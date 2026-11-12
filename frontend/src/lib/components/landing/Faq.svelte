@@ -69,8 +69,8 @@
 	<h2
 		class="text-center text-[clamp(2.25rem,6.2vw,5.6rem)] leading-[0.98] font-normal tracking-[-0.038em]"
 	>
-		<span class="block text-slate-soft">{t.faq.lead}</span>
-		<span class="block text-teal-500">{t.faq.accent}</span>
+		<span class="block text-ink-muted">{t.faq.lead}</span>
+		<span class="block text-teal-600">{t.faq.accent}</span>
 	</h2>
 
 	<div class="mx-auto mt-9 max-w-[45rem]">

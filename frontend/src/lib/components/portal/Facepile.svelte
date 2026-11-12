@@ -46,7 +46,7 @@
 				<span
 					aria-hidden="true"
 					title={name}
-					class="grid size-11 place-items-center overflow-hidden rounded-full bg-teal-700/15 text-[0.8125rem] font-medium text-teal-700 ring-2 ring-white"
+					class="grid size-11 place-items-center overflow-hidden rounded-full bg-teal-700/7 text-[0.8125rem] font-medium text-teal-700 ring-2 ring-white"
 				>
 					{#if photo}
 						<!-- Decorative: the sr-only sibling below already names the person,

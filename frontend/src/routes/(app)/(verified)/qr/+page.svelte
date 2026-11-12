@@ -11,6 +11,7 @@
 	 * The code is rendered here, in the browser: the token is a credential for
 	 * this event, so it never goes to a third-party image service.
 	 */
+	import { untrack } from 'svelte';
 	import QRCode from 'qrcode';
 	import { locale } from '$lib/i18n/index.svelte';
 	import { participant } from '$lib/stores/participant.svelte';
@@ -29,6 +30,8 @@
 
 	/** Renew this long before the code runs out, so a scan never meets a stale one. */
 	const RENEW_BEFORE_MS = 2 * 60_000;
+	/** How long a code lives: qrLifetime in backend/extensions/apis.go. */
+	const QR_LIFETIME_MS = 15 * 60_000;
 	let expires = 0;
 
 	async function load() {
@@ -46,7 +49,10 @@
 				scale: 10,
 				color: { dark: '#040a0bff', light: '#ffffffff' }
 			});
-			expires = Date.parse(issued.expires);
+			// Counted from now on this phone's own clock, not from the server's
+			// `expires`: a phone whose clock is a quarter of an hour behind would
+			// otherwise never think the code due, and show an expired one at the door.
+			expires = Date.now() + QR_LIFETIME_MS;
 		} catch {
 			failed = true;
 		} finally {
@@ -59,7 +65,10 @@
 	};
 
 	$effect(() => {
-		load();
+		// untrack: load() reads `busy`, so calling it tracked made this effect
+		// depend on it. Every finished request flipped `busy` back, re-ran the
+		// effect and asked for another code: a new QR several times a second.
+		untrack(load);
 		const id = setInterval(renewIfDue, 30_000);
 		document.addEventListener('visibilitychange', renewIfDue);
 		return () => {
@@ -104,11 +113,13 @@
 					/>
 					<figcaption class="mt-5">
 						<span
-							class="block text-[1.6rem] leading-none font-semibold tracking-[-0.03em] text-white"
+							class="block text-[1.6rem] leading-none font-semibold tracking-[-0.03em] text-night"
 						>
 							Datathon
 						</span>
-						<span class="mt-1.5 block text-[0.875rem] text-white/85">
+						<!-- Night, not white: the caption sits on the pale end of the
+						     gradient, where white read at 1.8:1. -->
+						<span class="mt-1.5 block text-[0.875rem] text-night/75">
 							{participant.fullName}
 						</span>
 					</figcaption>

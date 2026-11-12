@@ -60,7 +60,7 @@
 
 <footer class="on-night relative overflow-hidden text-white">
 	<div
-		class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#ffffff_0px,#e4f7f8_28px,#9adae1_78px,#4bb0bc_128px,#218491_180px)]"
+		class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#ffffff_0px,#e4f7f8_28px,#9adae1_78px,#4bb0bc_128px,#1c7a76_180px)]"
 	></div>
 
 	<div class="shell pt-[clamp(12rem,17vw,15rem)]">
@@ -70,7 +70,7 @@
 				: 'lg:grid-cols-[1.5fr_repeat(2,1fr)]'}"
 		>
 			<div>
-				<h2 class="kicker text-white/85">{t.footer.follow}</h2>
+				<h2 class="kicker text-white">{t.footer.follow}</h2>
 				<ul class="mt-6 flex gap-3">
 					{#each SOCIAL as network (network.key)}
 						<li>
@@ -90,7 +90,7 @@
 
 			{#each columns as column (column.title)}
 				<nav aria-label={column.title}>
-					<h2 class="kicker text-white/85">{column.title}</h2>
+					<h2 class="kicker text-white">{column.title}</h2>
 					<ul class="mt-6 flex flex-col gap-2.5">
 						{#each column.links as link (link.label)}
 							<li>
@@ -98,7 +98,7 @@
 									href={link.href}
 									target={link.external ? '_blank' : undefined}
 									rel={link.external ? 'noreferrer' : undefined}
-									class="text-[0.9375rem] text-white/85 underline decoration-transparent transition-colors hover:text-white hover:decoration-white/60"
+									class="text-[0.9375rem] text-white underline decoration-transparent transition-colors hover:text-white hover:decoration-white/60"
 								>
 									{link.label}
 								</a>
