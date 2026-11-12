@@ -152,7 +152,7 @@
 						{#if name}
 							<p class="mt-3.5 flex items-center gap-2.5 text-[0.875rem] text-graphite">
 								<span
-									class="grid size-7 place-items-center rounded-full bg-teal-700/15 text-[0.75rem] font-medium text-teal-700"
+									class="grid size-7 place-items-center rounded-full bg-teal-700/10 text-[0.75rem] font-medium text-teal-700"
 									aria-hidden="true"
 								>
 									{name.slice(0, 1).toUpperCase()}
