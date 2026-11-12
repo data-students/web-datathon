@@ -26,8 +26,7 @@ const PUBLIC_ROUTES = ['/', ...Object.values(POLICY_ROUTES)];
 /**
  * Everything behind a sign-in: the two sign-in pages, the staff area, the
  * dashboard (the one portal screen not in the nav) and the nav itself. Each is
- * also a prefix — `/admin` covers `/admin/review`, `/challenges` covers
- * `/challenges/{id}`.
+ * also a prefix — `/admin` covers `/admin/review` and `/admin/tickets/log`.
  */
 // A Set, because `/dashboard` is both a door of its own and a nav entry, and
 // every duplicate here is a duplicate line in robots.txt and _redirects.
