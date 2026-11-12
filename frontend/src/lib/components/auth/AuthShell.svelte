@@ -61,7 +61,7 @@
 		<div class="flex items-center justify-between gap-4 lg:pr-8">
 			<a
 				href="/"
-				class="text-[1.0625rem] font-semibold tracking-[-0.02em] whitespace-nowrap {night
+				class="inline-flex min-h-11 items-center text-[1.0625rem] font-semibold tracking-[-0.02em] whitespace-nowrap {night
 					? 'text-white'
 					: 'text-night'}"
 			>

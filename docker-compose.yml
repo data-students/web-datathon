@@ -86,6 +86,11 @@ services:
         - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://127.0.0.1:3000}
         # This stack runs the backend, so it opens registration unless told not to.
         - PUBLIC_REGISTRATION_OPEN=${PUBLIC_REGISTRATION_OPEN:-true}
+        # The activities' web switches, off unless set; each needs its server
+        # switch above as well.
+        - PUBLIC_MISSIONS_ENABLED=${PUBLIC_MISSIONS_ENABLED:-false}
+        - PUBLIC_VR_ENABLED=${PUBLIC_VR_ENABLED:-false}
+        - PUBLIC_PITCH_ENABLED=${PUBLIC_PITCH_ENABLED:-false}
     container_name: sveltekit
     restart: unless-stopped
     ports:
@@ -98,7 +103,7 @@ services:
   # readable at http://localhost:8025. Nothing leaves the machine. A production
   # deployment points the SMTP_* variables at a real server instead.
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.33.1
     container_name: mailpit
     restart: unless-stopped
     ports:

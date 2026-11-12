@@ -394,3 +394,26 @@
 		);
 	}
 }
+
+/*
+ * Phones. Outside every layer on purpose, so it also beats the text-[…] and
+ * py-… utilities on the staff screens' fields.
+ *
+ * 16px is not a matter of taste: iOS Safari zooms the whole page when a field
+ * under 16px takes focus, and does not zoom back. 44px is the tap target.
+ */
+@media (max-width: 767.98px), (pointer: coarse) {
+	input:not([type='checkbox'], [type='radio'], [type='file']),
+	select,
+	textarea {
+		font-size: 1rem;
+		min-height: 2.75rem;
+	}
+
+	/* The label is what a thumb hits, not the 18px box inside it. */
+	label:has(> input[type='checkbox'], > input[type='radio']) {
+		min-height: 2.75rem;
+		min-width: 2.75rem;
+		align-items: center;
+	}
+}

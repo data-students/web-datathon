@@ -6,7 +6,7 @@ import "time"
 // can reach them without a database.
 //
 // The catalogue and every rule here mirror frontend/src/lib/missions/missions.ts,
-// which the participant screen and the staff mock run on. The two must agree:
+// which the participant screen runs on. The two must agree:
 // the screen predicts what a scan will do, and this decides it. A change to one
 // is a change to both, and missions_rules_test.go repeats the frontend's cases
 // to catch them drifting.

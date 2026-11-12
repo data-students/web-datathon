@@ -230,7 +230,7 @@ export type ScanOutcome = VisitOutcome | PrizeOutcome;
 /**
  * What a staff scan at a mission should do, decided from the participant's
  * progress alone. The same rules extensions/missions_rules.go enforces, kept
- * here so the mock and the tests agree with it.
+ * here so the screen and the tests agree with it.
  */
 export function decideScan(
 	missions: readonly MissionState[],

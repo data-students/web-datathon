@@ -45,6 +45,7 @@ Cada parte necesita su interruptor en los dos lados.
 - **Rondas side** (`PITCH_ROUNDS_ENABLED`): el ticket pregunta además por una side challenge y por el jurado de sponsors, y hay segundos turnos.
 - **Correos** (`PITCH_NOTIFY_ENABLED`): uno por miembro cuando se publica el orden y otro cuando solo queda un grupo delante, con el mismo estilo que el resto.
   - **Cuándo publicar:** salen de uno en uno por la cola de correo, y unas 410 personas tardan unos 35 minutos. Publica el orden antes de las 13:00.
+  - **Si Gmail frena:** con una respuesta 4xx la cola entera se para 15 minutos (`holdOffPause` en `mail.go`). El aviso de "queda un grupo delante" puede llegar tarde, así que en sala el staff también llama al siguiente.
 
 ## QR
 
@@ -93,7 +94,14 @@ Para verlo en el navegador, levanta el backend con los interruptores del servido
 
 1. **Antes:**
    - Haz una copia de seguridad: panel → *Settings → Backups*.
-   - Sube el límite por IP: panel → *Settings → Application → Rate limiting*, regla `/api/`. Con el valor por defecto (300 cada 10 s), la wifi del recinto, que pone a cientos de personas detrás de una IP, se queda fuera; la prueba de carga lo confirmó. Pon unas 3000 cada 10 s.
+   - Cambia el límite por IP: panel → *Settings → Application → Rate limiting*. La wifi del recinto pone a cientos de personas detrás de una IP. Con el valor por defecto (300 cada 10 s) falla el 59 % de las peticiones, y subiendo solo `/api/` a 3000 cada 10 s **sigue fallando el 16 %** (`scripts/k6/results/500vus-2cpu/RESULTS.md`). El único juego que pasó al 0 % es este (`scripts/k6/run.sh`, `signed-in-free`):
+
+     | Regla | Máximo | Ventana | Audiencia |
+     |---|---:|---:|---|
+     | `*:auth` | 5000 | 10 s | todos |
+     | `*:create` | 5000 | 5 s | todos |
+     | `/api/batch` | 3 | 1 s | todos |
+     | `/api/` | 3000 | 10 s | solo `@guest` |
 2. **Desplegar con todo apagado:** primero el backend, que aplica las migraciones, y después la web. No cambia nada visible.
 3. **El día antes, encender en este orden:**
    - en el servidor, `VR_ENABLED` y `PITCH_ENABLED`;
@@ -102,7 +110,7 @@ Para verlo en el navegador, levanta el backend con los interruptores del servido
 4. **Avisos:**
    - Misiones: `MISSIONS_NOTIFY_ENABLED=true` y `DISCORD_WEBHOOK_URL` (un webhook del canal de anuncios).
    - Presentaciones: `PITCH_NOTIFY_ENABLED=true`.
-   - En los dos casos, primero con su `_DRY_RUN=true`. Mira en el log qué haría y después quita el dry run.
+   - En los dos casos, primero con su `_DRY_RUN=true`. Mira en el log qué haría y después quita el dry run. Comprueba que la hora del mensaje es la de Barcelona: la imagen Docker no trae base de zonas horarias.
 5. **Rondas side:** `PITCH_ROUNDS_ENABLED=true` el domingo antes de las 9:00, solo si las hay.
 6. **Para apagar:** al revés. Los datos se quedan.
 
