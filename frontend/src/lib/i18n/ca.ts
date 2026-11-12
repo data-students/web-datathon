@@ -750,9 +750,8 @@ export const ca = {
 					"Un sol premi, el del teu nivell. Es recull al final, a l'estand de premis, amb el teu QR.",
 				prizeClaimed: (tier: string) => `Ja tens el teu premi: ${tier}.`
 			},
-			// Always on, never behind a flag. The reminder email carries the same
-			// sentence (backend/extensions/templates/talk_notice.html) and a Go test
-			// fails if the two drift apart. No talk times here: they can move.
+			// Always on, never behind a flag. Only the web says it: no email or
+			// Discord post carries it. No talk times here: they can move.
 			talkNotice: "Per recollir els premis has d'anar com a mínim a una de les tres xerrades.",
 			mapTitle: "Desbloqueja l'Eixample",
 			slogan: {
