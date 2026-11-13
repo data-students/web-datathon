@@ -25,6 +25,7 @@
 	} from '$lib/missions/missions';
 	import { parseMadridDateTime, toMadridDateTimeInput } from '$lib/missions/time';
 	import { missionsAdminSource, type MissionsOverview } from '$lib/missions/source';
+	import { isAdmin } from '$lib/stores/auth';
 	import AdminShell from '$lib/components/admin/AdminShell.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
@@ -41,9 +42,13 @@
 		loading = true;
 		failed = false;
 		try {
+			// Overview is admin-only stats on the 735 participants
+			// (backend/extensions/missions.go); a volunteer's session can set up
+			// and run the scanner below with just `settings`, so it is not asked
+			// for one, rather than loading it and having the 403 fail the page.
 			[settings, overview] = await Promise.all([
 				missionsAdminSource.settings(),
-				missionsAdminSource.overview()
+				$isAdmin ? missionsAdminSource.overview() : Promise.resolve(null)
 			]);
 		} catch {
 			failed = true;
