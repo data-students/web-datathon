@@ -4,9 +4,13 @@
 	 * and which room, the team presents to.
 	 *
 	 * Only while the team has none: any member chooses it, once, until it
-	 * closes at lunch (or earlier, if staff close it). Once chosen it is fixed
-	 * and shown in the ticket (PitchSignup); only staff change it. A tap saves it
-	 * straight away, as picking a VR hour does.
+	 * closes at lunch (or earlier, if staff close it). Once chosen it is fixed;
+	 * only staff change it. A tap saves it straight away, as picking a VR hour
+	 * does.
+	 *
+	 * Rendered in its own card all weekend, so once it is chosen this is where
+	 * the team keeps seeing which one — not only repeated in small print inside
+	 * the presentation ticket.
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { TicketsError, ticketsSource, type PitchView } from '$lib/tickets/source';
@@ -55,12 +59,22 @@
 			minute: '2-digit'
 		})
 	);
+	// Once chosen, `current` is the challenge's id; the name is what the team
+	// reads. Not found (it would mean a challenge was deleted) falls back to
+	// nothing rather than throwing.
+	const currentName = $derived(challenge.options.find((o) => o.id === challenge.current)?.name);
 </script>
 
-<section aria-labelledby="pitch-challenge" class="flex flex-col gap-3">
-	<h3 id="pitch-challenge" class="kicker text-slate">{c.heading}</h3>
-
-	{#if challenge.open}
+{#if challenge.current}
+	<dl>
+		<dt class="kicker text-slate">{c.heading}</dt>
+		<dd class="mt-1.5 text-[1.1rem] font-medium text-graphite">{currentName}</dd>
+		<dd class="measure mt-1 text-pretty text-[0.875rem] text-slate">
+			{t.portal.tickets.pitch.registration.challengeFixed}
+		</dd>
+	</dl>
+{:else if challenge.open}
+	<div class="flex flex-col gap-3">
 		<p class="measure text-pretty text-graphite">{c.intro}</p>
 		<p class="measure text-pretty text-[0.875rem] text-slate">{c.until(closes)}</p>
 		<div aria-live="polite">
@@ -89,7 +103,7 @@
 				</li>
 			{/each}
 		</ul>
-	{:else}
-		<p class="measure text-pretty text-graphite">{c.noneClosed}</p>
-	{/if}
-</section>
+	</div>
+{:else}
+	<p class="measure text-pretty text-graphite">{c.noneClosed}</p>
+{/if}
