@@ -14,12 +14,13 @@ import (
 
 // Choosing the team's challenge, on Saturday morning.
 //
-// Any member may choose it until challengeCloseAt, or until staff close it
-// earlier. Once chosen it is fixed: only staff change it, on the team record
-// (Lucía, 2026-10-23). It is the `challenge` the team already had — only the
-// leader could set it before, and with tickets off that is still how it works.
-// Juries are made of challenges, so this is what decides which room a team
-// presents in.
+// Any member may choose it, and change it again, until challengeCloseAt, or
+// until staff close it earlier; after that, only staff change it, on the team
+// record. (Lucía, 2026-10-23, approved it fixed after one choice; Lucía,
+// 2026-11-13, changed it to freely changeable until the deadline.) It is the
+// `challenge` the team already had — only the leader could set it before, and
+// with tickets off that is still how it works. Juries are made of challenges,
+// so this is what decides which room a team presents in.
 
 // windowSettings is a staff switch over a stretch of time: auto follows the
 // clock; on and off override it.
@@ -75,9 +76,12 @@ func challengeView(app core.App, team *core.Record, now time.Time) (map[string]a
 	}, nil
 }
 
-// pickChallenge sets the team's challenge, for any member while it is open and
-// the team has none. Choosing it again is refused (challenge-locked). Two
-// members choosing at once: the first one stands, the second is refused.
+// pickChallenge sets the team's challenge, for any member while it is open —
+// including changing it to a different one, as many times as they like,
+// until challengePickOpen says no more (Lucía, 2026-11-13: teams may change
+// their mind, not only pick once). Two members at once: whichever write lands
+// last stands; there is nothing left to referee once a later pick is always
+// allowed.
 func pickChallenge(re *core.RequestEvent) error {
 	uid := re.Auth.Id
 	if re.Auth.GetString("status") != StatusVerified {
@@ -108,9 +112,6 @@ func pickChallenge(re *core.RequestEvent) error {
 		if before == challenge.Id {
 			return nil
 		}
-		if challengeLocked(before, challenge.Id) {
-			return errChallengeLocked
-		}
 		team.Set("challenge", challenge.Id)
 		if err := tx.Save(team); err != nil {
 			return err
@@ -126,8 +127,6 @@ func pickChallenge(re *core.RequestEvent) error {
 		return refuse(re, "no-team")
 	case errors.Is(err, errWindowClosed):
 		return refuse(re, "challenge-closed")
-	case errors.Is(err, errChallengeLocked):
-		return refuse(re, "challenge-locked")
 	case errors.Is(err, errNotFound):
 		return refuse(re, "not-found")
 	case err != nil:
