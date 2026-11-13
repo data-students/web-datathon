@@ -14,6 +14,13 @@
 	 * arrived. The second step says which address it went to, because an OTP
 	 * typed against the wrong account fails with no explanation.
 	 *
+	 * Anybody who types their email here gets a code, whether they are an
+	 * `admins` record or not: `/api/staff/request-otp` (backend/extensions/
+	 * staff_otp.go) creates a `volunteers` account for an email it has not
+	 * seen before and emails that one instead. Decision of Lucía's,
+	 * 2026-11-13 — no allowlist, so the door relies on this address not being
+	 * public and on a volunteer account only ever reaching the scanners.
+	 *
 	 * The copy lives in the dictionary rather than in this markup. Staff tooling
 	 * is English-only today, and PRODUCT.md is explicit that this is a temporary
 	 * state and that new staff work must not harden English strings into the
@@ -22,14 +29,14 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { pb } from '$lib/utils/pocketbase';
-	import { isAdmin } from '$lib/stores/auth';
+	import { isAdmin, isStaff, isVolunteer } from '$lib/stores/auth';
 	import { locale } from '$lib/i18n/index.svelte';
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import PlanDrawing from '$lib/components/landing/PlanDrawing.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
-	if ($isAdmin) goto('/admin/dashboard');
+	if ($isStaff) goto($isVolunteer ? '/admin/attendance' : '/admin/dashboard');
 
 	const t = $derived(locale.t);
 	const l = $derived(t.portal.adminLogin);
@@ -37,6 +44,7 @@
 	let email = $state('');
 	let otp = $state('');
 	let otpId = $state('');
+	let otpCollection = $state<'admins' | 'volunteers'>('volunteers');
 	let step = $state<'email' | 'otp'>('email');
 	let busy = $state(false);
 	let error = $state('');
@@ -49,8 +57,12 @@
 		busy = true;
 		error = '';
 		try {
-			const result = await pb.collection('admins').requestOTP(email);
+			const result = await pb.send<{ collection: 'admins' | 'volunteers'; otpId: string }>(
+				'/api/staff/request-otp',
+				{ method: 'POST', body: { email } }
+			);
 			otpId = result.otpId;
+			otpCollection = result.collection;
 			step = 'otp';
 			// The step swaps the form under the pointer; put the cursor in the one
 			// box that now matters rather than leaving focus on a replaced button.
@@ -67,8 +79,8 @@
 		busy = true;
 		error = '';
 		try {
-			await pb.collection('admins').authWithOTP(otpId, otp);
-			goto('/admin/dashboard');
+			await pb.collection(otpCollection).authWithOTP(otpId, otp);
+			goto($isAdmin ? '/admin/dashboard' : '/admin/attendance');
 		} catch {
 			error = l.codeFailed;
 		} finally {

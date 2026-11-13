@@ -30,6 +30,7 @@ export enum Collections {
 	TicketNotifications = "ticket_notifications",
 	TicketSettings = "ticket_settings",
 	Users = "users",
+	Volunteers = "volunteers",
 	VrScores = "vr_scores",
 	VrSlots = "vr_slots",
 	VrTickets = "vr_tickets",
@@ -507,6 +508,17 @@ export type UsersRecord = {
 	withdrawn_from?: string
 }
 
+export type VolunteersRecord = {
+	created: IsoAutoDateString
+	email: string
+	emailVisibility?: boolean
+	id: string
+	password: string
+	tokenKey: string
+	updated: IsoAutoDateString
+	verified?: boolean
+}
+
 export enum VrScoresGameOptions {
 	"round" = "round",
 	"tiebreak" = "tiebreak",
@@ -590,6 +602,7 @@ export type TicketAuditResponse<Tafter = unknown, Tbefore = unknown, Texpand = u
 export type TicketNotificationsResponse<Texpand = unknown> = Required<TicketNotificationsRecord> & BaseSystemFields<Texpand>
 export type TicketSettingsResponse<Tvalue = unknown, Texpand = unknown> = Required<TicketSettingsRecord<Tvalue>> & BaseSystemFields<Texpand>
 export type UsersResponse<Texpand = unknown> = Required<UsersRecord> & AuthSystemFields<Texpand>
+export type VolunteersResponse<Texpand = unknown> = Required<VolunteersRecord> & AuthSystemFields<Texpand>
 export type VrScoresResponse<Texpand = unknown> = Required<VrScoresRecord> & BaseSystemFields<Texpand>
 export type VrSlotsResponse<Texpand = unknown> = Required<VrSlotsRecord> & BaseSystemFields<Texpand>
 export type VrTicketsResponse<Texpand = unknown> = Required<VrTicketsRecord> & BaseSystemFields<Texpand>
@@ -621,6 +634,7 @@ export type CollectionRecords = {
 	ticket_notifications: TicketNotificationsRecord
 	ticket_settings: TicketSettingsRecord
 	users: UsersRecord
+	volunteers: VolunteersRecord
 	vr_scores: VrScoresRecord
 	vr_slots: VrSlotsRecord
 	vr_tickets: VrTicketsRecord
@@ -651,6 +665,7 @@ export type CollectionResponses = {
 	ticket_notifications: TicketNotificationsResponse
 	ticket_settings: TicketSettingsResponse
 	users: UsersResponse
+	volunteers: VolunteersResponse
 	vr_scores: VrScoresResponse
 	vr_slots: VrSlotsResponse
 	vr_tickets: VrTicketsResponse
