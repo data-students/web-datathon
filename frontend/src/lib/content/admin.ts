@@ -386,9 +386,13 @@ export const admin = {
 		inTeam: 'In a team',
 		solo: 'Without a team',
 		undecided: 'Not said yet',
+		anyAttendance: 'Any check-in status',
+		checkedIn: 'Checked in',
+		notCheckedIn: 'Not checked in',
 		fieldLabel: 'Field',
 		universityLabel: 'University',
 		teamLabel: 'Team situation',
+		attendanceLabel: 'Check-in',
 		levelLabel: 'Level',
 		anyLevel: 'Any level',
 		genderLabel: 'Gender',
@@ -407,7 +411,8 @@ export const admin = {
 			team: 'Team',
 			status: 'Status',
 			votes: 'Votes',
-			submitted: 'Sent'
+			submitted: 'Sent',
+			attendance: 'Checked in'
 		},
 		teams: {
 			empty: 'No teams yet.',
