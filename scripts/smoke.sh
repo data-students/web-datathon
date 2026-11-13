@@ -656,7 +656,7 @@ users_patch "$VERIFIED_ID" '{"status":"VERIFIED","reminded_at":""}'
 if [ "$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF")" != 404 ]; then
 	check "a participant cannot ask for a test of the reminder" 403 \
 		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $TOKEN")"
-	check "staff get every version of the reminder" 6 \
+	check "staff get the reminder as a test" 1 \
 		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $STAFF" >/dev/null; json 'd["sent"]' </tmp/smoke-body.json)"
 	check "a test goes to whoever asked" yes "$(mailed "$STAFF_EMAIL" "[Prova: sense equip]")"
 	check "a test marks nobody as sent" 1 \
