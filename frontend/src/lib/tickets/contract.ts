@@ -154,8 +154,9 @@ export interface TicketsSource {
 	chooseVr(slot: string): Promise<VrChooseResult>;
 	pitch(): Promise<PitchView>;
 	/**
-	 * Only while the team has no challenge: once chosen it is fixed. Refused
-	 * with `challenge-closed`, `challenge-locked`, `no-team` or `not-found`.
+	 * Sets the team's challenge, or changes it to a different one, any number
+	 * of times while it is open. Refused with `challenge-closed`, `no-team` or
+	 * `not-found`.
 	 */
 	pickChallenge(challenge: string): Promise<PitchView>;
 	/**

@@ -304,11 +304,12 @@ func checkTeamEdit(e *core.RecordRequestEvent, original *core.Record) error {
 		return nil
 	}
 
-	// With the presentations on, the challenge has a deadline and, once chosen, is fixed
-	// (tickets_challenge.go): only staff change it, the leader included.
+	// With the presentations on, the challenge has a deadline (tickets_challenge.go):
+	// the leader may change it as often as they like until then, same as a
+	// member picking through pickChallenge, but not after — only staff do, past
+	// that point.
 	if pitchEnabled() && e.Record.GetString("challenge") != original.GetString("challenge") &&
-		(!challengePickOpen(e.App, time.Now()) ||
-			challengeLocked(original.GetString("challenge"), e.Record.GetString("challenge"))) {
+		!challengePickOpen(e.App, time.Now()) {
 		return apis.NewForbiddenError("The challenge can no longer be changed", nil)
 	}
 

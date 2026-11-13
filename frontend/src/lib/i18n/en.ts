@@ -820,11 +820,13 @@ export const en: Dictionary = {
 				challenge: {
 					heading: 'Your challenge',
 					intro:
-						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose it, and once chosen it doesn't change.",
+						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose or change it, until it closes.",
 					until: (when: string) => `You have until ${when}.`,
 					choose: 'Choose',
+					chosen: 'Chosen',
+					chosenNote: (when: string) => `Anyone in the team can change it until ${when}.`,
+					finalNote: "It can't be changed any more. If it isn't yours, talk to the organisers.",
 					closedNow: 'It has just closed. Talk to the organisers.',
-					locked: 'Someone in your team has already chosen it. Now you can see which one.',
 					noneClosed:
 						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
 				},
@@ -842,8 +844,7 @@ export const en: Dictionary = {
 						"Sign-up is closed and you didn't sign up: you won't present. If that's wrong, talk to the organisers.",
 					noChallenge: 'You need a challenge first.',
 					challenge: 'Challenge',
-					challengeFixed:
-						"It can't be changed any more. If it isn't yours, talk to the organisers.",
+					challengeFixed: "If it isn't yours, talk to the organisers.",
 					closedNow: "It has just closed: it can't be changed.",
 					ticket: {
 						heading: 'Presentation ticket',

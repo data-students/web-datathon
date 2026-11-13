@@ -911,11 +911,13 @@ export const ca = {
 				challenge: {
 					heading: 'El vostre challenge',
 					intro:
-						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar qualsevol de l'equip, i un cop triat ja no es canvia.",
+						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar o canviar qualsevol de l'equip, fins que es tanqui.",
 					until: (when: string) => `Teniu fins ${when}.`,
 					choose: 'Tria',
+					chosen: 'Triat',
+					chosenNote: (when: string) => `Qualsevol de l'equip el pot canviar fins ${when}.`,
+					finalNote: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat. Parleu amb l'organització.",
-					locked: "Algú de l'equip ja l'ha triat. Ara veus quin és.",
 					noneClosed:
 						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
 				},
@@ -933,7 +935,7 @@ export const ca = {
 						"La inscripció s'ha tancat i no us vau inscriure: no presenteu. Si és un error, parleu amb l'organització.",
 					noChallenge: 'Primer heu de tenir un challenge.',
 					challenge: 'Challenge',
-					challengeFixed: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
+					challengeFixed: "Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat: no es pot canviar.",
 					// With the side rounds on: the same window, asking more.
 					ticket: {
