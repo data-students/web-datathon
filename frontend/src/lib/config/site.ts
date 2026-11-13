@@ -73,6 +73,12 @@ export const MISSIONS_ENABLED = env.PUBLIC_MISSIONS_ENABLED === 'true';
 export const VR_ENABLED = env.PUBLIC_VR_ENABLED === 'true';
 export const PITCH_ENABLED = env.PUBLIC_PITCH_ENABLED === 'true';
 
+/**
+ * The Data Missions page. One constant so the nav and every sentence that
+ * mentions activities or missions (see `MissionsText`) point at the same place.
+ */
+export const DATA_MISSIONS_PATH = '/data-missions';
+
 /** Where the missions are announced as they open, and where people look for a team. */
 export const DISCORD_INVITE = 'https://discord.gg/Rw8Qd9V3CF';
 /**

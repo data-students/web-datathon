@@ -374,9 +374,12 @@
 		-webkit-text-stroke: 3px var(--halo);
 		paint-order: stroke fill;
 	}
-	/* The back row is the narrowest: Check-in has to fit ~44 px. */
+	/* The back row is the narrowest: Check-in has to fit ~44 px. It was
+	   0.65625rem (10.5px), under the project's 11px floor; at 0.6875rem
+	   "Check-in" measures ~50px with ~50px clear to the next tile, so it still
+	   fits without crowding GitHub's label. */
 	.label.first {
-		font-size: 0.65625rem;
+		font-size: 0.6875rem;
 	}
 	@media (min-width: 640px) {
 		.label,

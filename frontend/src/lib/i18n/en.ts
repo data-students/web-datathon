@@ -21,7 +21,7 @@ export const en: Dictionary = {
 
 	errorPage: {
 		notFound: {
-			title: 'Oops! Nothing here.',
+			title: 'Nothing here.',
 			body: 'The link may be old, or a letter slipped in somewhere.'
 		},
 		failed: {
@@ -62,7 +62,7 @@ export const en: Dictionary = {
 
 	hero: {
 		dateline: '6th edition · Barcelona · 14-15 November 2026',
-		lede: 'Connect, innovate and turn the world of data on its head, building bridges between strategy and technical creativity to redefine the way we understand the world.',
+		lede: 'A weekend to solve real challenges with data, as a team.',
 		artAlt:
 			"Animated plan of Barcelona's Eixample in perspective: the grid swells in the distance and settles into chamfered blocks crossed by the Diagonal, on black",
 		stats: [
@@ -73,11 +73,7 @@ export const en: Dictionary = {
 	},
 
 	statement: {
-		lines: [
-			'A marathon of code and creativity.',
-			'48 hours, 3 challenges, 1 goal:',
-			'turn data into things that work.'
-		]
+		lines: ['A weekend of code.', '48 hours and 3 challenges', 'to solve with real data.']
 	},
 
 	sponsors: {
@@ -89,7 +85,7 @@ export const en: Dictionary = {
 
 	factsheet: {
 		kicker: 'THE SHORT VERSION',
-		lead: 'Datathon FME is the weekend competition where you solve problems from the real world using AI, machine learning and data science. All of it combined with workshops, downtime and pure networking.',
+		lead: 'Datathon FME is a weekend competition: you solve real problems with AI, machine learning and data science. There are also workshops, time to switch off and plenty of people to meet.',
 		aside:
 			'Sign in with your account and send your application. The organising team reviews it before confirming your place.',
 		asideCta: 'Create account',
@@ -106,7 +102,7 @@ export const en: Dictionary = {
 		},
 		when: {
 			title: 'When?',
-			primary: 'One weekend, 48 hours of total immersion.',
+			primary: 'One weekend, 48 hours.',
 			secondary: '14 and 15 November 2026',
 			monthLabel: 'November 2026',
 			weekdays: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'],
@@ -115,13 +111,13 @@ export const en: Dictionary = {
 		},
 		who: {
 			title: 'Who?',
-			primary: 'Open to anyone who loves working with data.',
+			primary: 'For anyone who likes working with data.',
 			secondary: 'University students and recent graduates'
 		}
 	},
 
 	video: {
-		accent: 'A recap of the last edition!',
+		accent: 'A recap of the last edition',
 		play: 'Play the recap of the previous edition',
 		posterAlt: 'A full lecture hall during the challenge briefing at the previous edition'
 	},
@@ -130,7 +126,7 @@ export const en: Dictionary = {
 		schedule: {
 			n: '01',
 			title: 'Schedule',
-			body: 'Opening, workshops, mentoring, activities and the prize-giving: the whole weekend, hour by hour.',
+			body: 'Opening, workshops, mentoring, {missions} activities and the prize-giving: the whole weekend, hour by hour.',
 			cta: 'Download schedule',
 			file: '/schedule-datathon-fme.pdf',
 			panel: {
@@ -179,30 +175,30 @@ export const en: Dictionary = {
 			bodyBefore: "We're the ",
 			bodyLink: "Data Students' Association",
 			bodyAfter:
-				' and, side by side with the FME, we run the sixth edition of the Datathon. Our big goal? Connect young talent and grow data science inside the Catalan ecosystem. If you are studying Data Science and Engineering (or this world simply fascinates you), this is your place. Are you joining us?',
+				' and, with the FME, we run the sixth edition of the Datathon. We want young people in data to meet each other and data science to grow in Catalonia. If you study Data Science and Engineering, or you just like data, come along.',
 			cta: 'Get in touch',
 			imageAlt: 'Participants working through code on a laptop during the event'
 		},
 		contribute: {
 			n: '03',
 			title: 'Want to contribute?',
-			body: 'Want to back young data science talent? Sponsor the event by dropping us an email. And if you have questions, ideas or suggestions for future projects, we would love to hear them.',
+			body: 'Want to support young people in data science? Email us to sponsor the event. You can also write if you have questions or ideas for future editions.',
 			cta: 'Get in touch',
 			imageAlt:
 				'An organiser presenting from the lectern at the School of Mathematics and Statistics'
 		},
 		volunteer: {
 			n: '04',
-			title: 'Be a volunteer!',
-			body: 'The behind the data experience. Join the team that makes Datathon FME happen from the inside. A unique chance to live the event and connect with 100% of our talent community.',
+			title: 'Be a volunteer',
+			body: 'Join the team that runs Datathon FME. You see the event from the inside and get to know the whole community.',
 			cta: 'Get in touch',
 			imageAlt: 'Volunteers helping participants at the check-in desk'
 		}
 	},
 
 	midCta: {
-		kicker: 'YOUR WEEKEND OF DIGITAL TRANSFORMATION STARTS HERE',
-		title: 'Go from analysis to real impact',
+		kicker: '14 AND 15 NOVEMBER · BARCELONA',
+		title: 'Solve a real challenge with data',
 		primary: 'Create account',
 		secondary: 'Check your status'
 	},
@@ -220,7 +216,7 @@ export const en: Dictionary = {
 
 	contact: {
 		title: 'Get in touch',
-		body: 'Whatever your question is, we are here to answer it. If you are a student with doubts about registration, a company interested in sponsoring us, or you simply want to send us ideas for future events, write to us without hesitation.',
+		body: 'Write to us about anything: registration questions, sponsorship or ideas for future editions.',
 		channels: {
 			general: 'General email',
 			sponsors: 'Sponsorship email',
@@ -298,7 +294,7 @@ export const en: Dictionary = {
 		phases: {
 			label: 'HOW THE COMPETITION RUNS',
 			PROFILE: {
-				statement: 'It all starts here: tell us who you are and send us your application!',
+				statement: 'It all starts here: tell us who you are and send us your application.',
 				step: 'Send your application'
 			},
 			WAITLIST: {
@@ -311,15 +307,15 @@ export const en: Dictionary = {
 				step: 'Being verified'
 			},
 			TEAM: {
-				statement: 'You are verified. Now find the team you will build this with',
+				statement: 'You are verified. Now it is time to form a team.',
 				step: 'Create or join a team'
 			},
 			WAIT: {
-				statement: 'Everything is set, so now comes the hard part: waiting. Time to prepare',
+				statement: 'Everything is set. Now you just wait for the day.',
 				step: 'Wait for the competition'
 			},
 			COMPETE: {
-				statement: 'Ready... Steady... Go!',
+				statement: 'This is it. The Datathon starts now.',
 				step: 'Start the challenge'
 			}
 		},
@@ -328,7 +324,7 @@ export const en: Dictionary = {
 			ask: "Can't make it after all?",
 			link: 'Give up your place',
 			title: 'Give up your place for good?',
-			body: "There's no undo: you'll leave your team and the place goes to someone on the waitlist. Thanks for letting us know!",
+			body: "There's no undo: you'll leave your team and the place goes to someone on the waitlist. Thanks for letting us know.",
 			confirm: 'Yes, give up my place',
 			cancel: 'Keep it',
 			busy: 'Giving it up…',
@@ -421,7 +417,7 @@ export const en: Dictionary = {
 			},
 			solo: {
 				title: 'No team yet?',
-				declare: 'No problem! You can sign up on your own.',
+				declare: 'No problem. You can sign up on your own.',
 				help: 'You can form a team with other participants later on, from the Team page.',
 				confirm: 'Sign up without a team'
 			},
@@ -461,7 +457,9 @@ export const en: Dictionary = {
 		qr: {
 			title: 'QR',
 			personal: 'Personal QR',
-			body: 'Show it at the door, at every activity and at the final presentation.',
+			body: 'Show it at the door, at every {missions} activity and at the final presentation.',
+			expiry:
+				'It expires every 15 minutes and renews itself. If it does not work, reload the page.',
 			alt: 'Personal QR code for entry control'
 		},
 
@@ -519,7 +517,7 @@ export const en: Dictionary = {
 						'There will be photographers at the Datathon and the event will be filmed. ' +
 						'The images will be published on the AED and Datathon channels, and may ' +
 						'include our sponsors. If you would rather not appear, or want a ' +
-						'particular image taken down, write to us at {contact} — before or after ' +
+						'particular image taken down, write to us at {contact}, before or after ' +
 						'the event.'
 				},
 				consent_cv_sponsors: {
@@ -598,7 +596,7 @@ export const en: Dictionary = {
 		},
 
 		login: {
-			title: 'Sign up!',
+			title: 'Sign up',
 			lead: 'Sign in with an account you already have, no new password. We only use your email to write to you.',
 			photoAlt: 'Datathon participants working on their laptops in a classroom at the FME',
 			loading: 'Loading your options...',
@@ -669,7 +667,7 @@ export const en: Dictionary = {
 			talkNotice: 'To collect the prizes you have to go to at least one of the three talks.',
 			mapTitle: 'Unlock the Eixample',
 			slogan: {
-				lead: 'Win prizes by joining the activities!',
+				lead: 'Join the activities and win prizes.',
 				steps: 'Scan · Join · Unlock · Win.'
 			},
 			map: 'Eixample missions map',
@@ -679,8 +677,8 @@ export const en: Dictionary = {
 			detail: {
 				kicker: (code: string) => `Mission ${code}`,
 				what: 'What to do',
-				done: 'Done! It counts towards your level.',
-				open: "It's open. Show your QR to the organisers.",
+				done: 'Done. It counts towards your level.',
+				open: "It's open. Show your QR to the organisers so the activity counts for Data Missions.",
 				scheduled: (day: string, time: string) => `Opens ${day} at ${time}.`,
 				inactive: "It's paused right now. Check back later.",
 				qr: 'Open my QR'
@@ -785,7 +783,7 @@ export const en: Dictionary = {
 				free: (n: number) => (n === 0 ? 'Full' : n === 1 ? '1 place left' : `${n} places left`),
 				yours: 'Yours',
 				noHours: 'No slots left to pick.',
-				moved: 'Done! Your time has changed.',
+				moved: 'Done. Your time has changed.',
 				taken: 'Someone took the last place just before you. Pick another time.',
 				unavailable: "That slot can't be picked any more. Pick another.",
 				fixed: "Your turn can't be changed any more. Talk to the organisers."
@@ -793,7 +791,7 @@ export const en: Dictionary = {
 			pitch: {
 				title: 'Final presentation',
 				everyone:
-					'Everyone who presents shows their own QR to the jury: that is how mission 10 counts for you.',
+					'Everyone who presents shows their own QR to the jury: that is how {missions} mission 10 counts for you.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
 				noTurn:
 					"Your team doesn't have a presentation slot. If that looks wrong, talk to the organisers.",
@@ -806,7 +804,7 @@ export const en: Dictionary = {
 				one: 'Only 1 team to go before you: head to the room.',
 				now: "You're up!",
 				show: 'Show the jury your QR codes, one each.',
-				done: 'You have presented. Well done!',
+				done: 'You have presented. Well done.',
 				unconfirmed:
 					'Awaiting confirmation: your turn has started, but nobody in the team has had their QR scanned yet.',
 				meScanned: "Done: you're down as having presented.",

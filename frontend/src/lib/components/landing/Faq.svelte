@@ -19,8 +19,7 @@
 	let openCategories = $state<Set<string>>(new Set());
 	let openQuestions = $state<Set<string>>(new Set());
 
-	const normalise = (s: string) =>
-		s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+	const normalise = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 	const plain = (q: FaqQuestion) => q.q + ' ' + q.a.map((s) => s.v).join(' ');
 
@@ -75,7 +74,9 @@
 
 	<div class="mx-auto mt-9 max-w-[45rem]">
 		<div class="relative">
-			<span class="pointer-events-none absolute inset-y-0 left-5 grid place-items-center text-slate">
+			<span
+				class="pointer-events-none absolute inset-y-0 left-5 grid place-items-center text-slate"
+			>
 				<Icon name="search" size="1.05rem" />
 			</span>
 			<input
