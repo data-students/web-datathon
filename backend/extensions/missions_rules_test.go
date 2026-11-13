@@ -205,13 +205,18 @@ func TestOnlyMissionsOpeningInFiveMinutesOnTheClockAreDue(t *testing.T) {
 		return out
 	}
 
-	if got := ids("2026-11-14T08:25:00+01:00"); len(got) != 1 || got[0] != "checkin" {
-		t.Errorf("five minutes before check-in: got %v", got)
+	// Check-in gets no reminder (Lucía, 2026-11-13): by then people are
+	// already arriving, so five minutes' notice tells nobody anything useful.
+	if got := ids("2026-11-14T08:25:00+01:00"); len(got) != 0 {
+		t.Errorf("five minutes before check-in: got %v, want none", got)
 	}
-	if got := ids("2026-11-14T08:20:00+01:00"); len(got) != 0 {
+	if got := ids("2026-11-14T11:55:00+01:00"); len(got) != 1 || got[0] != "github" {
+		t.Errorf("five minutes before GitHub 101, the first one that reminds: got %v", got)
+	}
+	if got := ids("2026-11-14T11:50:00+01:00"); len(got) != 0 {
 		t.Errorf("ten minutes before: got %v", got)
 	}
-	if got := ids("2026-11-14T08:29:00+01:00"); len(got) != 0 {
+	if got := ids("2026-11-14T11:59:00+01:00"); len(got) != 0 {
 		t.Errorf("one minute before: got %v", got)
 	}
 	// Opened by hand, so it opens when staff say and gets no reminder.
