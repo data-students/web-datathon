@@ -658,7 +658,7 @@ if [ "$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF")" != 40
 		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $TOKEN")"
 	check "staff get the reminder as a test" 1 \
 		"$(code -X POST "$PB/api/announcements/reminder/preview" -H "Authorization: $STAFF" >/dev/null; json 'd["sent"]' </tmp/smoke-body.json)"
-	check "a test goes to whoever asked" yes "$(mailed "$STAFF_EMAIL" "[Prova: sense equip]")"
+	check "a test goes to whoever asked" yes "$(mailed "$STAFF_EMAIL" "[Prova: tothom]")"
 	check "a test marks nobody as sent" 1 \
 		"$(code "$PB/api/announcements/reminder" -H "Authorization: $STAFF" >/dev/null; json 'd["pending"]' </tmp/smoke-body.json)"
 fi
