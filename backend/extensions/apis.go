@@ -101,6 +101,18 @@ func attendeeName(app core.App, userID string) string {
 	return ""
 }
 
+// attendeeShirtSize is the welcome pack size to hand over at the door
+// (Lucía, 2026-11-13). Empty if the profile has none — the form requires it,
+// but a record saved before that was true, or with no profile at all, must
+// not make the door screen lie about a size.
+func attendeeShirtSize(app core.App, userID string) string {
+	profile, err := app.FindFirstRecordByData("profiles", "uid", userID)
+	if err != nil {
+		return ""
+	}
+	return profile.GetString("shirt_size")
+}
+
 // confirmAttendance validates a QR token and records attendance under the scanning admin.
 func confirmAttendance(re *core.RequestEvent) error {
 	userID, ok := qrTokenUser(re.Request.PathValue("token"))
@@ -123,6 +135,7 @@ func confirmAttendance(re *core.RequestEvent) error {
 		return re.JSON(http.StatusConflict, map[string]string{
 			"status": "already confirmed",
 			"name":   attendeeName(re.App, userID),
+			"shirt":  attendeeShirtSize(re.App, userID),
 			"at":     existing.GetDateTime("created").Time().UTC().Format(time.RFC3339),
 		})
 	}
@@ -143,6 +156,7 @@ func confirmAttendance(re *core.RequestEvent) error {
 	return re.JSON(http.StatusOK, map[string]string{
 		"status": "confirmed",
 		"name":   attendeeName(re.App, userID),
+		"shirt":  attendeeShirtSize(re.App, userID),
 		"at":     record.GetDateTime("created").Time().UTC().Format(time.RFC3339),
 	})
 }

@@ -502,6 +502,7 @@ export const admin = {
 		expired: 'Code expired',
 		offline: 'No connection',
 		offlineBody: 'The check-in was not recorded. Try again.',
+		shirt: (size: string) => `Shirt: ${size}`,
 		cameraDenied: 'No camera access',
 		cameraDeniedBody:
 			'Allow the camera in the browser’s address bar, then reload. On iOS, Safari asks once per site.',
