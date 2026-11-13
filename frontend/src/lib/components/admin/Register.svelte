@@ -15,7 +15,14 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { admin } from '$lib/content/admin';
-	import { AMBIGUOUS, nameOf, standingOf, submittedOn, type Person } from '$lib/config/review';
+	import {
+		AMBIGUOUS,
+		nameOf,
+		parseDate,
+		standingOf,
+		submittedOn,
+		type Person
+	} from '$lib/config/review';
 	import {
 		ProfilesDegreeFieldOptions,
 		ProfilesGenderOptions,
@@ -60,8 +67,10 @@
 		| 'team'
 		| 'status'
 		| 'votes'
-		| 'submitted';
+		| 'submitted'
+		| 'attendance';
 	type TeamFilter = '' | 'TEAM' | 'SOLO' | 'NONE';
+	type AttendanceFilter = '' | 'IN' | 'OUT';
 
 	let standing = $state('');
 	let search = $state('');
@@ -70,6 +79,7 @@
 	let team = $state<TeamFilter>('');
 	let level = $state('');
 	let gender = $state('');
+	let attendance = $state<AttendanceFilter>('');
 	let sortKey = $state<SortKey>('submitted');
 	let descending = $state(true);
 
@@ -89,6 +99,8 @@
 				? 'SOLO'
 				: 'NONE';
 
+	const checkedIn = (person: Person): AttendanceFilter => (person.attendedAt ? 'IN' : 'OUT');
+
 	/** What each column sorts on. An empty string is "no answer" and sinks. */
 	const sortValue: Record<SortKey, (person: Person) => string | number> = {
 		name: (person) => nameOf(person).toLowerCase(),
@@ -98,7 +110,8 @@
 		team: (person) => (person.team?.name ?? '').toLowerCase(),
 		status: (person) => STANDINGS.indexOf(standingOf(person)),
 		votes: (person) => person.votes.for - person.votes.against,
-		submitted: (person) => person.user.submitted_at
+		submitted: (person) => person.user.submitted_at,
+		attendance: (person) => person.attendedAt ?? ''
 	};
 
 	function sortBy(key: SortKey) {
@@ -106,7 +119,7 @@
 		else {
 			sortKey = key;
 			// Dates and vote balances read largest first; words from A.
-			descending = key === 'submitted' || key === 'votes';
+			descending = key === 'submitted' || key === 'votes' || key === 'attendance';
 		}
 	}
 
@@ -128,6 +141,7 @@
 				(!field || person.profile?.degree_field === field) &&
 				(!university || placeOf(person) === university) &&
 				(!team || situation(person) === team) &&
+				(!attendance || checkedIn(person) === attendance) &&
 				(!level || person.profile?.study_level === level) &&
 				(!gender || person.profile?.gender === gender) &&
 				(!needle ||
@@ -148,7 +162,7 @@
 	export const order = (): string[] => shown.map((person) => person.user.id);
 
 	const filtered = $derived(
-		!!(standing || search || field || university || team || level || gender)
+		!!(standing || search || field || university || team || attendance || level || gender)
 	);
 
 	let body = $state<HTMLElement | null>(null);
@@ -173,6 +187,7 @@
 	function clear() {
 		standing = search = field = university = level = gender = '';
 		team = '';
+		attendance = '';
 	}
 
 	const ariaSort = (key: SortKey) =>
@@ -293,6 +308,14 @@
 				<option value="NONE">{admin.register.undecided}</option>
 			</select>
 		</label>
+		<label>
+			<span class="sr-only">{admin.register.attendanceLabel}</span>
+			<select bind:value={attendance} class={select}>
+				<option value="">{admin.register.anyAttendance}</option>
+				<option value="IN">{admin.register.checkedIn}</option>
+				<option value="OUT">{admin.register.notCheckedIn}</option>
+			</select>
+		</label>
 		<p class="ml-auto text-[0.8125rem] text-ink-muted tabular-nums">
 			{admin.register.counts(shown.length, people.length)}
 		</p>
@@ -340,6 +363,9 @@
 					</th>
 					<th class="{th} hidden xl:table-cell" aria-sort={ariaSort('submitted')}>
 						{@render sortable('submitted', admin.register.columns.submitted)}
+					</th>
+					<th class="{th} hidden sm:table-cell" aria-sort={ariaSort('attendance')}>
+						{@render sortable('attendance', admin.register.columns.attendance)}
 					</th>
 				</tr>
 			</thead>
@@ -399,10 +425,23 @@
 						<td class="{cell} hidden whitespace-nowrap text-ink-muted tabular-nums xl:table-cell">
 							{submittedOn(person.user) || admin.applicant.fallbackMissing}
 						</td>
+						<td class="{cell} hidden sm:table-cell">
+							{#if person.attendedAt}
+								<span
+									class="inline-flex items-center gap-1.5 text-teal-700"
+									title={parseDate(person.attendedAt).toLocaleString('en-GB')}
+								>
+									<Icon name="check" size="0.9rem" />
+									{admin.register.checkedIn}
+								</span>
+							{:else}
+								<span class="text-ink-muted">{admin.applicant.fallbackMissing}</span>
+							{/if}
+						</td>
 					</tr>
 				{:else}
 					<tr>
-						<td colspan="8" class="px-4 py-12 text-center">
+						<td colspan="9" class="px-4 py-12 text-center">
 							<p class="text-[0.9375rem] text-ink-muted">{admin.register.empty}</p>
 							{#if filtered}
 								<button
