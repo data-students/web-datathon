@@ -697,12 +697,12 @@ export const en: Dictionary = {
 				xerrada1: {
 					name: 'Talk 1',
 					short: 'Talk 1',
-					desc: 'First talk, by Qualcomm: data engineering and algorithms, in the auditorium.'
+					desc: 'First talk, by Qualcomm, in the auditorium.'
 				},
 				xerrada2: {
 					name: 'Talk 2',
 					short: 'Talk 2',
-					desc: 'Second talk, by Innovamat: machine learning and generative models.'
+					desc: 'Second talk, by Innovamat.'
 				},
 				xerrada3: {
 					name: 'Talk 3',

@@ -783,17 +783,17 @@ export const ca = {
 				xerrada1: {
 					name: 'Xerrada 1',
 					short: 'Xerr. 1',
-					desc: "Primera xerrada, de Qualcomm: enginyeria de dades i algorismes, a l'auditori."
+					desc: "Primera xerrada, a càrrec de Qualcomm, a l'auditori."
 				},
 				xerrada2: {
 					name: 'Xerrada 2',
 					short: 'Xerr. 2',
-					desc: "Segona xerrada, d'Innovamat: machine learning i models generatius."
+					desc: "Segona xerrada, a càrrec d'Innovamat."
 				},
 				xerrada3: {
 					name: 'Xerrada 3',
 					short: 'Xerr. 3',
-					desc: 'Tercera xerrada, de Novartis.'
+					desc: 'Tercera xerrada, a càrrec de Novartis.'
 				},
 				vr: {
 					name: 'VR Experience',
