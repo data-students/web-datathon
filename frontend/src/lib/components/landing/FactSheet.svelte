@@ -115,14 +115,21 @@
 							aria-hidden="true"><Icon name="download" size="0.95rem" /></span
 						>
 					</p>
-					<div class="grid grid-cols-7 gap-y-1 text-center text-[0.625rem] tabular-nums">
+					<!-- 0.75rem is the project's 11px floor (see .kicker in app.css); it was
+					     0.625rem (10px), unreadable at this size. The dimmed states (the
+					     weekday row and days outside the month) were below 4.5:1 against
+					     this card's `night-raised` background — raised just enough to pass
+					     while staying visibly lighter than the in-month days. The event-day
+					     mark used the same blue as the map pin, which only reached 4.0:1
+					     with white on it; darkened one step to clear 4.5:1. -->
+					<div class="grid grid-cols-7 gap-y-1 text-center text-[0.75rem] tabular-nums">
 						{#each t.factsheet.when.weekdays as day (day)}
-							<abbr class="pb-1 text-white/35 no-underline">{day}</abbr>
+							<abbr class="pb-1 text-white/50 no-underline">{day}</abbr>
 						{/each}
 						{#each cells as cell, i (i)}
 							{#if isEventDay(cell)}
 								<span
-									class="mx-auto grid size-[1.4rem] place-items-center rounded-full bg-[#2f7bf6] font-medium text-white"
+									class="mx-auto grid size-[1.4rem] place-items-center rounded-full bg-[#1f5fd6] font-medium text-white"
 									aria-label={t.factsheet.when.selectedLabel(String(cell.day))}
 								>
 									{String(cell.day).padStart(2, '0')}
@@ -131,7 +138,7 @@
 								<span
 									class="mx-auto grid size-[1.4rem] place-items-center {cell.inMonth
 										? 'text-white/70'
-										: 'text-white/20'}"
+										: 'text-white/50'}"
 								>
 									{String(cell.day).padStart(2, '0')}
 								</span>

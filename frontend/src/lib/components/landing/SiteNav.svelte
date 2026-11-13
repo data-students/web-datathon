@@ -5,6 +5,10 @@
 	 * The comp only ever shows it over the black hero, so the treatment for the
 	 * rest of the page is decided here: it stays the same dark pill and simply
 	 * gains opacity once it is over white, rather than becoming a second design.
+	 * The unscrolled opacity was 60%, which over a white page (the legal pages
+	 * have no hero to sit on) composites to a mid-grey that only gave the white
+	 * link text 3.2:1. 80% keeps the same glass pill and clears 4.5:1 there,
+	 * and is visually unchanged over the dark hero where it already passed.
 	 *
 	 * Below `lg` the link row does not fit, so it moves into a sheet. The pill
 	 * itself, the wordmark and the primary action never move.
@@ -77,7 +81,7 @@
 			aria-label={t.nav.home}
 			class="pointer-events-auto mx-auto flex h-14 max-w-[calc(var(--shell)-2*var(--gutter))] items-center gap-2 rounded-full px-3 pr-2 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 sm:h-[4.375rem] sm:px-6 sm:pr-3 {scrolled
 				? 'bg-[#080d0ee6] shadow-[0_18px_50px_-28px_rgba(0,0,0,0.9)]'
-				: 'bg-[#12161699]'}"
+				: 'bg-[#121616cc]'}"
 		>
 			<a
 				href={landingSection('top')}
