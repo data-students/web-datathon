@@ -136,15 +136,15 @@
 		</ul>
 	</div>
 {:else if challenge.current}
-	<dl>
-		<dt class="kicker text-slate">{c.heading}</dt>
-		<dd class="mt-1.5 flex items-center gap-2.5 text-[1.1rem] font-medium text-graphite">
-			{@render mark(currentName ?? '')}
-		</dd>
-		<dd class="measure mt-1 text-pretty text-[0.875rem] text-slate">
-			{c.finalNote}
-		</dd>
-	</dl>
+	<!-- No sub-heading here: the Card above this already reads "El vostre
+	     challenge" / "Your challenge" (same string as `c.heading`), so a
+	     second one here would repeat it. -->
+	<p class="flex items-center gap-2.5 text-[1.1rem] font-medium text-graphite">
+		{@render mark(currentName ?? '')}
+	</p>
+	<p class="measure mt-1 text-pretty text-[0.875rem] text-slate">
+		{c.finalNote}
+	</p>
 {:else}
 	<p class="measure text-pretty text-graphite">{c.noneClosed}</p>
 {/if}
