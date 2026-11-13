@@ -38,6 +38,8 @@
 		outcome: Outcome;
 		name: string;
 		at: string;
+		/** The welcome pack size to hand over, read with the rest of the scan. */
+		shirt: string;
 	}
 
 	/** How long a result holds the screen before the camera comes back. */
@@ -141,28 +143,38 @@
 
 	async function confirm(token: string) {
 		if (!token.trim()) {
-			announce({ outcome: 'invalid', name: '', at: '' });
+			announce({ outcome: 'invalid', name: '', at: '', shirt: '' });
 			return;
 		}
 
 		try {
-			const data = await pb.send<{ status: string; name?: string; at?: string }>(
+			const data = await pb.send<{ status: string; name?: string; at?: string; shirt?: string }>(
 				`/api/attendance/confirm/${encodeURIComponent(token)}`,
 				{ method: 'POST' }
 			);
-			announce({ outcome: 'confirmed', name: data.name ?? '', at: data.at ?? '' });
+			announce({
+				outcome: 'confirmed',
+				name: data.name ?? '',
+				at: data.at ?? '',
+				shirt: data.shirt ?? ''
+			});
 		} catch (e) {
 			// 409 is the duplicate the unique index refuses, and it carries the name
 			// and the time of the first scan. 403 is a forged or expired token.
 			// Anything else is the venue's wifi, and saying so is the difference
 			// between "let them in" and "try again".
 			if (e instanceof ClientResponseError && e.status === 409) {
-				const body = e.response as { name?: string; at?: string };
-				announce({ outcome: 'already', name: body?.name ?? '', at: body?.at ?? '' });
+				const body = e.response as { name?: string; at?: string; shirt?: string };
+				announce({
+					outcome: 'already',
+					name: body?.name ?? '',
+					at: body?.at ?? '',
+					shirt: body?.shirt ?? ''
+				});
 			} else if (e instanceof ClientResponseError && e.status === 403) {
-				announce({ outcome: 'invalid', name: '', at: '' });
+				announce({ outcome: 'invalid', name: '', at: '', shirt: '' });
 			} else {
-				announce({ outcome: 'offline', name: '', at: '' });
+				announce({ outcome: 'offline', name: '', at: '', shirt: '' });
 			}
 		}
 	}
@@ -294,6 +306,15 @@
 					     close to the outcome rather than as a caption under it. -->
 					<p class="max-w-[20ch] text-[clamp(1.375rem,6vw,2.25rem)] leading-[1.2] break-words">
 						{result.name}
+					</p>
+				{/if}
+
+				{#if result.outcome === 'confirmed' && result.shirt}
+					<!-- The size to hand over, set apart as its own pill rather than a
+					     sentence: it is the one thing on this screen somebody still has
+					     to act on after the queue has moved past "come in". -->
+					<p class="rounded-full bg-white/15 px-5 py-2 text-[1.375rem] font-semibold tracking-wide">
+						{admin.door.shirt(result.shirt)}
 					</p>
 				{/if}
 
