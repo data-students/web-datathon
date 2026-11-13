@@ -137,9 +137,9 @@ export const en: Dictionary = {
 						date: '14 Nov',
 						items: [
 							{ time: '8:30', what: 'Check-in at Vèrtex' },
-							{ time: '9:00', what: 'Opening ceremony' },
-							{ time: '10:00', what: 'Breakfast and the challenges presented' },
-							{ time: '11:30', what: 'Walk over to the FME' },
+							{ time: '9:00', what: 'Opening ceremony and the challenges presented' },
+							{ time: '10:30', what: 'Walk over to the FME' },
+							{ time: '11:00', what: 'Breakfast at the FME' },
 							{ time: '12:00', what: 'GitHub 101' },
 							{ time: '14:00', what: 'Lunch' },
 							{ time: '15:00', what: 'First round of talks', note: 'Qualcomm' },

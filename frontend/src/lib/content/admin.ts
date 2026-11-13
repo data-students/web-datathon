@@ -52,7 +52,7 @@ export const admin = {
 	announcements: {
 		reminder: {
 			title: 'Pre-event email',
-			body: 'Where and when, how their team stands, what to bring. Goes to everyone verified.',
+			body: 'Where and when, the new Saturday schedule, what to bring. Goes to everyone verified.',
 			counts: (sent: number, total: number) => `${sent} of ${total} with a place have it`,
 			allSent: 'Everyone with a place has it. Anybody verified later can be sent the rest.'
 		},
