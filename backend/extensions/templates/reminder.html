@@ -1,38 +1,31 @@
-{{define "free"}}{{if eq .Free 1}}hi cap 1 persona més{{else}}hi caben {{.Free}} persones més{{end}}{{end}}
-{{define "code"}}{{if .Free}} El codi per entrar-hi és <span style="color: #101828; font-weight: 700;">{{.Code}}</span>.{{end}}{{end}}
 {{define "content"}}
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Hola{{if .Name}} {{.Name}}{{end}}!</p>
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	Queden pocs dies per a la <span style="color: #101828; font-weight: 700;">{{.Event}}</span> i
 	tenim moltes ganes de veure't.
 </p>
-<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
-	<span style="color: #101828; font-weight: 700;">Quan i on:</span> dissabte 14 de novembre a les
-	<span style="color: #101828; font-weight: 700;">8:30</span>, check-in a
+<p style="margin: 0 0 8px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	<span style="color: #101828; font-weight: 700;">Quan i on:</span> dissabte 14 de novembre, check-in a
 	{{if .MapHref}}<a href="{{.MapHref}}" style="color: #1a6f6a; text-decoration: underline;">l'edifici Vèrtex</a>{{else}}l'edifici Vèrtex{{end}}.
-	Tot el cap de setmana és a
+	<span style="color: #101828; font-weight: 700;">Atenció, hi ha un canvi d'horari</span> respecte al que
+	us havíem comunicat. El matí del dissabte queda així:
+</p>
+<ul style="margin: 0 0 8px 0; padding-left: 20px; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	<li><span style="color: #101828; font-weight: 700;">8:30</span> Check-in al Vèrtex</li>
+	<li><span style="color: #101828; font-weight: 700;">9:00</span> Cerimònia inaugural i presentació dels reptes</li>
+	<li><span style="color: #101828; font-weight: 700;">10:30</span> Excursió a l'FME</li>
+	<li><span style="color: #101828; font-weight: 700;">11:00</span> Esmorzar a l'FME</li>
+	<li><span style="color: #101828; font-weight: 700;">12:00</span> GitHub 101</li>
+	<li><span style="color: #101828; font-weight: 700;">14:00</span> Dinar</li>
+</ul>
+<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
+	Els sponsors presenten els reptes durant la cerimònia inaugural, així que
+	<span style="color: #101828; font-weight: 700;">és important arribar a temps</span>.
+	L'esmorzar és <span style="color: #101828; font-weight: 700;">a l'FME, no al Vèrtex</span>.
+	Si arribes després de les 10:30, ves directament a l'FME (C/ Pau Gargallo 14, Campus Sud).
+	La resta del cap de setmana és a
 	<a href="{{.ScheduleHref}}" style="color: #1a6f6a; text-decoration: underline;">l'horari</a>.
 </p>
-<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
-	<span style="color: #101828; font-weight: 700;">El teu equip:</span>
-	{{if eq .Situation "COMPLETE"}}
-	{{.TeamName}} ja és complet, sou {{.Placed}} amb plaça. No cal que feu res més.
-	{{else if eq .Situation "PARTIAL"}}
-	a {{.TeamName}} sou {{.Placed}} amb plaça{{if .Free}} i encara {{template "free" .}}{{end}}.{{template "code" .}}
-	{{else if eq .Situation "ALONE"}}
-	de moment, a {{.TeamName}} només hi ets tu amb plaça confirmada.{{template "code" .}}
-	{{else if eq .Situation "SOLO"}}
-	et vas apuntar sense equip. Si vols formar-ne un, el pots crear o unir-t'hi des del portal.
-	{{else}}
-	encara no en tens. El pots crear o unir-t'hi des del portal.
-	{{end}}
-</p>
-{{if .Unplaced}}
-<p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
-	{{if eq .Unplaced 1}}1 persona de l'equip encara no té{{else}}{{.Unplaced}} persones de l'equip encara no tenen{{end}}
-	plaça confirmada. Si no ha de venir, el líder de l'equip pot deixar el lloc lliure des del portal.
-</p>
-{{end}}
 {{if .DiscordHref}}
 <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	<span style="color: #101828; font-weight: 700;">Uneix-te al nostre
@@ -44,8 +37,15 @@
 <p style="margin: 0 0 8px 0; font-size: 16px; line-height: 1.6; color: #1a6f6a;">Abans de venir:</p>
 <ul style="margin: 0 0 16px 0; padding-left: 20px; font-size: 16px; line-height: 1.6; color: #1a6f6a;">
 	<li style="margin-bottom: 8px;">
-		<span style="color: #101828; font-weight: 700;">Porta l'ordinador i el carregador.</span>
+		<span style="color: #101828; font-weight: 700;">Porta l'ordinador i els carregadors de l'ordinador i del mòbil.</span>
 		Seran moltes hores de codi.
+	</li>
+	<li style="margin-bottom: 8px;">
+		<span style="color: #101828; font-weight: 700;">Porta un sac de dormir.</span>
+	</li>
+	<li style="margin-bottom: 8px;">
+		<span style="color: #101828; font-weight: 700;">I potser un cable USB-C.</span>
+		Diuen que a algun repte li podria fer servei. No en direm res més 😉
 	</li>
 	<li>
 		<span style="color: #101828; font-weight: 700;">Tingues el QR a punt.</span>
