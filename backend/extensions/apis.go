@@ -23,7 +23,7 @@ func RegisterAPIRoutes(app core.App) {
 		}
 
 		e.Router.GET("/api/attendance/qr-token", generateQRToken).Bind(apis.RequireAuth("users"))
-		e.Router.POST("/api/attendance/confirm/{token}", confirmAttendance).Bind(apis.RequireAuth("admins"))
+		e.Router.POST("/api/attendance/confirm/{token}", confirmAttendance).Bind(apis.RequireAuth("admins", "volunteers"))
 		return e.Next()
 	})
 }

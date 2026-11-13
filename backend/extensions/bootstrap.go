@@ -60,6 +60,7 @@ func registerBootstrap(app *pocketbase.PocketBase) {
 			{"backups", applyBackups},
 			{"superuser", ensureSuperuser},
 			{"staff accounts", ensureStaffAccounts},
+			{"volunteer accounts", ensureVolunteerAccounts},
 			{"oauth2 providers", applyOAuth2Providers},
 			{"development access", applyDevelopmentAccess},
 		}
@@ -258,6 +259,49 @@ func ensureStaffAccounts(app core.App) error {
 	}
 
 	log.Printf("bootstrap: %d staff account(s) configured, %d newly created", len(emails), created)
+
+	return nil
+}
+
+// ensureVolunteerAccounts creates the `volunteers` records that gate the
+// scanner-only view of /admin. Same OTP-only shape as ensureStaffAccounts,
+// separate collection so these accounts never gain admins' permissions.
+func ensureVolunteerAccounts(app core.App) error {
+	emails := envList("VOLUNTEER_EMAILS")
+	if len(emails) == 0 {
+		log.Print("bootstrap: VOLUNTEER_EMAILS unset, skipping volunteer accounts")
+		return nil
+	}
+
+	collection, err := app.FindCollectionByNameOrId("volunteers")
+	if err != nil {
+		return err
+	}
+
+	created := 0
+
+	for _, email := range emails {
+		existing, err := findAuthRecord(app, collection, email)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+
+		record := core.NewRecord(collection)
+		record.Set("email", email)
+		record.Set("verified", true)
+		record.SetPassword(security.RandomString(40))
+
+		if err := app.Save(record); err != nil {
+			return err
+		}
+
+		created++
+	}
+
+	log.Printf("bootstrap: %d volunteer account(s) configured, %d newly created", len(emails), created)
 
 	return nil
 }

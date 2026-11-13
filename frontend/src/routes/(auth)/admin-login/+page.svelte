@@ -14,6 +14,12 @@
 	 * arrived. The second step says which address it went to, because an OTP
 	 * typed against the wrong account fails with no explanation.
 	 *
+	 * PocketBase hands back an OTP id for an email it has never seen too, so
+	 * that this screen can't be used to find out who is staff — which means
+	 * this screen itself can't tell admins and volunteers apart at the email
+	 * step either. It requests an OTP from both collections and, at the code
+	 * step, tries the admin one first and falls back to the volunteer one.
+	 *
 	 * The copy lives in the dictionary rather than in this markup. Staff tooling
 	 * is English-only today, and PRODUCT.md is explicit that this is a temporary
 	 * state and that new staff work must not harden English strings into the
@@ -22,21 +28,22 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { pb } from '$lib/utils/pocketbase';
-	import { isAdmin } from '$lib/stores/auth';
+	import { isAdmin, isStaff, isVolunteer } from '$lib/stores/auth';
 	import { locale } from '$lib/i18n/index.svelte';
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import PlanDrawing from '$lib/components/landing/PlanDrawing.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
-	if ($isAdmin) goto('/admin/dashboard');
+	if ($isStaff) goto($isVolunteer ? '/admin/attendance' : '/admin/dashboard');
 
 	const t = $derived(locale.t);
 	const l = $derived(t.portal.adminLogin);
 
 	let email = $state('');
 	let otp = $state('');
-	let otpId = $state('');
+	let adminOtpId = $state('');
+	let volunteerOtpId = $state('');
 	let step = $state<'email' | 'otp'>('email');
 	let busy = $state(false);
 	let error = $state('');
@@ -49,8 +56,12 @@
 		busy = true;
 		error = '';
 		try {
-			const result = await pb.collection('admins').requestOTP(email);
-			otpId = result.otpId;
+			const [admin, volunteer] = await Promise.all([
+				pb.collection('admins').requestOTP(email),
+				pb.collection('volunteers').requestOTP(email)
+			]);
+			adminOtpId = admin.otpId;
+			volunteerOtpId = volunteer.otpId;
 			step = 'otp';
 			// The step swaps the form under the pointer; put the cursor in the one
 			// box that now matters rather than leaving focus on a replaced button.
@@ -67,8 +78,12 @@
 		busy = true;
 		error = '';
 		try {
-			await pb.collection('admins').authWithOTP(otpId, otp);
-			goto('/admin/dashboard');
+			try {
+				await pb.collection('admins').authWithOTP(adminOtpId, otp);
+			} catch {
+				await pb.collection('volunteers').authWithOTP(volunteerOtpId, otp);
+			}
+			goto($isAdmin ? '/admin/dashboard' : '/admin/attendance');
 		} catch {
 			error = l.codeFailed;
 		} finally {
@@ -79,7 +94,8 @@
 	function restart() {
 		step = 'email';
 		otp = '';
-		otpId = '';
+		adminOtpId = '';
+		volunteerOtpId = '';
 		error = '';
 	}
 </script>
