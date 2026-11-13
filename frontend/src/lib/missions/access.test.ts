@@ -32,26 +32,33 @@ test('switched off, the missions page draws nothing and goes to the dashboard', 
 });
 
 test('staff screens need a staff login, and vanish while their switch is off', () => {
+	// Outer gate: any staff account, admin or volunteer.
 	const admin = route('admin/+layout.svelte');
-	assert.match(admin, /allowed: \(\) => \$isAdmin,\s*redirectTo: '\/admin-login'/);
+	assert.match(admin, /allowed: \(\) => \$isStaff,\s*redirectTo: '\/admin-login'/);
+
+	// Full participant data (dashboard, review, people, report): admins only.
+	const staffOnly = route('admin/(staff)/+layout.svelte');
+	assert.match(staffOnly, /allowed: \(\) => \$isAdmin,\s*redirectTo: '\/admin\/missions'/);
 
 	// Missions: only with the game on, or the scanner set to the VR door.
+	// Volunteers are allowed here, so no isAdmin guard on top of the switch.
 	const missions = route('admin/missions/+layout.svelte');
 	assert.match(missions, /const on = \$derived\(MISSIONS_ENABLED \|\| vrDoor\)/);
 	assert.match(missions, /VR_ENABLED &&\s*page\.route\.id === '\/admin\/missions\/scan' &&/);
+	assert.match(missions, /if \(!on\)/);
+	assert.match(missions, /\{#if on\}\s*\{@render children\(\)\}/);
 
-	// Turns: the presentations behind theirs, the log behind either, VR behind its own.
+	// Turns: same participant data as (staff), so admins only, on top of the
+	// presentations behind theirs, the log behind either, VR behind its own.
 	const tickets = route('admin/tickets/+layout.svelte');
+	assert.match(tickets, /allowed: \(\) => \$isAdmin,\s*redirectTo: '\/admin\/missions'/);
 	assert.match(tickets, /route\.startsWith\('\/admin\/tickets\/pitch'\)\s*\?\s*PITCH_ENABLED/);
 	assert.match(
 		tickets,
 		/route === '\/admin\/tickets\/log'\s*\?\s*VR_ENABLED \|\| PITCH_ENABLED\s*:\s*VR_ENABLED/
 	);
-
-	for (const layout of [missions, tickets]) {
-		assert.match(layout, /if \(!?on\)/);
-		assert.match(layout, /\{#if on\}\s*\{@render children\(\)\}/);
-	}
+	assert.match(tickets, /if \(on\) return/);
+	assert.match(tickets, /\{#if guard\.ready && on\}\s*\{@render children\(\)\}/);
 });
 
 test("the team's presentation card is only for a confirmed place", () => {

@@ -113,19 +113,34 @@ export function isLocked(item: NavItem, who: NavAudience): boolean {
 	return item.requires === 'verified' && !who.isVerified;
 }
 
-/** Staff routes. These are English-only: staff are the people who built it. */
-export const adminNav = [
-	{ href: '/admin/dashboard', label: 'Overview' },
-	{ href: '/admin/review', label: 'Applications' },
-	{ href: '/admin/people', label: 'People' },
-	{ href: '/admin/attendance', label: 'Scan attendance' },
-	...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
-	...(VR_ENABLED || PITCH_ENABLED
-		? [
-				{
-					href: VR_ENABLED ? '/admin/tickets' : '/admin/tickets/pitch',
-					label: 'Turns'
-				} as const
-			]
-		: [])
-] as const;
+/**
+ * Staff routes. These are English-only: staff are the people who built it.
+ *
+ * A volunteer account only ever sees the two routes the backend lets it call
+ * (`confirmAttendance`, `scanMission`); the rest would be a dead link at best
+ * and, at worst, imply they can see the 735 participants' data.
+ */
+export function adminNav(isVolunteer: boolean) {
+	if (isVolunteer) {
+		return [
+			{ href: '/admin/attendance', label: 'Scan attendance' },
+			...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : [])
+		] as const;
+	}
+
+	return [
+		{ href: '/admin/dashboard', label: 'Overview' },
+		{ href: '/admin/review', label: 'Applications' },
+		{ href: '/admin/people', label: 'People' },
+		{ href: '/admin/attendance', label: 'Scan attendance' },
+		...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
+		...(VR_ENABLED || PITCH_ENABLED
+			? [
+					{
+						href: VR_ENABLED ? '/admin/tickets' : '/admin/tickets/pitch',
+						label: 'Turns'
+					} as const
+				]
+			: [])
+	] as const;
+}
