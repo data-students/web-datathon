@@ -33,7 +33,12 @@
 		{ id: 'crear', label: tm.create.title },
 		{ id: 'unir', label: tm.join.title },
 		{ id: 'solitari', label: tm.solo.title },
-		...(pitchCard ? [{ id: 'presentacio', label: t.portal.tickets.pitch.title }] : [])
+		...(pitchCard
+			? [
+					{ id: 'challenge', label: t.portal.tickets.pitch.challenge.heading },
+					{ id: 'presentacio', label: t.portal.tickets.pitch.title }
+				]
+			: [])
 	]);
 </script>
 
@@ -42,9 +47,12 @@
 <PortalShell title={tm.title} name={participant.fullName} {sections}>
 	<TeamPanel />
 
-	<!-- The final presentation, for a team, once Turns is switched on. Last,
-	     as the closing act of the weekend; the section list reaches it. -->
+	<!-- The weekend's two remaining steps, once Turns is switched on: the
+	     challenge (Saturday morning) and the presentation (Sunday), as two
+	     cards rather than one so a team does not read picking the challenge as
+	     part of filling in the presentation ticket. Last, as the closing act of
+	     the weekend; the section list reaches both. -->
 	{#if pitchCard}
-		<PitchTurn id="presentacio" />
+		<PitchTurn challengeId="challenge" id="presentacio" />
 	{/if}
 </PortalShell>

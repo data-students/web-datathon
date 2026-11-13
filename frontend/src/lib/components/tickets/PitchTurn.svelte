@@ -17,6 +17,11 @@
 	 * With the side rounds on, a team can also have a second turn — its side
 	 * challenge's round, or moved up by the AED jury — shown below the first one,
 	 * the same way, in its own room.
+	 *
+	 * Two cards, not one: choosing the challenge and presenting used to share a
+	 * card, which read as one long form when they are really two separate
+	 * moments a day apart (Saturday morning vs. Sunday). They still share this
+	 * component's one fetch and poll, so there is one `view` behind both.
 	 */
 	import { untrack } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
@@ -28,7 +33,7 @@
 	import PitchSignup from './PitchSignup.svelte';
 	import MissionsText from '$lib/components/missions/MissionsText.svelte';
 
-	let { id }: { id?: string } = $props();
+	let { id, challengeId }: { id?: string; challengeId?: string } = $props();
 
 	const t = $derived(locale.t);
 	const p = $derived(t.portal.tickets.pitch);
@@ -187,23 +192,31 @@
 	</div>
 {/snippet}
 
-<Card {id} title={p.title}>
-	<div class="flex flex-col gap-7">
-		{#if failed}
-			<div class="flex flex-col items-start gap-4">
-				<p role="alert" class="text-graphite">{t.portal.common.error}</p>
-				<Pill variant="dark" onclick={load}>{t.portal.common.retry}</Pill>
-			</div>
-		{:else if !view}
-			<p class="text-slate">{t.portal.common.loading}</p>
-		{:else}
+{#if failed}
+	<Card {id} title={p.title}>
+		<div class="flex flex-col items-start gap-4">
+			<p role="alert" class="text-graphite">{t.portal.common.error}</p>
+			<Pill variant="dark" onclick={load}>{t.portal.common.retry}</Pill>
+		</div>
+	</Card>
+{:else if !view}
+	<Card {id} title={p.title}>
+		<p class="text-slate">{t.portal.common.loading}</p>
+	</Card>
+{:else}
+	<!-- Saturday's decision, its own card so it does not read as step one of
+	     Sunday's. Stays up all weekend: chosen, it is a fact worth keeping in
+	     view, not a form to tuck away once it is filled in. -->
+	{#if view.challenge}
+		<Card id={challengeId} title={t.portal.tickets.pitch.challenge.heading}>
+			<ChallengePick challenge={view.challenge} onpicked={take} />
+		</Card>
+	{/if}
+
+	<Card {id} title={p.title}>
+		<div class="flex flex-col gap-7">
 			<!-- The turn first: once it exists it is what the team opens this for. -->
 			{#if !view.published}
-				<!-- Before the order is out, the steps that decide it. -->
-				<!-- Chosen once; after that it is fixed, and the ticket shows it. -->
-				{#if view.challenge && !view.challenge.current}
-					<ChallengePick challenge={view.challenge} onpicked={take} />
-				{/if}
 				{#if view.registration}
 					<PitchSignup
 						registration={view.registration}
@@ -234,6 +247,6 @@
 					</section>
 				{/each}
 			{/if}
-		{/if}
-	</div>
-</Card>
+		</div>
+	</Card>
+{/if}
