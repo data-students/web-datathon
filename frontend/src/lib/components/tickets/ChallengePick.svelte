@@ -14,17 +14,26 @@
 	 */
 	import { locale } from '$lib/i18n/index.svelte';
 	import { TicketsError, ticketsSource, type PitchView } from '$lib/tickets/source';
-	import { SPONSORS } from '$lib/config/site';
+	import { SPONSORS, COLLABORATORS } from '$lib/config/site';
 
-	// A challenge named exactly after a sponsor shows that sponsor's mark next
-	// to it — no field of its own: staff only have to name the challenge after
-	// the sponsor in the challenges collection, the same way a talk's `note`
-	// already does it in the schedule (SchedulePanel's sponsorMark). A
-	// challenge with any other name shows no mark, rather than guessing.
-	const sponsorMark = (name: string) => SPONSORS.find((sponsor) => sponsor.name === name);
-	// SPONSORS' own heights are tuned for the logo wall's row, next to other
-	// logos at that scale; here the mark sits beside 15px text, so it is
-	// scaled down the same way SchedulePanel does for the schedule's rows.
+	// A challenge whose name names a sponsor or collaborator shows that mark
+	// next to it — no field of its own in the challenges collection. Unlike a
+	// talk's `note` (SchedulePanel's sponsorMark, an exact match: one talk, one
+	// sponsor), a challenge can be a joint one — "UPC Sostenible x AED" — so
+	// this looks for the mark's name *inside* the challenge's, not equal to
+	// it, after folding spacing and case away. A challenge that names nobody
+	// with a mark here (or only AED, which has none — it's the organiser, not
+	// a logo this site carries) shows no mark, rather than guessing one.
+	const MARKS = [...SPONSORS, ...COLLABORATORS];
+	const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+	const sponsorMark = (name: string) => {
+		const folded = fold(name);
+		return MARKS.find((mark) => folded.includes(fold(mark.name)));
+	};
+	// SPONSORS/COLLABORATORS' own heights are tuned for the logo wall's row,
+	// next to other logos at that scale; here the mark sits beside 15px text,
+	// so it is scaled down the same way SchedulePanel does for the schedule's
+	// rows.
 	const MARK_SCALE = 0.6;
 
 	let {
