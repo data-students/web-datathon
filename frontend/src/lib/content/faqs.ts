@@ -119,11 +119,11 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 						},
 						{
 							"t": "b",
-							"v": "11:30"
+							"v": "10:30"
 						},
 						{
 							"t": "text",
-							"v": " del dissabte, dirigeix-te al Vèrtex. Si arribes més tard, ves directament a la Facultat de Matemàtiques i Estadística. En ambdós casos, avisa a algun organitzador quan arribis."
+							"v": " del dissabte, dirigeix-te al Vèrtex. Si arribes més tard, ves directament a la Facultat de Matemàtiques i Estadística (C/ Pau Gargallo 14, Campus Sud). En ambdós casos, avisa a algun organitzador quan arribis."
 						}
 					]
 				},
@@ -386,11 +386,11 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 						},
 						{
 							"t": "b",
-							"v": "11:30 a.m."
+							"v": "10:30 a.m."
 						},
 						{
 							"t": "text",
-							"v": ", head to the Vèrtex building. If you arrive later, head directly to the School of Mathematics and Statistics. In both cases, please notify an organizer upon your arrival."
+							"v": ", head to the Vèrtex building. If you arrive later, head directly to the School of Mathematics and Statistics (C/ Pau Gargallo 14, Campus Sud). In both cases, please notify an organizer upon your arrival."
 						}
 					]
 				},
