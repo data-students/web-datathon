@@ -5,6 +5,7 @@
 
 import { pb } from '$lib/utils/pocketbase';
 import type {
+	AttendanceResponse,
 	ProfilesResponse,
 	ReviewVotesResponse,
 	TeamsResponse,
@@ -30,12 +31,15 @@ type VoteRow = ReviewVotesResponse & { note?: string };
  */
 export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResponse[] }> {
 	const me = pb.authStore.record?.id;
-	const [users, profiles, votes, teams] = await Promise.all([
+	const [users, profiles, votes, teams, attendance] = await Promise.all([
 		pb.collection('users').getFullList<UsersResponse>({ sort: 'created' }),
 		pb.collection('profiles').getFullList<ProfilesResponse>(),
 		pb.collection('review_votes').getFullList<VoteRow>(),
-		pb.collection('teams').getFullList<TeamsResponse>({ sort: 'name' })
+		pb.collection('teams').getFullList<TeamsResponse>({ sort: 'name' }),
+		pb.collection('attendance').getFullList<AttendanceResponse>()
 	]);
+
+	const attendedAt = new Map(attendance.map((row) => [row.uid, row.created]));
 
 	const teamOf = new Map<string, TeamsResponse>();
 	for (const team of teams) {
@@ -58,7 +62,8 @@ export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResp
 		user,
 		profile: byUid.get(user.id) ?? null,
 		votes: tallies.get(user.id) ?? noVotes(),
-		team: teamOf.get(user.id) ?? null
+		team: teamOf.get(user.id) ?? null,
+		attendedAt: attendedAt.get(user.id) ?? null
 	}));
 	return { people, teams };
 }
