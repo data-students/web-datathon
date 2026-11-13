@@ -697,27 +697,27 @@ export const en: Dictionary = {
 				xerrada1: {
 					name: 'Talk 1',
 					short: 'Talk 1',
-					desc: 'First technical talk, on data engineering and algorithms, in the auditorium.'
+					desc: 'First talk, by Qualcomm: data engineering and algorithms, in the auditorium.'
 				},
 				xerrada2: {
 					name: 'Talk 2',
 					short: 'Talk 2',
-					desc: 'A talk on machine learning and generative models.'
+					desc: 'Second talk, by Innovamat: machine learning and generative models.'
 				},
 				xerrada3: {
 					name: 'Talk 3',
 					short: 'Talk 3',
-					desc: 'The third talk. Its topic is coming soon.'
+					desc: 'Third talk, by Novartis.'
 				},
 				vr: {
 					name: 'VR Experience',
 					short: 'VR',
-					desc: 'Try the virtual reality headsets in the interactive area.'
+					desc: "It's a competition: put the headset on and go for the best score. Staff log everyone's points per slot."
 				},
 				wikirace: {
 					name: 'Wikirace',
 					short: 'Wikirace',
-					desc: 'Get from one Wikipedia article to another in as few clicks as you can.'
+					desc: "It's a competition too: get from one Wikipedia article to another in as few clicks as you can, against other participants."
 				},
 				snack: {
 					name: 'Midnight snack',

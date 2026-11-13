@@ -783,27 +783,27 @@ export const ca = {
 				xerrada1: {
 					name: 'Xerrada 1',
 					short: 'Xerr. 1',
-					desc: "Primera xerrada tècnica, sobre enginyeria de dades i algorismes, a l'auditori."
+					desc: "Primera xerrada, de Qualcomm: enginyeria de dades i algorismes, a l'auditori."
 				},
 				xerrada2: {
 					name: 'Xerrada 2',
 					short: 'Xerr. 2',
-					desc: 'Xerrada sobre machine learning i models generatius.'
+					desc: "Segona xerrada, d'Innovamat: machine learning i models generatius."
 				},
 				xerrada3: {
 					name: 'Xerrada 3',
 					short: 'Xerr. 3',
-					desc: 'Tercera xerrada. Aviat en sabràs el tema.'
+					desc: 'Tercera xerrada, de Novartis.'
 				},
 				vr: {
 					name: 'VR Experience',
 					short: 'VR',
-					desc: 'Prova les ulleres de realitat virtual a la zona interactiva.'
+					desc: "És una competició: posa't les ulleres i fes la millor puntuació possible. El staff apunta els punts de cada franja."
 				},
 				wikirace: {
 					name: 'Wikirace',
 					short: 'Wikirace',
-					desc: "Vés d'un article de la Viquipèdia a un altre amb els mínims salts possibles."
+					desc: "També és una competició: vés d'un article de la Viquipèdia a un altre fent els mínims salts possibles, contra altres participants."
 				},
 				snack: {
 					name: 'Midnight snack',
