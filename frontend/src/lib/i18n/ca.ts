@@ -146,9 +146,9 @@ export const ca = {
 						date: '14/11',
 						items: [
 							{ time: '8:30', what: 'Check-in al Vèrtex' },
-							{ time: '9:00', what: 'Cerimònia inaugural' },
-							{ time: '10:00', what: 'Esmorzar i presentació dels reptes' },
-							{ time: '11:30', what: "Excursió a l'FME" },
+							{ time: '9:00', what: 'Cerimònia inaugural i presentació dels reptes' },
+							{ time: '10:30', what: "Excursió a l'FME" },
+							{ time: '11:00', what: "Esmorzar a l'FME" },
 							{ time: '12:00', what: 'GitHub 101' },
 							{ time: '14:00', what: 'Dinar' },
 							{ time: '15:00', what: 'Primer torn de xerrades', note: 'Qualcomm' },
