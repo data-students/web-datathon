@@ -60,6 +60,8 @@ export interface Person {
 	votes: Tally;
 	/** The team they lead or belong to. Teams form before verification. */
 	team: TeamsResponse | null;
+	/** ISO time of their door scan (`attendance`), or null if they never checked in. */
+	attendedAt: string | null;
 }
 
 /** Everyone on `team`, leader first, as the people the staff screens hold. */
