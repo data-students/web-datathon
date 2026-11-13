@@ -57,11 +57,14 @@ func registerMissionReminders(app *pocketbase.PocketBase) {
 
 // dueMissions are the ones opening in about five minutes on the clock. A
 // mission staff have switched on or off by hand opens when they say, so it
-// gets no reminder.
+// gets no reminder. Check-in gets none either (Lucía, 2026-11-13): people are
+// already arriving and queueing at the door by then, so a five-minute notice
+// ahead of it says nothing anyone can act on. Every mission from GitHub 101
+// on keeps its reminder.
 func dueMissions(states []missionState, now time.Time) []missionState {
 	var due []missionState
 	for _, m := range states {
-		if m.Override != nil {
+		if m.Override != nil || m.ID == "checkin" {
 			continue
 		}
 		left := m.ScheduledAt.Sub(now)
