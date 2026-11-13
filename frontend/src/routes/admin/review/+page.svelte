@@ -509,8 +509,11 @@
 										>
 											<Icon name={side === Vote.FOR ? 'check' : 'close'} size="1rem" />
 											{pressed ? admin.queue.voted[side] : admin.queue.votes[side]}
+											<!-- 75% opacity put this hint at 3.6:1 on the teal button and 4.1:1 on
+											     the red one; 95% clears 4.5:1 on both, pressed or not, and still
+											     reads a notch under the label beside it. -->
 											<kbd
-												class="rounded border border-current px-1 font-mono text-[0.6875rem] opacity-75"
+												class="rounded border border-current px-1 font-mono text-[0.6875rem] opacity-95"
 												>{side === Vote.FOR ? 'A' : 'D'}</kbd
 											>
 										</button>

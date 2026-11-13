@@ -25,7 +25,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "La Datathon és una competició en equip on els participants resolen problemes reals utilitzant tècniques de machine learning (ML) i ciència de dades. És una gran oportunitat per col·laborar, aprendre i aplicar les teves habilitats en un entorn pràctic."
+							"v": "La Datathon és una competició en equip on els participants resolen problemes reals utilitzant tècniques de machine learning (ML) i ciència de dades. Treballes en equip i aprens fent."
 						}
 					]
 				},
@@ -43,7 +43,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "No ho dubtis! La Datathon FME és una gran oportunitat per aprendre i desenvolupar-te, independentment del teu nivell d'experiència. Comptem amb mentors que t'ajudaran i et donaran suport durant tot l'esdeveniment."
+							"v": "Sí. Hi aprendràs molt, tinguis el nivell que tinguis. Durant tot l'esdeveniment hi haurà mentors per ajudar-te."
 						}
 					]
 				},
@@ -52,7 +52,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "La participació en la Datathon FME és completament GRATUÏTA!"
+							"v": "Res. La participació és gratuïta."
 						}
 					]
 				},
@@ -79,7 +79,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Cap problema! Indica-ho a la inscripció i tindràs menjar adaptat."
+							"v": "Indica-ho a la inscripció i tindràs menjar adaptat."
 						}
 					]
 				},
@@ -88,7 +88,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Sí, és presencial. Coneixeràs cara a cara mentors, altres participants i gent de la indústria: és el millor moment per fer networking i compartir idees."
+							"v": "Sí, és presencial. Coneixeràs en persona mentors, altres participants i gent de la indústria."
 						}
 					]
 				},
@@ -97,7 +97,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "És clar! Ets lliure d'entrar i sortir quan vulguis."
+							"v": "Sí, pots entrar i sortir quan vulguis."
 						}
 					]
 				},
@@ -215,7 +215,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Cap problema! Pots inscriure't individualment i formar equip més endavant amb altres participants."
+							"v": "Pots inscriure't individualment i formar equip més endavant amb altres participants."
 						}
 					]
 				},
@@ -243,7 +243,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Pots triar ajudar en una o més àrees: Organització prèvia a l'esdeveniment, Mentoria i Logística de l'esdeveniment. Agrairem molt la teva contribució!"
+							"v": "Pots ajudar en una o més àrees: organització prèvia, mentoria i logística durant l'esdeveniment."
 						}
 					]
 				},
@@ -292,7 +292,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "A datathon is a team-based competition where participants solve real-world problems using machine learning (ML) and data science techniques. It's a great opportunity to collaborate, learn, and apply your data skills in a practical setting."
+							"v": "A datathon is a team-based competition where participants solve real-world problems using machine learning (ML) and data science techniques. You work in a team and learn by doing."
 						}
 					]
 				},
@@ -310,7 +310,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Absolutely! Datathon FME is a great opportunity to learn and grow, regardless of your experience level. We have mentors available to guide and support you throughout the event."
+							"v": "Yes. You will learn a lot whatever your level, and there are mentors to help you during the whole event."
 						}
 					]
 				},
@@ -319,7 +319,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Participation at Datathon FME is completely FREE!"
+							"v": "Nothing. Taking part is free."
 						}
 					]
 				},
@@ -346,7 +346,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Don't worry! Indicate it during registration, and we will provide meals suitable for you."
+							"v": "Tell us in your application and we will have suitable meals for you."
 						}
 					]
 				},
@@ -355,7 +355,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Yes, Datathon FME is an in-person event. This format provides a fantastic opportunity to connect face-to-face with mentors, fellow participants, and industry professionals. You can engage in networking, exchange ideas, and build valuable relationships that could benefit your career and learning journey."
+							"v": "Yes, it is in person. You meet mentors, other participants and people from industry face to face."
 						}
 					]
 				},
@@ -364,7 +364,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Of course! You are free to come and go as you please."
+							"v": "Yes, you can come and go whenever you like."
 						}
 					]
 				},
@@ -449,7 +449,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "Anyone who has been a part of the academic community within the last two years is welcome to join! This includes undergraduate, master’s, and PhD students. Whether you're currently enrolled or graduated recently, as long as you’ve been affiliated with a university in the past two years, you’re eligible to participate."
+							"v": "Anyone who has studied at university in the last two years: bachelor's, master's or PhD. You can take part whether you are still studying or graduated recently."
 						}
 					]
 				},
@@ -482,7 +482,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "No worries! You can register as an individual and form a team with other participants later on."
+							"v": "You can register on your own and form a team with other participants later on."
 						}
 					]
 				},
@@ -510,7 +510,7 @@ export const faqs: Record<'ca' | 'en', FaqCategory[]> = {
 					"a": [
 						{
 							"t": "text",
-							"v": "You can choose to assist in one or more areas: Pre-event organization, Mentoring and Event Logistics. We would highly appreciate your contribution to the event!"
+							"v": "You can help in one or more areas: pre-event organisation, mentoring and event logistics."
 						}
 					]
 				},

@@ -20,6 +20,7 @@
 	import Card from '$lib/components/portal/Card.svelte';
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
+	import MissionsText from '$lib/components/missions/MissionsText.svelte';
 
 	const t = $derived(locale.t);
 	const q = $derived(t.portal.qr);
@@ -95,7 +96,10 @@
 			</span>
 		</div>
 
-		<p class="measure mt-5 text-slate">{q.body}</p>
+		<p class="measure mt-5 text-slate"><MissionsText text={q.body} /></p>
+		<!-- The lifetime is real (qrLifetime, 15 min) and the page renews it on its
+		     own; the reload is the way out when a renewal could not get through. -->
+		<p class="measure mt-2 text-[0.875rem] text-slate">{q.expiry}</p>
 
 		<div class="mt-8 flex flex-col items-center">
 			{#if image}

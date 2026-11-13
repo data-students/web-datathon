@@ -200,7 +200,7 @@
 
 		<!-- `.shell` already caps the width, and it beats a Tailwind max-w-* on the
 		     same element, so the wizard's narrower column lives here. -->
-		<main class="flex min-w-0 flex-col gap-6 {sidebar ? '' : 'mx-auto w-full max-w-2xl'}">
+		<main class="flex min-w-0 flex-col gap-6 {sidebar ? '' : 'mx-auto w-full max-w-3xl'}">
 			{@render children()}
 		</main>
 	</div>

@@ -9,7 +9,7 @@
  * by a participant and so exists in both languages.
  */
 
-import { MISSIONS_ENABLED, PITCH_ENABLED, VR_ENABLED } from '$lib/config/site';
+import { DATA_MISSIONS_PATH, MISSIONS_ENABLED, PITCH_ENABLED, VR_ENABLED } from '$lib/config/site';
 
 /** Mirrors the route groups in src/routes: (app), (app)/(verified) and admin. */
 export type AccessTier = 'user' | 'verified' | 'admin';
@@ -67,7 +67,7 @@ export const participantNav: readonly NavItem[] = [
 	...(MISSIONS_ENABLED
 		? [
 				{
-					href: '/data-missions',
+					href: DATA_MISSIONS_PATH,
 					label: 'missions',
 					requires: 'verified',
 					group: 'account',
