@@ -650,7 +650,7 @@ export const en: Dictionary = {
 				rejected: "It's only for people with a place at this edition."
 			},
 			discord: {
-				lead: 'Every mission is announced on our Discord a few minutes before it starts:',
+				lead: 'Follow our Discord to keep up with the whole weekend:',
 				link: 'join it'
 			},
 			progress: {
