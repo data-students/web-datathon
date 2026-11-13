@@ -14,11 +14,12 @@
 	 * arrived. The second step says which address it went to, because an OTP
 	 * typed against the wrong account fails with no explanation.
 	 *
-	 * PocketBase hands back an OTP id for an email it has never seen too, so
-	 * that this screen can't be used to find out who is staff — which means
-	 * this screen itself can't tell admins and volunteers apart at the email
-	 * step either. It requests an OTP from both collections and, at the code
-	 * step, tries the admin one first and falls back to the volunteer one.
+	 * Anybody who types their email here gets a code, whether they are an
+	 * `admins` record or not: `/api/staff/request-otp` (backend/extensions/
+	 * staff_otp.go) creates a `volunteers` account for an email it has not
+	 * seen before and emails that one instead. Decision of Lucía's,
+	 * 2026-11-13 — no allowlist, so the door relies on this address not being
+	 * public and on a volunteer account only ever reaching the scanners.
 	 *
 	 * The copy lives in the dictionary rather than in this markup. Staff tooling
 	 * is English-only today, and PRODUCT.md is explicit that this is a temporary
@@ -42,8 +43,8 @@
 
 	let email = $state('');
 	let otp = $state('');
-	let adminOtpId = $state('');
-	let volunteerOtpId = $state('');
+	let otpId = $state('');
+	let otpCollection = $state<'admins' | 'volunteers'>('volunteers');
 	let step = $state<'email' | 'otp'>('email');
 	let busy = $state(false);
 	let error = $state('');
@@ -56,12 +57,12 @@
 		busy = true;
 		error = '';
 		try {
-			const [admin, volunteer] = await Promise.all([
-				pb.collection('admins').requestOTP(email),
-				pb.collection('volunteers').requestOTP(email)
-			]);
-			adminOtpId = admin.otpId;
-			volunteerOtpId = volunteer.otpId;
+			const result = await pb.send<{ collection: 'admins' | 'volunteers'; otpId: string }>(
+				'/api/staff/request-otp',
+				{ method: 'POST', body: { email } }
+			);
+			otpId = result.otpId;
+			otpCollection = result.collection;
 			step = 'otp';
 			// The step swaps the form under the pointer; put the cursor in the one
 			// box that now matters rather than leaving focus on a replaced button.
@@ -78,11 +79,7 @@
 		busy = true;
 		error = '';
 		try {
-			try {
-				await pb.collection('admins').authWithOTP(adminOtpId, otp);
-			} catch {
-				await pb.collection('volunteers').authWithOTP(volunteerOtpId, otp);
-			}
+			await pb.collection(otpCollection).authWithOTP(otpId, otp);
 			goto($isAdmin ? '/admin/dashboard' : '/admin/attendance');
 		} catch {
 			error = l.codeFailed;
@@ -94,8 +91,7 @@
 	function restart() {
 		step = 'email';
 		otp = '';
-		adminOtpId = '';
-		volunteerOtpId = '';
+		otpId = '';
 		error = '';
 	}
 </script>
