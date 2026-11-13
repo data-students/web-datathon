@@ -384,9 +384,12 @@
 		padding-inline: var(--gutter);
 	}
 
-	/* Text sits in a 464/662 measure, optically centred in its grid column. */
+	/* A readable line, about 80 characters of Bai Jamjuree at body size. It was
+	 * 30rem (the landing comp's 464px column), which every portal card also
+	 * used, so on a laptop each paragraph sat in a third of a ~870px card. On a
+	 * phone the card is narrower than this and the cap never applies. */
 	.measure {
-		max-width: 30rem;
+		max-width: 40rem;
 	}
 
 	/* The floor was 0.68rem, which resolves to 10.88px at 390px — under the 11px

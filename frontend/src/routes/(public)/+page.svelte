@@ -31,6 +31,7 @@
 	import equipCodi from '$lib/assets/photos/equip-codi.jpg';
 	import ponentFme from '$lib/assets/photos/ponent-fme.jpg';
 	import voluntaris from '$lib/assets/photos/voluntaris-taula.jpg';
+	import MissionsText from '$lib/components/missions/MissionsText.svelte';
 
 	const t = $derived(locale.t);
 	const s = $derived(t.sections);
@@ -82,7 +83,7 @@
 	<RecapVideo />
 
 	<FeatureRow id={ANCHORS.schedule} n={s.schedule.n} title={s.schedule.title}>
-		{#snippet body()}<p>{s.schedule.body}</p>{/snippet}
+		{#snippet body()}<p><MissionsText text={s.schedule.body} /></p>{/snippet}
 		{#snippet action()}
 			<Pill variant="outline" href={s.schedule.file} download={s.schedule.file.slice(1)}>
 				{s.schedule.cta}

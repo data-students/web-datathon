@@ -20,7 +20,7 @@ export const ca = {
 	// Stands in for a missing page, or for one that failed to render.
 	errorPage: {
 		notFound: {
-			title: 'Ups! Aquí no hi ha res.',
+			title: 'Aquí no hi ha res.',
 			body: "Potser l'enllaç és antic, o s'hi ha colat alguna lletra de més."
 		},
 		failed: {
@@ -40,7 +40,7 @@ export const ca = {
 		volunteers: 'Voluntaris',
 		faq: 'FAQ',
 		contact: 'Contacte',
-		register: 'Inscriu-te!', // FIXED: comp reads "Inscriuret"
+		register: 'Inscriu-te', // FIXED: comp reads "Inscriuret"
 		dashboard: 'Ves al Dashboard',
 		openMenu: 'Obre el menú',
 		closeMenu: 'Tanca el menú',
@@ -67,7 +67,7 @@ export const ca = {
 	hero: {
 		// The first thing a returning visitor needs: this is a different year.
 		dateline: '6a edició · Barcelona · 14-15 novembre 2026',
-		lede: "Connecta, innova i revoluciona el món de les dades fent ponts entre l'estratègia i la creativitat tècnica per redefinir la manera com entenem el món.",
+		lede: 'Un cap de setmana per resoldre reptes reals amb dades, en equip.',
 		artAlt:
 			"Plànol animat de l'Eixample de Barcelona en perspectiva: la quadrícula oneja a la llunyania i s'aplana en illes amb xamfrà, travessades per la Diagonal, sobre fons negre",
 		stats: [
@@ -78,11 +78,7 @@ export const ca = {
 	},
 
 	statement: {
-		lines: [
-			'Marató de codi i creativitat.',
-			'48 hores, 3 reptes, 1 objectiu:',
-			'transformar dades en solucions reals.'
-		]
+		lines: ['Un cap de setmana de codi.', '48 hores i 3 reptes', 'per resoldre amb dades reals.']
 	},
 
 	// The comp shows the logo wall with no label. Each lane is labelled so a
@@ -97,7 +93,7 @@ export const ca = {
 
 	factsheet: {
 		kicker: 'FITXA TÈCNICA',
-		lead: "La Datathon FME és la competició de cap de setmana on resoldreu problemes de l'entorn real utilitzant IA, machine learning i ciència de dades. Tot combinat amb tallers, desconnexió i pur networking.",
+		lead: 'La Datathon FME és una competició de cap de setmana: resols problemes reals amb IA, machine learning i ciència de dades. També hi ha tallers, estones per desconnectar i molta gent per conèixer.',
 		aside:
 			"Entra amb el teu compte i envia la sol·licitud d'inscripció. L'equip organitzador la revisarà abans de confirmar-te la plaça.",
 		asideCta: 'Crear Usuari',
@@ -114,7 +110,7 @@ export const ca = {
 		},
 		when: {
 			title: 'Quan?',
-			primary: "Un cap de setmana, 48 hores d'immersió total.",
+			primary: 'Un cap de setmana, 48 hores.',
 			secondary: '14 i 15 de novembre de 2026', // FIXED: comp reads 15–16, and 2025 in its FAQ
 			monthLabel: 'Novembre 2026',
 			weekdays: ['dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'],
@@ -123,13 +119,13 @@ export const ca = {
 		},
 		who: {
 			title: 'Qui?',
-			primary: 'Obert a qualsevol entusiasta del món de les dades.',
+			primary: 'Per a tothom a qui li agradin les dades.',
 			secondary: 'Universitaris i graduats recents'
 		}
 	},
 
 	video: {
-		accent: "Resum de l'última edició!",
+		accent: "Resum de l'última edició",
 		play: "Reprodueix el resum de l'edició anterior",
 		posterAlt: "Sala d'actes plena durant la presentació dels reptes de l'edició anterior"
 	},
@@ -138,7 +134,7 @@ export const ca = {
 		schedule: {
 			n: '01',
 			title: 'Horari',
-			body: 'Obertura, tallers, mentories, activitats i entrega de premis: tot el cap de setmana, hora a hora.',
+			body: 'Obertura, tallers, mentories, activitats de {missions} i entrega de premis: tot el cap de setmana, hora a hora.',
 			cta: 'Descarregar Horari', // FIXED: comp reads "Descargar", which is Spanish
 			// Printed from this panel by `scripts/schedule-pdf.mjs` into `static/`.
 			file: '/horari-datathon-fme.pdf',
@@ -189,31 +185,31 @@ export const ca = {
 			bodyBefore: "Som l'",
 			bodyLink: "Associació d'Estudiants de Dades",
 			bodyAfter:
-				" i, colze a colze amb l'FME, impulsem la sisena edició de la Datathon. El nostre gran objectiu? Connectar el talent jove i fer créixer la ciència de dades dins l'ecosistema català. Si estàs estudiant Ciència i Enginyeria de Dades (o t'apassiona aquest món), aquest és el teu lloc. T'hi uneixes?",
+				" i, amb l'FME, organitzem la sisena edició de la Datathon. Volem que el talent jove en dades es conegui i que la ciència de dades creixi a Catalunya. Si estudies Ciència i Enginyeria de Dades, o simplement t'agraden les dades, t'hi esperem.",
 			cta: 'Contactar',
 			imageAlt: "Participants treballant amb codi en un portàtil durant l'esdeveniment"
 		},
 		contribute: {
 			n: '03',
 			title: 'Vols contribuir?',
-			body: 'Vols donar suport al talent jove en ciència de dades? Escriu-nos i fes-te patrocinador. I si tens dubtes, idees o suggeriments per a pròxims projectes, ens encantarà escoltar-te.',
+			body: "Vols donar suport al talent jove en ciència de dades? Escriu-nos per patrocinar l'esdeveniment. També ens pots escriure si tens dubtes o idees per a properes edicions.",
 			cta: 'Contactar',
 			imageAlt:
 				"Una organitzadora presentant des de l'atril de la Facultat de Matemàtiques i Estadística"
 		},
 		volunteer: {
 			n: '04',
-			title: 'Sigues Voluntari/a!', // FIXED: comp reads "Voluntai/a!"
-			body: "Behind-the-data experience. Uneix-te a l'equip que fa possible la Datathon FME des de dins. Una oportunitat única per viure l'esdeveniment i connectar amb el 100% de la nostra comunitat de talent.",
+			title: 'Sigues voluntari/a', // FIXED: comp reads "Voluntai/a!"
+			body: "Uneix-te a l'equip que organitza la Datathon FME. Viuràs l'esdeveniment des de dins i coneixeràs tota la comunitat.",
 			cta: 'Contactar',
 			imageAlt: "Equip de voluntaris atenent participants a la taula d'acreditacions"
 		}
 	},
 
 	midCta: {
-		// FIXED: comp drops every accent and cedilla in this line.
-		kicker: 'EL TEU CAP DE SETMANA DE TRANSFORMACIÓ DIGITAL COMENÇA AQUÍ',
-		title: "Passa de l'anàlisi a l'impacte real",
+		// The comp's slogan here was marketing filler; the dates say more.
+		kicker: '14 I 15 DE NOVEMBRE · BARCELONA',
+		title: 'Resol un repte real amb dades',
 		primary: 'Crear Usuari',
 		secondary: 'Veure Estat'
 	},
@@ -231,7 +227,7 @@ export const ca = {
 
 	contact: {
 		title: 'Contacta amb nosaltres',
-		body: 'Tinguis la consulta que tinguis, estem aquí per respondre-te-la. Si ets un estudiant amb dubtes sobre les inscripcions, una empresa interessada a patrocinar-nos, o simplement vols fer-nos arribar idees per a pròxims esdeveniments, escriu-nos sense dubtar-ho.',
+		body: 'Escriu-nos per al que necessitis: dubtes sobre la inscripció, patrocini o idees per a properes edicions.',
 		channels: {
 			general: 'Email General',
 			sponsors: 'Email Patrocinadors',
@@ -326,7 +322,7 @@ export const ca = {
 			PROFILE: {
 				// FIXED: "Benvingut a la Datathon el teu seguent pas es:"
 				// The comp said "crear el teu perfil", which hid that somebody reads it.
-				statement: "Tot comença aquí: explica'ns qui ets i envia'ns la sol·licitud!",
+				statement: "Tot comença aquí: explica'ns qui ets i envia'ns la sol·licitud.",
 				step: 'Envia la teva sol·licitud'
 			},
 			// Not a step of its own: it stands where REVIEW does, with other words.
@@ -341,15 +337,15 @@ export const ca = {
 			},
 			TEAM: {
 				// FIXED: "Moment crear el grup per la Datathon"
-				statement: "Ja estàs verificat/da. És hora d'unir-te a l'equip amb qui ho faràs possible", // FIXED: "Verifica/da! Moment de unirse a l'equip amb el que fer aixó possible"
+				statement: 'Ja estàs verificat/da. Ara toca formar equip.', // FIXED: "Verifica/da! Moment de unirse a l'equip amb el que fer aixó possible"
 				step: 'Crea un equip o uneix-te a un altre'
 			},
 			WAIT: {
-				statement: 'Ara que està tot llest toca el més difícil: esperar. A preparar el repte!', // FIXED: "esta tot llest toca el mes dificil, esperar"
+				statement: 'Ja està tot llest. Ara només queda esperar el dia.', // FIXED: "esta tot llest toca el mes dificil, esperar"
 				step: 'Espera la competició'
 			},
 			COMPETE: {
-				statement: 'Preparats... Llestos... Ja!',
+				statement: 'Ja hi som. Comença la Datathon.',
 				step: 'Comença el repte'
 			}
 		},
@@ -359,7 +355,7 @@ export const ca = {
 			ask: 'Ja no pots venir?',
 			link: 'Renuncia a la plaça',
 			title: 'Segur que vols renunciar a la plaça?',
-			body: "No hi ha marxa enrere: sortiràs del teu equip i la plaça passarà a algú de la llista d'espera. Gràcies per avisar-nos!",
+			body: "No hi ha marxa enrere: sortiràs del teu equip i la plaça passarà a algú de la llista d'espera. Gràcies per avisar-nos.",
 			confirm: 'Sí, renuncio a la plaça',
 			cancel: 'Millor no',
 			busy: 'Renunciant…',
@@ -459,7 +455,7 @@ export const ca = {
 			   true one and people have already read it on the way in. */
 			solo: {
 				title: 'Encara no tens equip?',
-				declare: "Cap problema! Pots inscriure't individualment.",
+				declare: "Cap problema. Pots inscriure't individualment.",
 				help: 'Podràs formar equip amb altres participants més endavant, des de la pàgina Equip.',
 				confirm: "Inscriure'm sense equip"
 			},
@@ -503,7 +499,8 @@ export const ca = {
 		qr: {
 			title: 'QR',
 			personal: 'QR personal',
-			body: "Ensenya'l a l'entrada, a cada activitat i a la presentació final.",
+			body: "Ensenya'l a l'entrada, a cada activitat de {missions} i a la presentació final.",
+			expiry: 'Caduca cada 15 minuts i es renova sol. Si no funciona, recarrega la pàgina.',
 			alt: "Codi QR personal per al control d'accés"
 		},
 
@@ -667,7 +664,7 @@ export const ca = {
 		 * controls.
 		 */
 		login: {
-			title: 'Inscriu-te!',
+			title: 'Inscriu-te',
 			lead: "Entra amb el compte que ja tens, sense contrasenyes noves. Només farem servir el teu correu per escriure't.",
 			photoAlt: "Participants de la Datathon treballant amb els portàtils en una aula de l'FME",
 			loading: 'Carregant les opcions...',
@@ -755,7 +752,7 @@ export const ca = {
 			talkNotice: "Per recollir els premis has d'anar com a mínim a una de les tres xerrades.",
 			mapTitle: "Desbloqueja l'Eixample",
 			slogan: {
-				lead: 'Aconsegueix premis participant a les activitats!',
+				lead: 'Participa a les activitats i guanya premis.',
 				steps: 'Escaneja · Participa · Desbloqueja · Guanya.'
 			},
 			map: "Mapa de missions de l'Eixample",
@@ -764,8 +761,8 @@ export const ca = {
 			detail: {
 				kicker: (code: string) => `Missió ${code}`,
 				what: 'Què has de fer',
-				done: 'Feta! Compta per al teu nivell.',
-				open: "Ja hi pots anar. Ensenya el teu QR a l'organització.",
+				done: 'Feta. Compta per al teu nivell.',
+				open: "Ja hi pots anar. Ensenya el teu QR a l'organització perquè l'activitat compti per a Data Missions.",
 				scheduled: (day: string, time: string) => `S'obre ${day} a les ${time}.`,
 				inactive: 'Ara mateix està aturada. Torna-hi més tard.',
 				qr: 'Obre el meu QR'
@@ -876,14 +873,15 @@ export const ca = {
 					n === 0 ? 'Plena' : n === 1 ? '1 plaça lliure' : `${n} places lliures`,
 				yours: 'La teva',
 				noHours: 'Ja no queda cap franja per triar.',
-				moved: "Fet! T'hem canviat d'hora.",
+				moved: "Fet. T'hem canviat d'hora.",
 				taken: "Algú ha agafat l'última plaça abans que tu. Tria una altra hora.",
 				unavailable: "Aquesta franja ja no es pot triar. Tria'n una altra.",
 				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització."
 			},
 			pitch: {
 				title: 'Presentació final',
-				everyone: 'Cadascú que presenti ensenya el seu QR al jurat: així us compta la missió 10.',
+				everyone:
+					'Cadascú que presenti ensenya el seu QR al jurat: així us compta la missió 10 de {missions}.',
 				unpublished:
 					"L'ordre de les presentacions encara no s'ha publicat. Quan surti, el veureu aquí.",
 				noTurn:
@@ -897,7 +895,7 @@ export const ca = {
 				one: 'Només queda 1 grup davant vostre: aneu cap a la sala.',
 				now: 'Us toca!',
 				show: 'Ensenyeu el QR al jurat, cadascú el seu.',
-				done: 'Ja heu presentat. Bona feina!',
+				done: 'Ja heu presentat. Bona feina.',
 				unconfirmed:
 					"Pendent de confirmació: el vostre torn ha començat, però encara no s'ha escanejat cap QR de l'equip.",
 				meScanned: 'Fet: ja consta que has presentat.',
