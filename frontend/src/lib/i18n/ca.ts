@@ -731,7 +731,7 @@ export const ca = {
 				rejected: 'És només per a les persones amb plaça en aquesta edició.'
 			},
 			discord: {
-				lead: "Cada missió s'anuncia al nostre Discord uns minuts abans que comenci:",
+				lead: "Segueix el nostre Discord per no perdre't res del cap de setmana:",
 				link: 'entra-hi'
 			},
 			progress: {
