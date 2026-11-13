@@ -21,7 +21,7 @@ import (
 
 func registerMissions(app *pocketbase.PocketBase) {
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		e.Router.POST("/api/missions/scan/{token}", scanMission).Bind(apis.RequireAuth("admins"))
+		e.Router.POST("/api/missions/scan/{token}", scanMission).Bind(apis.RequireAuth("admins", "volunteers"))
 		e.Router.GET("/api/missions/overview", missionOverview).Bind(apis.RequireAuth("admins"))
 		return e.Next()
 	})

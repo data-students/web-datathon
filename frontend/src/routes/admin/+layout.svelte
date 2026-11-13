@@ -8,12 +8,12 @@
 	 * This layout used to render its children immediately and check afterwards.
 	 */
 	import { createGuard } from '$lib/guards.svelte';
-	import { isAdmin } from '$lib/stores/auth';
+	import { isStaff } from '$lib/stores/auth';
 
 	let { children } = $props();
 
 	const guard = createGuard({
-		allowed: () => $isAdmin,
+		allowed: () => $isStaff,
 		redirectTo: '/admin-login',
 		verifySession: true
 	});

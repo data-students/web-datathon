@@ -16,8 +16,11 @@
 	import { adminNav } from '$lib/config/navigation';
 	import { admin } from '$lib/content/admin';
 	import { logout } from '$lib/utils/pocketbase';
+	import { isVolunteer } from '$lib/stores/auth';
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import Corner from './Corner.svelte';
+
+	const nav = $derived(adminNav($isVolunteer));
 
 	let bar = $state<HTMLElement | null>(null);
 
@@ -60,7 +63,7 @@
 				aria-label={admin.nav.label}
 				class="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1 max-sm:-mx-3 max-sm:scroll-px-4 max-sm:px-4 max-sm:[mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]"
 			>
-				{#each adminNav as item (item.href)}
+				{#each nav as item (item.href)}
 					{@const current =
 						page.url.pathname === item.href || page.url.pathname.startsWith(`${item.href}/`)}
 					<a
