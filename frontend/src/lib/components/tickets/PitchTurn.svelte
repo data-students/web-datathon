@@ -26,6 +26,7 @@
 	import Icon from '$lib/components/landing/Icon.svelte';
 	import ChallengePick from './ChallengePick.svelte';
 	import PitchSignup from './PitchSignup.svelte';
+	import MissionsText from '$lib/components/missions/MissionsText.svelte';
 
 	let { id }: { id?: string } = $props();
 
@@ -178,7 +179,7 @@
 				{/if}
 			</dl>
 
-			<p class="measure text-pretty text-graphite">{p.everyone}</p>
+			<p class="measure text-pretty text-graphite"><MissionsText text={p.everyone} /></p>
 			<div>
 				<Pill href="/qr" variant={turn.active ? 'dark' : 'outline'}>{p.qr}</Pill>
 			</div>
@@ -211,7 +212,7 @@
 					/>
 				{/if}
 				<p class="measure text-pretty text-graphite">{p.unpublished}</p>
-				<p class="measure text-pretty text-graphite">{p.everyone}</p>
+				<p class="measure text-pretty text-graphite"><MissionsText text={p.everyone} /></p>
 			{:else}
 				{#if turn}
 					{@render turnBlock(turn)}

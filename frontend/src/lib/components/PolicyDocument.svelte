@@ -91,10 +91,10 @@
 {/snippet}
 
 <style>
-	/* ~70ch of Bai Jamjuree at 1rem. Long-form reading is the whole job here, so
-	   this is wider than the landing's 30rem column and narrower than the shell. */
+	/* ~80ch of Bai Jamjuree at 1rem, the same line as `.measure`: long-form
+	   reading is the whole job here, so it stays well narrower than the shell. */
 	.policy {
-		max-width: 35rem;
+		max-width: 40rem;
 		margin-inline: auto;
 		color: var(--color-slate);
 		font-size: 1rem;
