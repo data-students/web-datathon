@@ -824,9 +824,11 @@ export const en: Dictionary = {
 					until: (when: string) => `You have until ${when}.`,
 					choose: 'Choose',
 					chosen: 'Chosen',
+					full: 'Full',
 					chosenNote: (when: string) => `Anyone in the team can change it until ${when}.`,
 					finalNote: "It can't be changed any more. If it isn't yours, talk to the organisers.",
 					closedNow: 'It has just closed. Talk to the organisers.',
+					fullNow: 'That challenge is already full. Choose another one.',
 					noneClosed:
 						"You have no challenge and it can't be chosen any more. Talk to the organisers to be able to present."
 				},
