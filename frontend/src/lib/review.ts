@@ -7,6 +7,7 @@ import { pb } from '$lib/utils/pocketbase';
 import type {
 	AttendanceResponse,
 	ChallengesResponse,
+	PitchRegistrationsResponse,
 	ProfilesResponse,
 	ReviewVotesResponse,
 	TeamsResponse,
@@ -34,19 +35,26 @@ export async function loadPeople(): Promise<{
 	people: Person[];
 	teams: TeamsResponse[];
 	challengeName: Map<string, string>;
+	sideChallengeByTeam: Map<string, string>;
 }> {
 	const me = pb.authStore.record?.id;
-	const [users, profiles, votes, teams, attendance, challenges] = await Promise.all([
+	const [users, profiles, votes, teams, attendance, challenges, registrations] = await Promise.all([
 		pb.collection('users').getFullList<UsersResponse>({ sort: 'created' }),
 		pb.collection('profiles').getFullList<ProfilesResponse>(),
 		pb.collection('review_votes').getFullList<VoteRow>(),
 		pb.collection('teams').getFullList<TeamsResponse>({ sort: 'name' }),
 		pb.collection('attendance').getFullList<AttendanceResponse>(),
-		pb.collection('challenges').getFullList<ChallengesResponse>()
+		pb.collection('challenges').getFullList<ChallengesResponse>(),
+		pb.collection('pitch_registrations').getFullList<PitchRegistrationsResponse>()
 	]);
 
 	const attendedAt = new Map(attendance.map((row) => [row.uid, row.created]));
 	const challengeName = new Map(challenges.map((challenge) => [challenge.id, challenge.name]));
+	// Empty until a team signs up to present and picks one — most will be,
+	// until Sunday morning (PITCH_ROUNDS_ENABLED turned on 2026-11-14 evening).
+	const sideChallengeByTeam = new Map(
+		registrations.filter((r) => r.side_challenge).map((r) => [r.team, r.side_challenge])
+	);
 
 	const teamOf = new Map<string, TeamsResponse>();
 	for (const team of teams) {
@@ -72,7 +80,7 @@ export async function loadPeople(): Promise<{
 		team: teamOf.get(user.id) ?? null,
 		attendedAt: attendedAt.get(user.id) ?? null
 	}));
-	return { people, teams, challengeName };
+	return { people, teams, challengeName, sideChallengeByTeam };
 }
 
 /**

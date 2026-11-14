@@ -431,10 +431,15 @@ export const admin = {
 				size: 'Places',
 				members: 'Members',
 				code: 'Code',
-				challenge: 'Challenge'
+				challenge: 'Challenge',
+				sideChallenge: 'Side challenge'
 			},
 			noChallenge: 'Not chosen yet',
 			anyChallenge: 'Any challenge',
+			/** A side challenge is only on the ticket signing up to present
+			 * (Sunday), so this reads "none picked" and "not signed up yet" the
+			 * same way — the distinction is in the registration tab, not here. */
+			noSideChallenge: 'None',
 			leader: 'leader',
 			delete: 'Delete team',
 			confirmDelete: 'Delete "{name}"? Its members go back to having no team.',
