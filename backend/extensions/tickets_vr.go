@@ -655,6 +655,10 @@ func vrOverrideRoute(re *core.RequestEvent) error {
 			row.Set("status", vrCheckedIn)
 			row.Set("checked_in_at", types.NowDateTime())
 			row.Set("checked_in_by", admin)
+			// The real door (vrDoorCheckIn, called from scanMission) completes
+			// the "vr" Data Mission in the same breath; this manual override
+			// must too, or Data Missions never finds out (Lucía, 2026-11-14).
+			ensureMissionDone(tx, body.UID, "vr", admin)
 		case "mark_no_show":
 			row.Set("status", vrNoShow)
 		case "reassign":
