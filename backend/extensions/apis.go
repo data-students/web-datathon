@@ -23,7 +23,9 @@ func RegisterAPIRoutes(app core.App) {
 		}
 
 		e.Router.GET("/api/attendance/qr-token", generateQRToken).Bind(apis.RequireAuth("users"))
-		e.Router.POST("/api/attendance/confirm/{token}", confirmAttendance).Bind(apis.RequireAuth("admins", "volunteers"))
+		// Admins only: volunteers now scan missions and meals instead (Lucía,
+		// 2026-11-14), so the door is one less thing for them to be shown.
+		e.Router.POST("/api/attendance/confirm/{token}", confirmAttendance).Bind(apis.RequireAuth("admins"))
 		e.Router.POST("/api/staff/request-otp", requestStaffOTP)
 		return e.Next()
 	})

@@ -612,6 +612,42 @@ export const admin = {
 		retry: 'Try again'
 	},
 
+	/* One QR scan per person per meal, so nobody goes through twice. */
+	meals: {
+		title: 'Meals',
+		scan: {
+			title: 'Scan',
+			lead: 'Pick the meal, then open the camera.',
+			meal: 'Meal',
+			open: 'Open the scanner',
+			tally: 'served',
+			back: 'Change meal'
+		},
+		items: {
+			breakfast_sat: 'Esmorzar (Sat 11:00)',
+			lunch_sat: 'Dinar (Sat 14:00)',
+			snack_sat: 'Snacks (Sat 17:00)',
+			dinner_sat: 'Sopar (Sat 21:00)',
+			breakfast_sun: 'Esmorzar (Sun 9:00)',
+			lunch_sun: 'Dinar (Sun 13:00)'
+		},
+		outcome: {
+			recorded: 'Enjoy!',
+			already: 'Already served',
+			scheduled: 'Not yet',
+			invalid: 'Not a valid code',
+			offline: 'No connection'
+		},
+		outcomeBody: {
+			recorded: '',
+			already: 'Nothing changed.',
+			scheduled: 'This meal opens at {time} (Barcelona).',
+			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
+			offline: 'Not recorded. Try again.'
+		},
+		reset: 'Scan the next one'
+	},
+
 	/** VR turns and the presentations' queue. Each tab only with its switch: PUBLIC_VR_ENABLED or PUBLIC_PITCH_ENABLED. */
 	tickets: {
 		title: 'Turns',
