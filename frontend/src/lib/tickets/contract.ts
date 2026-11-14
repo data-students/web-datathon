@@ -111,7 +111,9 @@ export interface PitchView {
 		closesAt: string;
 		/** The team's challenge id, or null. */
 		current: string | null;
-		options: { id: string; name: string }[];
+		/** `full` once 50 teams are already on it: pickChallenge then refuses it
+		 * with `challenge-full`, even for a team that could otherwise still pick. */
+		options: { id: string; name: string; full: boolean }[];
 	} | null;
 	/** The team's ticket to present (Sunday until 12:00). Null without a team. */
 	registration: {

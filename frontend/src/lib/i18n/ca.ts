@@ -915,9 +915,11 @@ export const ca = {
 					until: (when: string) => `Teniu fins ${when}.`,
 					choose: 'Tria',
 					chosen: 'Triat',
+					full: 'Ple',
 					chosenNote: (when: string) => `Qualsevol de l'equip el pot canviar fins ${when}.`,
 					finalNote: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat. Parleu amb l'organització.",
+					fullNow: 'Aquest challenge ja és ple. Trieu-ne un altre.',
 					noneClosed:
 						"No teniu challenge i ja no es pot triar. Parleu amb l'organització per poder presentar."
 				},

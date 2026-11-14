@@ -9,8 +9,14 @@ import (
 	"sort"
 	"time"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
+
+// challengeCapacity caps how many teams can be on the same challenge, so one
+// sponsor's challenge cannot swallow the whole field. Asked by Lucía,
+// 2026-11-14, live during the event.
+const challengeCapacity = 50
 
 // Choosing the team's challenge, on Saturday morning.
 //
@@ -29,6 +35,7 @@ type windowSettings struct {
 }
 
 var errChallengeLocked = errors.New("challenge already chosen")
+var errChallengeFull = errors.New("challenge full")
 
 func loadWindowSettings(app core.App, key string) windowSettings {
 	s := windowSettings{Manual: manualAuto}
@@ -44,16 +51,22 @@ func challengePickOpen(app core.App, now time.Time) bool {
 	return pitchWindowOpen(loadWindowSettings(app, "challenge").Manual, time.Time{}, challengeCloseAt, now)
 }
 
-// challengeOptions is every challenge, by name: what a team chooses from.
-func challengeOptions(app core.App) ([]map[string]string, error) {
+// challengeOptions is every challenge, by name, with how many teams are
+// already on it: what a team chooses from, and whether choosing it is still
+// possible (challengeCapacity).
+func challengeOptions(app core.App) ([]map[string]any, error) {
 	rows, err := app.FindAllRecords("challenges")
 	if err != nil {
 		return nil, err
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].GetString("name") < rows[j].GetString("name") })
-	out := make([]map[string]string, 0, len(rows))
+	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, map[string]string{"id": r.Id, "name": r.GetString("name")})
+		count, err := app.CountRecords("teams", dbx.HashExp{"challenge": r.Id})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{"id": r.Id, "name": r.GetString("name"), "full": count >= challengeCapacity})
 	}
 	return out, nil
 }
@@ -112,6 +125,13 @@ func pickChallenge(re *core.RequestEvent) error {
 		if before == challenge.Id {
 			return nil
 		}
+		count, err := tx.CountRecords("teams", dbx.HashExp{"challenge": challenge.Id})
+		if err != nil {
+			return err
+		}
+		if count >= challengeCapacity {
+			return errChallengeFull
+		}
 		team.Set("challenge", challenge.Id)
 		if err := tx.Save(team); err != nil {
 			return err
@@ -127,6 +147,8 @@ func pickChallenge(re *core.RequestEvent) error {
 		return refuse(re, "no-team")
 	case errors.Is(err, errWindowClosed):
 		return refuse(re, "challenge-closed")
+	case errors.Is(err, errChallengeFull):
+		return refuse(re, "challenge-full")
 	case errors.Is(err, errNotFound):
 		return refuse(re, "not-found")
 	case err != nil:

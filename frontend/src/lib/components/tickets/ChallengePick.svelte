@@ -59,7 +59,12 @@
 			onpicked(await ticketsSource.pickChallenge(id));
 		} catch (e) {
 			const code = e instanceof TicketsError ? e.code : '';
-			message = code === 'challenge-closed' ? c.closedNow : t.portal.common.error;
+			message =
+				code === 'challenge-closed'
+					? c.closedNow
+					: code === 'challenge-full'
+						? c.fullNow
+						: t.portal.common.error;
 		} finally {
 			busy = null;
 		}
@@ -110,25 +115,34 @@
 		<ul class="flex flex-col divide-y divide-slate/25" aria-label={c.heading}>
 			{#each challenge.options as option (option.id)}
 				{@const selected = option.id === challenge.current}
+				{@const full = option.full && !selected}
 				<li>
 					<button
 						type="button"
 						class="flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left
-							disabled:cursor-not-allowed"
-						disabled={busy !== null || selected}
-						aria-label="{selected ? c.chosen : c.choose}: {option.name}"
+							disabled:cursor-not-allowed {full ? 'opacity-50' : ''}"
+						disabled={busy !== null || selected || full}
+						aria-label="{selected ? c.chosen : full ? c.full : c.choose}: {option.name}"
 						onclick={() => pick(option.id)}
 					>
 						{@render mark(option.name)}
 						<span
 							class="flex items-center gap-1.5 text-[0.875rem] {selected
 								? 'text-teal-700'
-								: 'text-graphite underline decoration-slate/50 underline-offset-4'}"
+								: full
+									? 'text-slate'
+									: 'text-graphite underline decoration-slate/50 underline-offset-4'}"
 						>
 							{#if selected}
 								<Icon name="check" size="0.9rem" />
 							{/if}
-							{busy === option.id ? t.portal.common.loading : selected ? c.chosen : c.choose}
+							{busy === option.id
+								? t.portal.common.loading
+								: selected
+									? c.chosen
+									: full
+										? c.full
+										: c.choose}
 						</span>
 					</button>
 				</li>
