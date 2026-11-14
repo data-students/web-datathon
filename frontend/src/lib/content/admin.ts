@@ -426,7 +426,15 @@ export const admin = {
 			noPlace: 'Someone without a place',
 			noPlaceHint: 'A member turned down, withdrawn or without a form, still holding a seat.',
 			noMatch: 'No team matches these filters.',
-			columns: { name: 'Team', size: 'Places', members: 'Members', code: 'Code' },
+			columns: {
+				name: 'Team',
+				size: 'Places',
+				members: 'Members',
+				code: 'Code',
+				challenge: 'Challenge'
+			},
+			noChallenge: 'Not chosen yet',
+			anyChallenge: 'Any challenge',
 			leader: 'leader',
 			delete: 'Delete team',
 			confirmDelete: 'Delete "{name}"? Its members go back to having no team.',

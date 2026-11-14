@@ -6,6 +6,7 @@
 import { pb } from '$lib/utils/pocketbase';
 import type {
 	AttendanceResponse,
+	ChallengesResponse,
 	ProfilesResponse,
 	ReviewVotesResponse,
 	TeamsResponse,
@@ -29,17 +30,23 @@ type VoteRow = ReviewVotesResponse & { note?: string };
  * needs to see who it came with; loading them here means every staff screen
  * has that without a second request.
  */
-export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResponse[] }> {
+export async function loadPeople(): Promise<{
+	people: Person[];
+	teams: TeamsResponse[];
+	challengeName: Map<string, string>;
+}> {
 	const me = pb.authStore.record?.id;
-	const [users, profiles, votes, teams, attendance] = await Promise.all([
+	const [users, profiles, votes, teams, attendance, challenges] = await Promise.all([
 		pb.collection('users').getFullList<UsersResponse>({ sort: 'created' }),
 		pb.collection('profiles').getFullList<ProfilesResponse>(),
 		pb.collection('review_votes').getFullList<VoteRow>(),
 		pb.collection('teams').getFullList<TeamsResponse>({ sort: 'name' }),
-		pb.collection('attendance').getFullList<AttendanceResponse>()
+		pb.collection('attendance').getFullList<AttendanceResponse>(),
+		pb.collection('challenges').getFullList<ChallengesResponse>()
 	]);
 
 	const attendedAt = new Map(attendance.map((row) => [row.uid, row.created]));
+	const challengeName = new Map(challenges.map((challenge) => [challenge.id, challenge.name]));
 
 	const teamOf = new Map<string, TeamsResponse>();
 	for (const team of teams) {
@@ -65,7 +72,7 @@ export async function loadPeople(): Promise<{ people: Person[]; teams: TeamsResp
 		team: teamOf.get(user.id) ?? null,
 		attendedAt: attendedAt.get(user.id) ?? null
 	}));
-	return { people, teams };
+	return { people, teams, challengeName };
 }
 
 /**
