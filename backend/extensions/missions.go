@@ -230,6 +230,24 @@ func saveMissionScan(app core.App, uid, mission, recorder string) error {
 	return app.Save(record)
 }
 
+// ensureMissionDone records a Data Mission for uid if it is not there yet.
+// Best-effort and silent: the action it rides along with (a door scan, a
+// staff override elsewhere) must never fail, or read as refused, over this
+// side effect. The unique index on (uid, mission) makes a second call, from
+// a rescan or from the missions scanner itself, a harmless no-op.
+//
+// Used where completing something outside the missions scanner implies a
+// mission regardless (Lucía, 2026-11-14, live during the event):
+// confirmAttendance for "checkin", vrOverrideRoute's mark_checked_in for "vr".
+func ensureMissionDone(app core.App, uid, mission, recorder string) {
+	if existing, _ := findMissionScan(app, uid, mission); existing != nil {
+		return
+	}
+	if err := saveMissionScan(app, uid, mission, recorder); err != nil {
+		app.Logger().Warn("could not record a mission as a side effect", "uid", uid, "mission", mission, "error", err)
+	}
+}
+
 // missionOverview is numbers only: no names, no addresses.
 func missionOverview(re *core.RequestEvent) error {
 	rows, err := re.App.FindAllRecords("mission_scans")
