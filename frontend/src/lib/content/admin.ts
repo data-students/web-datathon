@@ -632,7 +632,7 @@ export const admin = {
 			breakfast_sat: 'Esmorzar (Sat 11:00)',
 			lunch_sat: 'Dinar (Sat 14:00)',
 			snack_sat: 'Snacks (Sat 17:00)',
-			dinner_sat: 'Sopar (Sat 21:00)',
+			dinner_sat: 'Sopar (Sat 20:40)',
 			breakfast_sun: 'Esmorzar (Sun 9:00)',
 			lunch_sun: 'Dinar (Sun 13:00)'
 		},
