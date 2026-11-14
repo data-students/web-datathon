@@ -34,12 +34,34 @@ export interface MealScanResult {
 	at?: string;
 }
 
+export interface MealGuest {
+	name: string;
+	email: string;
+	/** When they were served this meal, if they have been. */
+	at?: string;
+	diet?: string[];
+	notes?: string;
+}
+
+export interface MealOverview {
+	/** Everyone who scanned this meal. */
+	scanned: MealGuest[];
+	/** Every verified participant with a dietary need, whether served yet or not. */
+	restrictions: MealGuest[];
+}
+
 export const mealsAdminSource = {
 	/** `token` is what the participant's entry QR encodes. */
 	scan(token: string, meal: MealId): Promise<MealScanResult> {
 		return pb.send<MealScanResult>(`/api/meals/scan/${encodeURIComponent(token)}`, {
 			method: 'POST',
 			body: { meal }
+		});
+	},
+	/** Names and dietary needs: admins only, same as the server endpoint. */
+	overview(meal: MealId): Promise<MealOverview> {
+		return pb.send<MealOverview>(`/api/meals/overview?meal=${encodeURIComponent(meal)}`, {
+			method: 'GET'
 		});
 	}
 };

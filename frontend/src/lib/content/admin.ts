@@ -645,7 +645,30 @@ export const admin = {
 			invalid: 'Not a code from this event. Ask them to open their QR in the Datathon portal.',
 			offline: 'Not recorded. Try again.'
 		},
-		reset: 'Scan the next one'
+		reset: 'Scan the next one',
+		overview: {
+			title: 'Who ate, and who needs something different',
+			lead: 'Admins only.',
+			load: 'Load',
+			loading: 'Loading…',
+			failed: 'Could not load this meal.',
+			retry: 'Try again',
+			servedTab: (n: number) => `Served (${n})`,
+			restrictionsTab: (n: number) => `Dietary needs (${n})`,
+			servedEmpty: 'Nobody yet.',
+			restrictionsEmpty: 'No verified participant has a dietary need on file.',
+			served: 'Served',
+			notServedYet: 'Not yet',
+			diet: {
+				VEGETARIAN: 'Vegetarian',
+				VEGAN: 'Vegan',
+				'GLUTEN-FREE': 'Gluten-free',
+				'DAIRY-FREE': 'Dairy-free',
+				'LACTOSE-FREE': 'Lactose-free',
+				'NUT-FREE': 'Nut-free',
+				'SEAFOOD-FREE': 'Seafood-free'
+			}
+		}
 	},
 
 	/** VR turns and the presentations' queue. Each tab only with its switch: PUBLIC_VR_ENABLED or PUBLIC_PITCH_ENABLED. */
