@@ -108,10 +108,13 @@ check('ticket now checked in', r.json.ticket.status === 'checked_in', j(r.json.t
 const scanStand = async (token) =>
 	(await call('POST', `/api/missions/scan/${encodeURIComponent(await qr(token))}`, { mission: 'prize', mode: 'prize' }, staff)).json;
 r = await scanStand(holderToken);
-check('prize stand shut until the ceremony -> closed', r.outcome === 'closed' && r.done === 2, j(r));
+// 3, not 2: the holder is a team member seeded with attendance, which the
+// door's "checkin" now always implies (apis.go's ensureCheckinMission),
+// alongside the seeded xerrada1 and the VR turn just scanned above.
+check('prize stand shut until the ceremony -> closed', r.outcome === 'closed' && r.done === 3, j(r));
 await call('POST', '/api/collections/mission_settings/records', { mission: 'prize', active_override: 'active' }, staff);
 r = await scanStand(holderToken);
-check('stand open, 2 missions -> not-earned, no gate', r.outcome === 'not-earned' && r.tier === '', j(r));
+check('stand open, 3 missions -> not-earned, no gate', r.outcome === 'not-earned' && r.tier === '', j(r));
 for (const mission of ['checkin', 'github']) {
 	await call('POST', '/api/collections/mission_settings/records', { mission, active_override: 'active' }, staff);
 	await call('POST', `/api/missions/scan/${encodeURIComponent(await qr(holderToken))}`, { mission, mode: 'visit' }, staff);

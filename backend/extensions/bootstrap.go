@@ -61,6 +61,7 @@ func registerBootstrap(app *pocketbase.PocketBase) {
 			{"superuser", ensureSuperuser},
 			{"staff accounts", ensureStaffAccounts},
 			{"volunteer accounts", ensureVolunteerAccounts},
+			{"checkin mission backfill", backfillCheckinMissions},
 			{"oauth2 providers", applyOAuth2Providers},
 			{"development access", applyDevelopmentAccess},
 		}
@@ -302,6 +303,50 @@ func ensureVolunteerAccounts(app core.App) error {
 	}
 
 	log.Printf("bootstrap: %d volunteer account(s) configured, %d newly created", len(emails), created)
+
+	return nil
+}
+
+// backfillCheckinMissions makes the door's "attendance" scan also complete
+// the "checkin" Data Mission, for everyone who was scanned in before that
+// became true (2026-11-14, live during the event). It only adds the mission
+// rows a confirmed attendance is now missing — nothing existing is read back
+// or changed, and running it again on every later boot finds nothing left to
+// do. Going forward, extensions/apis.go's confirmAttendance records both at
+// once.
+func backfillCheckinMissions(app core.App) error {
+	attended, err := app.FindAllRecords("attendance")
+	if err != nil {
+		return err
+	}
+	if len(attended) == 0 {
+		return nil
+	}
+
+	checkedIn, err := app.FindAllRecords("mission_scans")
+	if err != nil {
+		return err
+	}
+	hasCheckin := make(map[string]bool, len(checkedIn))
+	for _, row := range checkedIn {
+		if row.GetString("mission") == "checkin" {
+			hasCheckin[row.GetString("uid")] = true
+		}
+	}
+
+	created := 0
+	for _, row := range attended {
+		uid := row.GetString("uid")
+		if hasCheckin[uid] {
+			continue
+		}
+		if err := saveMissionScan(app, uid, "checkin", row.GetString("recorder")); err != nil {
+			return err
+		}
+		created++
+	}
+
+	log.Printf("bootstrap: %d checkin mission(s) backfilled from attendance, %d already had it", created, len(attended)-created)
 
 	return nil
 }
