@@ -5,18 +5,36 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// challengeCapacity caps how many teams can be on the same challenge, so one
-// sponsor's challenge cannot swallow the whole field. Asked by Lucía,
-// 2026-11-14, live during the event.
+// challengeCapacity caps how many teams can be on cappedChallenge, so it
+// cannot swallow the whole field. Asked by Lucía, 2026-11-14, live during the
+// event — only this one challenge is capped, not the others.
 const challengeCapacity = 50
+
+var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
+
+// fold matches ChallengePick.svelte's `fold`: lowercase, spacing and
+// punctuation gone, so "Qualcomm" and "UPC Sostenible x Qualcomm" both match
+// the same way the sponsor-logo lookup does.
+func fold(s string) string {
+	return nonAlnum.ReplaceAllString(strings.ToLower(s), "")
+}
+
+// isCappedChallenge: whether a challenge's name is (or names) Qualcomm. Only
+// this one has a team limit today; a future one would need its name added
+// here, the same way ChallengePick.svelte's sponsor marks work.
+func isCappedChallenge(name string) bool {
+	return strings.Contains(fold(name), "qualcomm")
+}
 
 // Choosing the team's challenge, on Saturday morning.
 //
@@ -62,11 +80,15 @@ func challengeOptions(app core.App) ([]map[string]any, error) {
 	sort.Slice(rows, func(i, j int) bool { return rows[i].GetString("name") < rows[j].GetString("name") })
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
-		count, err := app.CountRecords("teams", dbx.HashExp{"challenge": r.Id})
-		if err != nil {
-			return nil, err
+		full := false
+		if name := r.GetString("name"); isCappedChallenge(name) {
+			count, err := app.CountRecords("teams", dbx.HashExp{"challenge": r.Id})
+			if err != nil {
+				return nil, err
+			}
+			full = count >= challengeCapacity
 		}
-		out = append(out, map[string]any{"id": r.Id, "name": r.GetString("name"), "full": count >= challengeCapacity})
+		out = append(out, map[string]any{"id": r.Id, "name": r.GetString("name"), "full": full})
 	}
 	return out, nil
 }
@@ -125,12 +147,14 @@ func pickChallenge(re *core.RequestEvent) error {
 		if before == challenge.Id {
 			return nil
 		}
-		count, err := tx.CountRecords("teams", dbx.HashExp{"challenge": challenge.Id})
-		if err != nil {
-			return err
-		}
-		if count >= challengeCapacity {
-			return errChallengeFull
+		if isCappedChallenge(challenge.GetString("name")) {
+			count, err := tx.CountRecords("teams", dbx.HashExp{"challenge": challenge.Id})
+			if err != nil {
+				return err
+			}
+			if count >= challengeCapacity {
+				return errChallengeFull
+			}
 		}
 		team.Set("challenge", challenge.Id)
 		if err := tx.Save(team); err != nil {
