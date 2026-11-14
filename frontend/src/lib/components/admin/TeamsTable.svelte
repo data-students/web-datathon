@@ -18,6 +18,7 @@
 	let {
 		teams,
 		byId,
+		challengeName,
 		currentId = null,
 		busyId = '',
 		onopen,
@@ -25,6 +26,8 @@
 	}: {
 		teams: TeamsResponse[];
 		byId: Map<string, Person>;
+		/** Challenge id → name, for the column and its filter. */
+		challengeName: Map<string, string>;
 		/** The person open beside the list, marked where they appear. */
 		currentId?: string | null;
 		/** The team being deleted. */
@@ -38,9 +41,16 @@
 
 	const t = admin.register.teams;
 	const SIZES = Array.from({ length: MAX_TEAM_SIZE }, (_, index) => index + 1);
+	/** Not a real challenge id: the filter value for "nobody has picked yet" — a
+	 * team's own `challenge` field is already this same empty string until it
+	 * picks one, so the row filter needs no special case for it. */
+	const NO_CHALLENGE = '';
+	/** Distinct from NO_CHALLENGE, since both are valid <option value>s. */
+	const ANY_CHALLENGE = '*';
 
 	let search = $state('');
 	let filter = $state<Filter>(null);
+	let challengeFilter = $state<string | null>(null);
 	let sortKey = $state<SortKey>('name');
 	let descending = $state(false);
 
@@ -60,6 +70,13 @@
 
 	type Row = (typeof rows)[number];
 
+	/** The challenges actually picked by some team, in the order staff would scan the list. */
+	const pickedChallenges = $derived(
+		[...new Set(teams.map((team) => team.challenge).filter(Boolean))]
+			.map((id) => ({ id, name: challengeName.get(id) ?? id }))
+			.sort((a, b) => a.name.localeCompare(b.name))
+	);
+
 	const matches = (row: Row, wanted: Filter): boolean =>
 		wanted === null ||
 		(typeof wanted === 'number' && row.members.length === wanted) ||
@@ -72,7 +89,12 @@
 		const needle = search.trim().toLowerCase();
 		const direction = descending ? -1 : 1;
 		return rows
-			.filter((row) => matches(row, filter) && (!needle || row.haystack.includes(needle)))
+			.filter(
+				(row) =>
+					matches(row, filter) &&
+					(challengeFilter === null || row.team.challenge === challengeFilter) &&
+					(!needle || row.haystack.includes(needle))
+			)
 			.sort((a, b) =>
 				sortKey === 'size'
 					? direction * (a.members.length - b.members.length) ||
@@ -98,6 +120,8 @@
 
 	const chip =
 		'rounded-full border border-border-subtle bg-surface-raised px-3 py-1 text-[0.8125rem] text-ink-muted transition-colors duration-150 hover:border-ink/25 hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white';
+	const select =
+		'max-w-full rounded-md border border-border-subtle bg-surface-raised py-1.5 pr-8 pl-2.5 text-[0.84375rem]';
 	const th = 'h-10 px-3.5 font-medium whitespace-nowrap';
 	const heading = 'tracking-[0.05em] uppercase';
 </script>
@@ -163,6 +187,23 @@
 					class="w-full rounded-md border border-border-subtle bg-surface-raised py-1.5 pr-2.5 pl-8 text-[0.875rem] placeholder:text-ink-muted"
 				/>
 			</label>
+			<label>
+				<span class="sr-only">{t.columns.challenge}</span>
+				<select
+					value={challengeFilter ?? ANY_CHALLENGE}
+					onchange={(event) => {
+						const value = event.currentTarget.value;
+						challengeFilter = value === ANY_CHALLENGE ? null : value;
+					}}
+					class={select}
+				>
+					<option value={ANY_CHALLENGE}>{t.anyChallenge}</option>
+					<option value={NO_CHALLENGE}>{t.noChallenge}</option>
+					{#each pickedChallenges as challenge (challenge.id)}
+						<option value={challenge.id}>{challenge.name}</option>
+					{/each}
+				</select>
+			</label>
 			<p class="ml-auto text-[0.8125rem] text-ink-muted tabular-nums">
 				{admin.register.counts(shown.length, teams.length)}
 			</p>
@@ -180,6 +221,7 @@
 						</th>
 						<th class="{th} {heading}">{t.columns.members}</th>
 						<th class="{th} {heading} hidden md:table-cell">{t.columns.code}</th>
+						<th class="{th} {heading} hidden lg:table-cell">{t.columns.challenge}</th>
 						<th class={th}><span class="sr-only">{t.delete}</span></th>
 					</tr>
 				</thead>
@@ -216,6 +258,13 @@
 							<td class="hidden px-3.5 py-3 md:table-cell">
 								<span class="font-mono tracking-[0.08em]">{team.code}</span>
 							</td>
+							<td class="hidden px-3.5 py-3 lg:table-cell">
+								{#if team.challenge}
+									{challengeName.get(team.challenge) ?? team.challenge}
+								{:else}
+									<span class="text-ink-muted">{t.noChallenge}</span>
+								{/if}
+							</td>
 							<td class="px-3.5 py-2.5 text-right">
 								<button
 									type="button"
@@ -229,13 +278,14 @@
 						</tr>
 					{:else}
 						<tr>
-							<td colspan="5" class="px-4 py-12 text-center">
+							<td colspan="6" class="px-4 py-12 text-center">
 								<p class="text-[0.9375rem] text-ink-muted">{t.noMatch}</p>
 								<button
 									type="button"
 									onclick={() => {
 										search = '';
 										filter = null;
+										challengeFilter = null;
 									}}
 									class="mt-3 rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
 								>
