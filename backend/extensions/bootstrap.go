@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/security"
@@ -62,6 +63,7 @@ func registerBootstrap(app *pocketbase.PocketBase) {
 			{"staff accounts", ensureStaffAccounts},
 			{"volunteer accounts", ensureVolunteerAccounts},
 			{"checkin mission backfill", backfillCheckinMissions},
+			{"vr mission backfill", backfillVrMissions},
 			{"oauth2 providers", applyOAuth2Providers},
 			{"development access", applyDevelopmentAccess},
 		}
@@ -347,6 +349,52 @@ func backfillCheckinMissions(app core.App) error {
 	}
 
 	log.Printf("bootstrap: %d checkin mission(s) backfilled from attendance, %d already had it", created, len(attended)-created)
+
+	return nil
+}
+
+// backfillVrMissions is backfillCheckinMissions' sibling for the "vr"
+// mission: a staff override (vrOverrideRoute's mark_checked_in) used to mark
+// a VR ticket checked in without that reaching Data Missions, the same gap
+// "checkin" had (Lucía, 2026-11-14). Additive only and a no-op on every
+// later boot, same as that one.
+func backfillVrMissions(app core.App) error {
+	checkedIn, err := app.FindAllRecords("vr_tickets", dbx.HashExp{"status": vrCheckedIn})
+	if err != nil {
+		return err
+	}
+	if len(checkedIn) == 0 {
+		return nil
+	}
+
+	scans, err := app.FindAllRecords("mission_scans")
+	if err != nil {
+		return err
+	}
+	hasVr := make(map[string]bool, len(scans))
+	for _, row := range scans {
+		if row.GetString("mission") == "vr" {
+			hasVr[row.GetString("uid")] = true
+		}
+	}
+
+	created := 0
+	for _, row := range checkedIn {
+		uid := row.GetString("uid")
+		if hasVr[uid] {
+			continue
+		}
+		recorder := row.GetString("checked_in_by")
+		if recorder == "" {
+			recorder = row.GetString("uid") // better than failing the row entirely
+		}
+		if err := saveMissionScan(app, uid, "vr", recorder); err != nil {
+			return err
+		}
+		created++
+	}
+
+	log.Printf("bootstrap: %d vr mission(s) backfilled from vr_tickets, %d already had it", created, len(checkedIn)-created)
 
 	return nil
 }

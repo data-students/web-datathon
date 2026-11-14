@@ -135,7 +135,7 @@ func confirmAttendance(re *core.RequestEvent) error {
 		// Self-heals anybody confirmed before the door started also completing
 		// "checkin" (2026-11-14): costs nothing on every later rescan, and the
 		// unique index makes a duplicate a no-op.
-		ensureCheckinMission(re.App, userID, re.Auth.Id)
+		ensureMissionDone(re.App, userID, "checkin", re.Auth.Id)
 		// A second scan is the common case at a door — someone re-opens their QR
 		// while queueing — so it answers with when the first one was, not just
 		// with a refusal.
@@ -163,7 +163,7 @@ func confirmAttendance(re *core.RequestEvent) error {
 	// The door is check-in: a scan here completes the "checkin" Data Mission
 	// too, so nobody has to be scanned twice for the same thing (Lucía,
 	// 2026-11-14, live during the event).
-	ensureCheckinMission(re.App, userID, re.Auth.Id)
+	ensureMissionDone(re.App, userID, "checkin", re.Auth.Id)
 
 	return re.JSON(http.StatusOK, map[string]string{
 		"status": "confirmed",
@@ -171,18 +171,4 @@ func confirmAttendance(re *core.RequestEvent) error {
 		"shirt":  attendeeShirtSize(re.App, userID),
 		"at":     record.GetDateTime("created").Time().UTC().Format(time.RFC3339),
 	})
-}
-
-// ensureCheckinMission records the "checkin" Data Mission for uid if it is
-// not there yet. Best-effort and silent: a door scan must never fail, or
-// read as denied, over the mission side-effect. The unique index on
-// (uid, mission) makes a second call, from a rescan or from missions.go's
-// own scanner, a harmless no-op.
-func ensureCheckinMission(app core.App, uid, recorder string) {
-	if existing, _ := findMissionScan(app, uid, "checkin"); existing != nil {
-		return
-	}
-	if err := saveMissionScan(app, uid, "checkin", recorder); err != nil {
-		app.Logger().Warn("could not record the checkin mission from the door", "uid", uid, "error", err)
-	}
 }
