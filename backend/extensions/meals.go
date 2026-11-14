@@ -26,7 +26,7 @@ var mealCatalog = []struct {
 	{"breakfast_sat", "Esmorzar", mustTime("2026-11-14T11:00:00+01:00")},
 	{"lunch_sat", "Dinar", mustTime("2026-11-14T14:00:00+01:00")},
 	{"snack_sat", "Snacks", mustTime("2026-11-14T17:00:00+01:00")},
-	{"dinner_sat", "Sopar", mustTime("2026-11-14T21:00:00+01:00")},
+	{"dinner_sat", "Sopar", mustTime("2026-11-14T20:40:00+01:00")},
 	{"breakfast_sun", "Esmorzar", mustTime("2026-11-15T09:00:00+01:00")},
 	{"lunch_sun", "Dinar", mustTime("2026-11-15T13:00:00+01:00")},
 }
