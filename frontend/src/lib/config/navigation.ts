@@ -122,9 +122,11 @@ export function isLocked(item: NavItem, who: NavAudience): boolean {
  */
 export function adminNav(isVolunteer: boolean) {
 	if (isVolunteer) {
+		// The door is admin-only (Lucía, 2026-11-14): volunteers run Data
+		// Missions and Meals instead, so it never shows here.
 		return [
-			{ href: '/admin/attendance', label: 'Scan attendance' },
-			...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : [])
+			...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
+			{ href: '/admin/meals', label: 'Meals' } as const
 		] as const;
 	}
 
@@ -134,6 +136,7 @@ export function adminNav(isVolunteer: boolean) {
 		{ href: '/admin/people', label: 'People' },
 		{ href: '/admin/attendance', label: 'Scan attendance' },
 		...(MISSIONS_ENABLED ? [{ href: '/admin/missions', label: 'Data Missions' } as const] : []),
+		{ href: '/admin/meals', label: 'Meals' } as const,
 		...(VR_ENABLED || PITCH_ENABLED
 			? [
 					{

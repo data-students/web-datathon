@@ -33,6 +33,7 @@ func Register(app *pocketbase.PocketBase) {
 	registerDispatchAPI(app)
 	RegisterAPIRoutes(app)
 	registerMissions(app)
+	registerMeals(app)
 	registerTickets(app)
 }
 
