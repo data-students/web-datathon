@@ -19,6 +19,7 @@
 		teams,
 		byId,
 		challengeName,
+		sideChallengeByTeam,
 		currentId = null,
 		busyId = '',
 		onopen,
@@ -28,6 +29,9 @@
 		byId: Map<string, Person>;
 		/** Challenge id → name, for the column and its filter. */
 		challengeName: Map<string, string>;
+		/** Team id → side challenge id, only for a team that signed up to
+		 * present and picked one (extensions/tickets_registration.go). */
+		sideChallengeByTeam: Map<string, string>;
 		/** The person open beside the list, marked where they appear. */
 		currentId?: string | null;
 		/** The team being deleted. */
@@ -35,6 +39,15 @@
 		onopen: (userId: string) => void;
 		ondelete: (team: TeamsResponse) => void;
 	} = $props();
+
+	/** Mirrors tickets_rules.go's sideChallengeDefaults — display names only;
+	 * staff can replace the actual catalogue from the presentations panel, but
+	 * these two are what this event runs with. */
+	const SIDE_CHALLENGE_NAMES: Record<string, string> = {
+		tukey: 'FME Tukey',
+		tinybird: 'Tinybird'
+	};
+	const sideChallengeName = (id: string) => SIDE_CHALLENGE_NAMES[id] ?? id;
 
 	type Filter = number | 'OPEN' | 'NO_PLACE' | null;
 	type SortKey = 'name' | 'size';
@@ -222,6 +235,7 @@
 						<th class="{th} {heading}">{t.columns.members}</th>
 						<th class="{th} {heading} hidden md:table-cell">{t.columns.code}</th>
 						<th class="{th} {heading} hidden lg:table-cell">{t.columns.challenge}</th>
+						<th class="{th} {heading} hidden lg:table-cell">{t.columns.sideChallenge}</th>
 						<th class={th}><span class="sr-only">{t.delete}</span></th>
 					</tr>
 				</thead>
@@ -265,6 +279,13 @@
 									<span class="text-ink-muted">{t.noChallenge}</span>
 								{/if}
 							</td>
+							<td class="hidden px-3.5 py-3 lg:table-cell">
+								{#if sideChallengeByTeam.get(team.id)}
+									{sideChallengeName(sideChallengeByTeam.get(team.id) ?? '')}
+								{:else}
+									<span class="text-ink-muted">{t.noSideChallenge}</span>
+								{/if}
+							</td>
 							<td class="px-3.5 py-2.5 text-right">
 								<button
 									type="button"
@@ -278,7 +299,7 @@
 						</tr>
 					{:else}
 						<tr>
-							<td colspan="6" class="px-4 py-12 text-center">
+							<td colspan="7" class="px-4 py-12 text-center">
 								<p class="text-[0.9375rem] text-ink-muted">{t.noMatch}</p>
 								<button
 									type="button"
