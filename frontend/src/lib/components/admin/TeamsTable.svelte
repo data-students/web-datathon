@@ -84,10 +84,15 @@
 	const NO_CHALLENGE = '';
 	/** Distinct from NO_CHALLENGE, since both are valid <option value>s. */
 	const ANY_CHALLENGE = '*';
+	/** Same idea, for the side-challenge filter: a team with none has an empty
+	 * list, not a single empty id, so this needs its own sentinel. */
+	const NO_SIDE_CHALLENGE = '';
+	const ANY_SIDE_CHALLENGE = '*';
 
 	let search = $state('');
 	let filter = $state<Filter>(null);
 	let challengeFilter = $state<string | null>(null);
+	let sideChallengeFilter = $state<string | null>(null);
 	let sortKey = $state<SortKey>('name');
 	let descending = $state(false);
 
@@ -114,6 +119,14 @@
 			.sort((a, b) => a.name.localeCompare(b.name))
 	);
 
+	/** The side challenges actually picked by some team. A team can have two,
+	 * so this flattens every team's list first, unlike pickedChallenges. */
+	const pickedSideChallenges = $derived(
+		[...new Set([...sideChallengeByTeam.values()].flat())]
+			.map((id) => ({ id, name: sideChallengeName(id) }))
+			.sort((a, b) => a.name.localeCompare(b.name))
+	);
+
 	const matches = (row: Row, wanted: Filter): boolean =>
 		wanted === null ||
 		(typeof wanted === 'number' && row.members.length === wanted) ||
@@ -132,6 +145,10 @@
 				(row) =>
 					matches(row, filter) &&
 					(challengeFilter === null || row.team.challenge === challengeFilter) &&
+					(sideChallengeFilter === null ||
+						(sideChallengeFilter === NO_SIDE_CHALLENGE
+							? !(sideChallengeByTeam.get(row.team.id) ?? []).length
+							: (sideChallengeByTeam.get(row.team.id) ?? []).includes(sideChallengeFilter))) &&
 					(!needle || row.haystack.includes(needle))
 			)
 			.sort((a, b) =>
@@ -242,6 +259,23 @@
 					<option value={NO_CHALLENGE}>{t.noChallenge}</option>
 					{#each pickedChallenges as challenge (challenge.id)}
 						<option value={challenge.id}>{challenge.name}</option>
+					{/each}
+				</select>
+			</label>
+			<label>
+				<span class="sr-only">{t.columns.sideChallenge}</span>
+				<select
+					value={sideChallengeFilter ?? ANY_SIDE_CHALLENGE}
+					onchange={(event) => {
+						const value = event.currentTarget.value;
+						sideChallengeFilter = value === ANY_SIDE_CHALLENGE ? null : value;
+					}}
+					class={select}
+				>
+					<option value={ANY_SIDE_CHALLENGE}>{t.anySideChallenge}</option>
+					<option value={NO_SIDE_CHALLENGE}>{t.noSideChallenge}</option>
+					{#each pickedSideChallenges as side (side.id)}
+						<option value={side.id}>{side.name}</option>
 					{/each}
 				</select>
 			</label>
@@ -365,6 +399,7 @@
 										search = '';
 										filter = null;
 										challengeFilter = null;
+										sideChallengeFilter = null;
 									}}
 									class="mt-3 rounded-md border border-border-subtle px-3 py-1.5 text-[0.875rem] transition-colors duration-150 hover:border-ink/25 hover:bg-surface"
 								>
