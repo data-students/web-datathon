@@ -35,8 +35,10 @@ export async function loadPeople(): Promise<{
 	people: Person[];
 	teams: TeamsResponse[];
 	challengeName: Map<string, string>;
-	sideChallengeByTeam: Map<string, string>;
+	sideChallengeByTeam: Map<string, string[]>;
 	evaluationNameByTeam: Map<string, string>;
+	repoUrlByTeam: Map<string, string>;
+	registeredTeamIds: Set<string>;
 }> {
 	const me = pb.authStore.record?.id;
 	const [users, profiles, votes, teams, attendance, challenges, registrations] = await Promise.all([
@@ -51,16 +53,25 @@ export async function loadPeople(): Promise<{
 
 	const attendedAt = new Map(attendance.map((row) => [row.uid, row.created]));
 	const challengeName = new Map(challenges.map((challenge) => [challenge.id, challenge.name]));
-	// Empty until a team signs up to present and picks one — most will be,
-	// until Sunday morning (PITCH_ROUNDS_ENABLED turned on 2026-11-14 evening).
+	// Empty until a team signs up to present and picks one, zero, one or two —
+	// stored joined with "--" (extensions/tickets_registration.go's splitSides).
 	const sideChallengeByTeam = new Map(
-		registrations.filter((r) => r.side_challenge).map((r) => [r.team, r.side_challenge])
+		registrations
+			.filter((r) => r.side_challenge)
+			.map((r) => [r.team, r.side_challenge.split('--')])
 	);
-	// The exact repo/team name to grade, from a team on the UPC Sostenible
-	// challenge (extensions/tickets_registration.go's evaluation_team_name).
+	// The exact repo/team name to grade: UPC Sostenible or Tinybird as the
+	// team's main challenge, or Tinybird among its side challenges.
 	const evaluationNameByTeam = new Map(
 		registrations.filter((r) => r.evaluation_team_name).map((r) => [r.team, r.evaluation_team_name])
 	);
+	// The team's public repo, under "Submissions".
+	const repoUrlByTeam = new Map(
+		registrations.filter((r) => r.repo_url).map((r) => [r.team, r.repo_url])
+	);
+	// Every team with a row here asked for the ticket at all — "completed the
+	// form", whether or not it answered every optional question on it.
+	const registeredTeamIds = new Set(registrations.map((r) => r.team));
 
 	const teamOf = new Map<string, TeamsResponse>();
 	for (const team of teams) {
@@ -86,7 +97,15 @@ export async function loadPeople(): Promise<{
 		team: teamOf.get(user.id) ?? null,
 		attendedAt: attendedAt.get(user.id) ?? null
 	}));
-	return { people, teams, challengeName, sideChallengeByTeam, evaluationNameByTeam };
+	return {
+		people,
+		teams,
+		challengeName,
+		sideChallengeByTeam,
+		evaluationNameByTeam,
+		repoUrlByTeam,
+		registeredTeamIds
+	};
 }
 
 /**

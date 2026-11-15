@@ -425,6 +425,9 @@ export const admin = {
 			open: 'With free places',
 			noPlace: 'Someone without a place',
 			noPlaceHint: 'A member turned down, withdrawn or without a form, still holding a seat.',
+			registered: 'Signed up to present',
+			notRegistered: 'Not signed up',
+			registeredHint: 'Whether the team asked for the ticket to present (Submissions), whatever it answered on it.',
 			noMatch: 'No team matches these filters.',
 			columns: {
 				name: 'Team',
@@ -433,8 +436,11 @@ export const admin = {
 				code: 'Code',
 				challenge: 'Challenge',
 				sideChallenge: 'Side challenge',
-				evaluateAs: 'Evaluate as'
+				evaluateAs: 'Evaluate as',
+				repoUrl: 'Repo'
 			},
+			hasRepo: 'Open repo',
+			noRepo: 'Not given yet',
 			noChallenge: 'Not chosen yet',
 			anyChallenge: 'Any challenge',
 			/** A side challenge is only on the ticket signing up to present
