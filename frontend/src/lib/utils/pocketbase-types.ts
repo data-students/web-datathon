@@ -238,6 +238,7 @@ export type PitchRegistrationsRecord = {
 	evaluation_team_name?: string;
 	id: string;
 	registered_by: RecordIdString;
+	repo_url?: string;
 	side_challenge?: string;
 	sponsor_jury?: boolean;
 	team: RecordIdString;
