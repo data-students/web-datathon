@@ -903,6 +903,8 @@ export const admin = {
 				unconfirmed: 'Not confirmed: no QR scanned',
 				overdue: (min: number) => `${min} min late and holding the queue`,
 				side: (names: string) => `Side: ${names}`,
+				evaluationName: (name: string) => `Grade: ${name}`,
+				repoUrl: 'Repo',
 				start: 'Start presentation',
 				kinds: {
 					main: 'Drawn',
