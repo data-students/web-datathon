@@ -36,6 +36,27 @@ func isCappedChallenge(name string) bool {
 	return strings.Contains(fold(name), "qualcomm")
 }
 
+// isUpcSostenibleChallenge: whether a challenge's name is (or names) UPC
+// Sostenible. Several participants created their own GitHub team for the
+// same submission, so a team on this challenge has to say which one is the
+// real one when signing up to present (Lucía, 2026-11-15).
+func isUpcSostenibleChallenge(name string) bool {
+	return strings.Contains(fold(name), "upcsostenible")
+}
+
+// challengeNameByID is "" for an empty or unknown id — a team with no
+// challenge yet needs no evaluation name either.
+func challengeNameByID(app core.App, id string) string {
+	if id == "" {
+		return ""
+	}
+	challenge, err := app.FindRecordById("challenges", id)
+	if err != nil {
+		return ""
+	}
+	return challenge.GetString("name")
+}
+
 // Choosing the team's challenge, on Saturday morning.
 //
 // Any member may choose it, and change it again, until challengeCloseAt, or

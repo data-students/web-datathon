@@ -432,7 +432,8 @@ export const admin = {
 				members: 'Members',
 				code: 'Code',
 				challenge: 'Challenge',
-				sideChallenge: 'Side challenge'
+				sideChallenge: 'Side challenge',
+				evaluateAs: 'Evaluate as'
 			},
 			noChallenge: 'Not chosen yet',
 			anyChallenge: 'Any challenge',
@@ -440,6 +441,9 @@ export const admin = {
 			 * (Sunday), so this reads "none picked" and "not signed up yet" the
 			 * same way — the distinction is in the registration tab, not here. */
 			noSideChallenge: 'None',
+			/** Blank for every team except one on UPC Sostenible, so this only
+			 * reads "hasn't said yet" where it is ever shown at all. */
+			noEvaluateAs: 'Not given yet',
 			leader: 'leader',
 			delete: 'Delete team',
 			confirmDelete: 'Delete "{name}"? Its members go back to having no team.',

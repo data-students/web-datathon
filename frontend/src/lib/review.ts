@@ -36,6 +36,7 @@ export async function loadPeople(): Promise<{
 	teams: TeamsResponse[];
 	challengeName: Map<string, string>;
 	sideChallengeByTeam: Map<string, string>;
+	evaluationNameByTeam: Map<string, string>;
 }> {
 	const me = pb.authStore.record?.id;
 	const [users, profiles, votes, teams, attendance, challenges, registrations] = await Promise.all([
@@ -54,6 +55,11 @@ export async function loadPeople(): Promise<{
 	// until Sunday morning (PITCH_ROUNDS_ENABLED turned on 2026-11-14 evening).
 	const sideChallengeByTeam = new Map(
 		registrations.filter((r) => r.side_challenge).map((r) => [r.team, r.side_challenge])
+	);
+	// The exact repo/team name to grade, from a team on the UPC Sostenible
+	// challenge (extensions/tickets_registration.go's evaluation_team_name).
+	const evaluationNameByTeam = new Map(
+		registrations.filter((r) => r.evaluation_team_name).map((r) => [r.team, r.evaluation_team_name])
 	);
 
 	const teamOf = new Map<string, TeamsResponse>();
@@ -80,7 +86,7 @@ export async function loadPeople(): Promise<{
 		team: teamOf.get(user.id) ?? null,
 		attendedAt: attendedAt.get(user.id) ?? null
 	}));
-	return { people, teams, challengeName, sideChallengeByTeam };
+	return { people, teams, challengeName, sideChallengeByTeam, evaluationNameByTeam };
 }
 
 /**

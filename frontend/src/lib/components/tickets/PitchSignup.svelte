@@ -41,13 +41,17 @@
 	// The answers being edited, reset whenever the server's change.
 	let side = $state('');
 	let sponsor = $state(false);
+	let evaluationName = $state('');
 	$effect(() => {
 		side = registration.request?.side ?? '';
 		sponsor = registration.request?.sponsor ?? false;
+		evaluationName = registration.evaluationTeamName;
 	});
 	const edited = $derived(
 		side !== (registration.request?.side ?? '') ||
-			sponsor !== (registration.request?.sponsor ?? false)
+			sponsor !== (registration.request?.sponsor ?? false) ||
+			(registration.needsEvaluationName &&
+				evaluationName.trim() !== registration.evaluationTeamName)
 	);
 
 	async function change(register: boolean) {
@@ -58,10 +62,14 @@
 				await ticketsSource.registerPitch({
 					register,
 					...(rounds ? { request: { side: side || null, sponsor } } : {}),
+					...(registration.needsEvaluationName
+						? { evaluationTeamName: evaluationName.trim() }
+						: {}),
 					expect: {
 						registered: registration.registered,
 						side: registration.request?.side ?? null,
-						sponsor: registration.request?.sponsor ?? false
+						sponsor: registration.request?.sponsor ?? false,
+						evaluationTeamName: registration.evaluationTeamName
 					}
 				})
 			);
@@ -77,9 +85,11 @@
 							? r.challengeFixed
 							: code === 'unknown-side'
 								? k.unknownSide
-								: code === 'changed'
-									? k.changed
-									: t.portal.common.error;
+								: code === 'evaluation-name-required'
+									? r.evaluationNameRequired
+									: code === 'changed'
+										? k.changed
+										: t.portal.common.error;
 			// Another member got there first: show what they left.
 			if (code === 'changed') onchanged(await ticketsSource.pitch());
 		} finally {
@@ -101,6 +111,27 @@
 		registration.sides.find((s) => s.id === registration.request?.side)?.name ?? k.sideNone
 	);
 </script>
+
+{#snippet evaluationNameField(editable: boolean)}
+	<div class="flex flex-col gap-1.5">
+		<label for="pitch-evaluation-name" class="text-[0.9375rem] font-medium text-graphite">
+			{r.evaluationName}
+		</label>
+		<p id="pitch-evaluation-name-hint" class="text-[0.875rem] text-slate">
+			{r.evaluationNameHint}
+		</p>
+		<input
+			id="pitch-evaluation-name"
+			type="text"
+			required
+			maxlength="120"
+			disabled={!editable || busy}
+			bind:value={evaluationName}
+			aria-describedby="pitch-evaluation-name-hint"
+			class="input w-full max-w-md"
+		/>
+	</div>
+{/snippet}
 
 {#snippet answers(editable: boolean)}
 	<fieldset class="flex flex-col gap-1" disabled={!editable || busy}>
@@ -167,6 +198,9 @@
 		<p class="measure text-pretty text-[0.875rem] text-slate">
 			{r.until(when(registration.closesAt))}
 		</p>
+		{#if registration.needsEvaluationName}
+			{@render evaluationNameField(true)}
+		{/if}
 		{#if rounds}
 			{@render answers(true)}
 		{/if}
@@ -177,7 +211,7 @@
 		</div>
 		<div class="flex flex-wrap gap-3">
 			{#if registration.registered}
-				{#if rounds}
+				{#if rounds || registration.needsEvaluationName}
 					<Pill variant="dark" onclick={() => change(true)} disabled={busy || !edited}>
 						{busy ? t.portal.common.loading : k.save}
 					</Pill>
@@ -186,7 +220,11 @@
 					{busy ? t.portal.common.loading : rounds ? k.withdraw : r.withdraw}
 				</Pill>
 			{:else}
-				<Pill variant="dark" onclick={() => change(true)} disabled={busy}>
+				<Pill
+					variant="dark"
+					onclick={() => change(true)}
+					disabled={busy || (registration.needsEvaluationName && !evaluationName.trim())}
+				>
 					{busy ? t.portal.common.loading : rounds ? k.request : r.register}
 				</Pill>
 			{/if}
@@ -197,18 +235,26 @@
 			{r.opens(when(registration.opensAt))}
 		</p>
 	{:else if registration.registered}
-		{#if rounds}
+		{#if rounds || registration.needsEvaluationName}
 			<dl class="grid gap-3 sm:grid-cols-2">
-				<div>
-					<dt class="kicker text-slate">{k.side}</dt>
-					<dd class="mt-1.5 text-graphite">{sideName}</dd>
-				</div>
-				<div>
-					<dt class="kicker text-slate">{k.sponsorLabel}</dt>
-					<dd class="mt-1.5 text-graphite">
-						{registration.request?.sponsor ? k.sponsorYes : k.sponsorNo}
-					</dd>
-				</div>
+				{#if registration.needsEvaluationName}
+					<div>
+						<dt class="kicker text-slate">{r.evaluationName}</dt>
+						<dd class="mt-1.5 text-graphite">{registration.evaluationTeamName}</dd>
+					</div>
+				{/if}
+				{#if rounds}
+					<div>
+						<dt class="kicker text-slate">{k.side}</dt>
+						<dd class="mt-1.5 text-graphite">{sideName}</dd>
+					</div>
+					<div>
+						<dt class="kicker text-slate">{k.sponsorLabel}</dt>
+						<dd class="mt-1.5 text-graphite">
+							{registration.request?.sponsor ? k.sponsorYes : k.sponsorNo}
+						</dd>
+					</div>
+				{/if}
 			</dl>
 		{/if}
 		<p class="measure text-pretty text-[0.875rem] text-slate">
