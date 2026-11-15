@@ -31,6 +31,7 @@
 	let teams = $state<TeamsResponse[]>([]);
 	let challengeName = $state<Map<string, string>>(new Map());
 	let sideChallengeByTeam = $state<Map<string, string>>(new Map());
+	let evaluationNameByTeam = $state<Map<string, string>>(new Map());
 	let loaded = $state(false);
 	let refreshing = $state(false);
 	let error = $state('');
@@ -47,7 +48,8 @@
 		refreshing = true;
 		error = '';
 		try {
-			({ people, teams, challengeName, sideChallengeByTeam } = await loadPeople());
+			({ people, teams, challengeName, sideChallengeByTeam, evaluationNameByTeam } =
+				await loadPeople());
 			loaded = true;
 		} catch (e) {
 			error = e instanceof Error ? e.message : admin.register.failed;
@@ -191,6 +193,7 @@
 					{byId}
 					{challengeName}
 					{sideChallengeByTeam}
+					{evaluationNameByTeam}
 					currentId={openId}
 					busyId={busyTeamId}
 					onopen={open}

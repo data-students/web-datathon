@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -20,8 +21,9 @@ import (
 // only staff may read, and go with it when the ticket is withdrawn.
 
 var (
-	errNoChallenge = errors.New("no challenge")
-	errUnknownSide = errors.New("unknown side challenge")
+	errNoChallenge            = errors.New("no challenge")
+	errUnknownSide            = errors.New("unknown side challenge")
+	errEvaluationNameRequired = errors.New("evaluation team name required")
 )
 
 func pitchRoundsEnabled() bool { return EnvBool("PITCH_ROUNDS_ENABLED") }
@@ -30,6 +32,10 @@ func pitchRoundsEnabled() bool { return EnvBool("PITCH_ROUNDS_ENABLED") }
 type pitchAnswer struct {
 	pitchRequest
 	By string `json:"by"`
+	// Which submission to grade, for a team on the UPC Sostenible challenge.
+	// Not gated by PITCH_ROUNDS_ENABLED — unlike pitchRequest, this is asked
+	// for whether the side rounds are on or not.
+	EvaluationTeamName string `json:"evaluationTeamName"`
 }
 
 // loadPitchAnswers is every ticket's answers, by team. A ticket asked for with
@@ -48,8 +54,9 @@ func loadPitchAnswers(app core.App) map[string]pitchAnswer {
 
 func answerOf(row *core.Record) pitchAnswer {
 	return pitchAnswer{
-		pitchRequest: pitchRequest{Side: row.GetString("side_challenge"), Sponsor: row.GetBool("sponsor_jury")},
-		By:           row.GetString("updated_by"),
+		pitchRequest:       pitchRequest{Side: row.GetString("side_challenge"), Sponsor: row.GetBool("sponsor_jury")},
+		By:                 row.GetString("updated_by"),
+		EvaluationTeamName: row.GetString("evaluation_team_name"),
 	}
 }
 
@@ -95,15 +102,18 @@ func registeredTeams(app core.App) (map[string]bool, error) {
 
 // registrationView is the team's part of pitch/me before the order is out.
 func registrationView(app core.App, team *core.Record, now time.Time) map[string]any {
+	needsEvaluationName := isUpcSostenibleChallenge(challengeNameByID(app, team.GetString("challenge")))
 	view := map[string]any{
-		"open":       registrationOpen(app, now),
-		"opensAt":    iso(registrationOpensAt),
-		"closesAt":   iso(registrationClosesAt),
-		"registered": false,
-		"by":         nil,
-		"rounds":     false,
-		"request":    nil,
-		"sides":      []map[string]string{},
+		"open":                registrationOpen(app, now),
+		"opensAt":             iso(registrationOpensAt),
+		"closesAt":            iso(registrationClosesAt),
+		"registered":          false,
+		"by":                  nil,
+		"rounds":              false,
+		"request":             nil,
+		"sides":               []map[string]string{},
+		"needsEvaluationName": needsEvaluationName,
+		"evaluationTeamName":  "",
 	}
 	rounds := pitchRoundsEnabled()
 	if rounds {
@@ -116,14 +126,15 @@ func registrationView(app core.App, team *core.Record, now time.Time) map[string
 	}
 	if row := findRegistration(app, team.Id); row != nil {
 		view["registered"] = true
+		answer := answerOf(row)
 		by := row.GetString("registered_by")
+		if answer.By != "" {
+			by = answer.By
+		}
 		if rounds {
-			answer := loadPitchAnswers(app)[team.Id]
-			if answer.By != "" {
-				by = answer.By
-			}
 			view["request"] = requestJSON(answer.pitchRequest)
 		}
+		view["evaluationTeamName"] = answer.EvaluationTeamName
 		view["by"] = attendeeName(app, by)
 	}
 	return view
@@ -163,11 +174,15 @@ func registerPitch(re *core.RequestEvent) error {
 	var body struct {
 		Register bool         `json:"register"`
 		Request  *requestBody `json:"request"`
+		// Which submission to grade, for a team on the UPC Sostenible
+		// challenge. Not gated by the side rounds, unlike Request.
+		EvaluationTeamName *string `json:"evaluationTeamName"`
 		// The ticket shows the challenge, fixed. A screen that sends another
 		// one is trying to change it, and is refused (challenge-locked).
 		Challenge *string `json:"challenge"`
 		Expect    *struct {
-			Registered bool `json:"registered"`
+			Registered         bool   `json:"registered"`
+			EvaluationTeamName string `json:"evaluationTeamName"`
 			requestBody
 		} `json:"expect"`
 	}
@@ -190,6 +205,18 @@ func registerPitch(re *core.RequestEvent) error {
 		}
 		existing := findRegistration(tx, team.Id)
 		rounds := pitchRoundsEnabled()
+		needsEvalName := isUpcSostenibleChallenge(challengeNameByID(tx, team.GetString("challenge")))
+		newEvalName := ""
+		if body.EvaluationTeamName != nil {
+			newEvalName = strings.TrimSpace(*body.EvaluationTeamName)
+		}
+		currentEvalName := ""
+		if existing != nil {
+			currentEvalName = answerOf(existing).EvaluationTeamName
+		}
+		if body.Register && needsEvalName && newEvalName == "" {
+			return errEvaluationNameRequired
+		}
 		var current *pitchRequest
 		if rounds {
 			if existing != nil {
@@ -207,6 +234,9 @@ func registerPitch(re *core.RequestEvent) error {
 			if pitchRequestChanged(body.Expect.Registered, seenRequest, current) {
 				return errChanged
 			}
+			if existing != nil && body.Expect.EvaluationTeamName != currentEvalName {
+				return errChanged
+			}
 		}
 		request := pitchRequest{}
 		if rounds && body.Request != nil {
@@ -220,16 +250,24 @@ func registerPitch(re *core.RequestEvent) error {
 		action := "register"
 		switch {
 		case body.Register && existing != nil:
-			if !rounds || *current == request {
+			requestSame := !rounds || *current == request
+			evalNameSame := newEvalName == currentEvalName
+			if requestSame && evalNameSame {
 				return nil
 			}
-			setAnswer(existing, request, uid)
+			if rounds {
+				setAnswer(existing, request, uid)
+			}
+			existing.Set("evaluation_team_name", newEvalName)
+			existing.Set("updated_by", uid)
 			if err := tx.Save(existing); err != nil {
 				return err
 			}
 			return writeAudit(tx, auditEntry{
 				User: uid, Action: "registration_change", TargetType: "pitch_slot", TargetID: team.Id,
-				TargetLabel: teamName(team), Reason: "by a team member", Before: current, After: request,
+				TargetLabel: teamName(team), Reason: "by a team member",
+				Before: map[string]any{"request": current, "evaluationTeamName": currentEvalName},
+				After:  map[string]any{"request": request, "evaluationTeamName": newEvalName},
 			})
 		case !body.Register && existing == nil:
 			return nil
@@ -245,6 +283,7 @@ func registerPitch(re *core.RequestEvent) error {
 			row.Set("team", team.Id)
 			row.Set("challenge", team.GetString("challenge"))
 			row.Set("registered_by", uid)
+			row.Set("evaluation_team_name", newEvalName)
 			if rounds {
 				setAnswer(row, request, uid)
 			}
@@ -279,6 +318,8 @@ func registerPitch(re *core.RequestEvent) error {
 		return refuse(re, "challenge-locked")
 	case errors.Is(err, errUnknownSide):
 		return refuse(re, "unknown-side")
+	case errors.Is(err, errEvaluationNameRequired):
+		return refuse(re, "evaluation-name-required")
 	case errors.Is(err, errChanged):
 		return refuse(re, "changed")
 	case errors.Is(err, errSlotTaken):

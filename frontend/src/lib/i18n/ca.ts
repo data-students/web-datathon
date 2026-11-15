@@ -939,6 +939,10 @@ export const ca = {
 					challenge: 'Challenge',
 					challengeFixed: "Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat: no es pot canviar.",
+					evaluationName: "Nom d'equip a avaluar",
+					evaluationNameHint:
+						"Hi ha gent que ha creat més d'un equip de GitHub per a la mateixa submissió. Escriviu el nom EXACTE del que hem d'avaluar — no el nom del vostre equip de la Datathon.",
+					evaluationNameRequired: "Escriviu primer el nom exacte de l'equip que hem d'avaluar.",
 					// With the side rounds on: the same window, asking more.
 					ticket: {
 						heading: 'Tiquet de presentació',

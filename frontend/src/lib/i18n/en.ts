@@ -848,6 +848,10 @@ export const en: Dictionary = {
 					challenge: 'Challenge',
 					challengeFixed: "If it isn't yours, talk to the organisers.",
 					closedNow: "It has just closed: it can't be changed.",
+					evaluationName: 'Team name to evaluate',
+					evaluationNameHint:
+						"Some people created more than one GitHub team for the same submission. Write the exact name of the one we should grade — not your Datathon team's name.",
+					evaluationNameRequired: 'Write the exact team name we should grade first.',
 					ticket: {
 						heading: 'Presentation ticket',
 						intro:

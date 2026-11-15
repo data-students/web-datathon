@@ -20,6 +20,7 @@
 		byId,
 		challengeName,
 		sideChallengeByTeam,
+		evaluationNameByTeam,
 		currentId = null,
 		busyId = '',
 		onopen,
@@ -32,6 +33,9 @@
 		/** Team id → side challenge id, only for a team that signed up to
 		 * present and picked one (extensions/tickets_registration.go). */
 		sideChallengeByTeam: Map<string, string>;
+		/** Team id → the exact team/repo name to grade, for a team on the UPC
+		 * Sostenible challenge once it has signed up to present. */
+		evaluationNameByTeam: Map<string, string>;
 		/** The person open beside the list, marked where they appear. */
 		currentId?: string | null;
 		/** The team being deleted. */
@@ -48,6 +52,11 @@
 		tinybird: 'Tinybird'
 	};
 	const sideChallengeName = (id: string) => SIDE_CHALLENGE_NAMES[id] ?? id;
+
+	/** Mirrors tickets_challenge.go's fold/isUpcSostenibleChallenge. */
+	const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+	const isUpcSostenible = (team: TeamsResponse) =>
+		fold(challengeName.get(team.challenge) ?? '').includes('upcsostenible');
 
 	type Filter = number | 'OPEN' | 'NO_PLACE' | null;
 	type SortKey = 'name' | 'size';
@@ -236,6 +245,7 @@
 						<th class="{th} {heading} hidden md:table-cell">{t.columns.code}</th>
 						<th class="{th} {heading} hidden lg:table-cell">{t.columns.challenge}</th>
 						<th class="{th} {heading} hidden lg:table-cell">{t.columns.sideChallenge}</th>
+						<th class="{th} {heading} hidden xl:table-cell">{t.columns.evaluateAs}</th>
 						<th class={th}><span class="sr-only">{t.delete}</span></th>
 					</tr>
 				</thead>
@@ -286,6 +296,17 @@
 									<span class="text-ink-muted">{t.noSideChallenge}</span>
 								{/if}
 							</td>
+							<td class="hidden px-3.5 py-3 xl:table-cell">
+								{#if isUpcSostenible(team)}
+									{#if evaluationNameByTeam.get(team.id)}
+										<span class="font-mono text-[0.8125rem]">
+											{evaluationNameByTeam.get(team.id)}
+										</span>
+									{:else}
+										<span class="text-ink-muted">{t.noEvaluateAs}</span>
+									{/if}
+								{/if}
+							</td>
 							<td class="px-3.5 py-2.5 text-right">
 								<button
 									type="button"
@@ -299,7 +320,7 @@
 						</tr>
 					{:else}
 						<tr>
-							<td colspan="7" class="px-4 py-12 text-center">
+							<td colspan="8" class="px-4 py-12 text-center">
 								<p class="text-[0.9375rem] text-ink-muted">{t.noMatch}</p>
 								<button
 									type="button"
