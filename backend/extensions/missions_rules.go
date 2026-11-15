@@ -46,6 +46,20 @@ func missionTier(done int) string {
 	return ""
 }
 
+// shownTier is the level a scan shows: missionTier, but withheld (as "", the
+// same as not having earned one) without at least one talk. Earning a prize
+// has always taken a talk (decidePrize's "needs-talk"); this makes a scan
+// itself say so too (Lucía, 2026-11-15), so staff reading the title off a
+// scan at the closing ceremony can hand the prize straight away, no separate
+// prize-stand scan needed. Participants' own progress screen is untouched:
+// this only withholds the title from what staff's scanner shows.
+func shownTier(done int, talk bool) string {
+	if !talk {
+		return ""
+	}
+	return missionTier(done)
+}
+
 // doneCount counts only the missions in the catalogue.
 func doneCount(done map[string]bool) int {
 	n := 0
