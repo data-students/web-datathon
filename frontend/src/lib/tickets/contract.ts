@@ -132,6 +132,14 @@ export interface PitchView {
 		request: PitchRequest | null;
 		/** What a team can opt for, one at most. */
 		sides: { id: string; name: string }[];
+		/**
+		 * True for a team on the UPC Sostenible challenge: several people
+		 * created their own GitHub team for the same submission, so staff ask
+		 * which one to grade. Not gated by the side rounds, unlike `request`.
+		 */
+		needsEvaluationName: boolean;
+		/** The exact team/repo name to grade, or "" until given. */
+		evaluationTeamName: string;
 	} | null;
 	serverNow: string;
 }
@@ -140,8 +148,11 @@ export interface PitchRegisterChange {
 	register: boolean;
 	/** The answers; only read while the side rounds are on. */
 	request?: PitchRequest;
+	/** The exact team/repo name to grade. Read whenever `needsEvaluationName`
+	 * says so, whether the side rounds are on or not. */
+	evaluationTeamName?: string;
 	/** What this member's screen showed. Left out, the change applies as it always did. */
-	expect?: PitchRequestSeen;
+	expect?: PitchRequestSeen & { evaluationTeamName?: string };
 	/**
 	 * The ticket shows the team's challenge, fixed; the screens never send it.
 	 * Another one than the team's is refused with `challenge-locked`.
@@ -163,8 +174,9 @@ export interface TicketsSource {
 	pickChallenge(challenge: string): Promise<PitchView>;
 	/**
 	 * Asks for the team's ticket, changes its answers, or withdraws it. Refused
-	 * with `registration-closed`, `no-team`, `no-challenge`, `challenge-locked`, `unknown-side`, or
-	 * `changed` when `expect` no longer matches.
+	 * with `registration-closed`, `no-team`, `no-challenge`, `challenge-locked`, `unknown-side`,
+	 * `evaluation-name-required` (UPC Sostenible, with none given), or `changed`
+	 * when `expect` no longer matches.
 	 */
 	registerPitch(change: PitchRegisterChange): Promise<PitchView>;
 }
