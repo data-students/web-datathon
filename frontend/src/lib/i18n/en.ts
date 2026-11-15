@@ -789,7 +789,7 @@ export const en: Dictionary = {
 				fixed: "Your turn can't be changed any more. Talk to the organisers."
 			},
 			pitch: {
-				title: 'Final presentation',
+				title: 'Submissions',
 				everyone:
 					'Everyone who presents shows their own QR to the jury: that is how {missions} mission 10 counts for you.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
@@ -860,7 +860,11 @@ export const en: Dictionary = {
 						presentingCheckbox: 'We will present',
 						side: 'Side challenges',
 						sideHint: 'Optional. Two at most.',
+						sideTinybirdNote:
+							'Note: the Tinybird side challenge is only for teams that did NOT take the Tinybird challenge.',
 						sideNone: 'None',
+						repoUrl: 'Repo link',
+						repoUrlHint: "The team's GitHub repo, public.",
 						save: 'Save changes',
 						saved: 'Saved.',
 						registered: (who: string) => (who ? `Ticked by ${who}.` : 'Ticked.'),
