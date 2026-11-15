@@ -15,10 +15,15 @@ import (
 // the window is open. One row per team
 // in pitch_registrations; withdrawing deletes it.
 //
-// With PITCH_ROUNDS_ENABLED (off by default) the ticket also asks for one side
-// challenge at most and whether the sponsors' jury should see the team. The
-// answers are fields of the team's own row (pb_migrations/1790001500), which
-// only staff may read, and go with it when the ticket is withdrawn.
+// With PITCH_ROUNDS_ENABLED (off by default) the ticket also asks which side
+// challenges the team opts for, zero, one or two. The answer is a field of
+// the team's own row (pb_migrations/1790001500), which only staff may read,
+// and goes with it when the ticket is withdrawn. Stored as the chosen ids
+// joined with "--", in the same text column one side alone used to fill — no
+// schema change needed for several. The column's own pattern only allows
+// `[a-z0-9_-]`, which is also every side id's own pattern (sideIDPattern), so
+// "--" is a safe separator unless a side id itself contains it — side ids are
+// staff-typed and short, today just "tukey" and "tinybird".
 
 var (
 	errNoChallenge            = errors.New("no challenge")
@@ -54,16 +59,24 @@ func loadPitchAnswers(app core.App) map[string]pitchAnswer {
 
 func answerOf(row *core.Record) pitchAnswer {
 	return pitchAnswer{
-		pitchRequest:       pitchRequest{Side: row.GetString("side_challenge"), Sponsor: row.GetBool("sponsor_jury")},
+		pitchRequest:       pitchRequest{Sides: splitSides(row.GetString("side_challenge"))},
 		By:                 row.GetString("updated_by"),
 		EvaluationTeamName: row.GetString("evaluation_team_name"),
 	}
 }
 
 func setAnswer(row *core.Record, r pitchRequest, by string) {
-	row.Set("side_challenge", r.Side)
-	row.Set("sponsor_jury", r.Sponsor)
+	row.Set("side_challenge", strings.Join(r.Sides, "--"))
 	row.Set("updated_by", by)
+}
+
+// splitSides reads back what setAnswer joined with "--". "" (no sides) is
+// nil, never [""].
+func splitSides(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	return strings.Split(raw, "--")
 }
 
 // loadSideChallenges: staff's list for the day if they saved one, else the
@@ -141,25 +154,21 @@ func registrationView(app core.App, team *core.Record, now time.Time) map[string
 }
 
 func requestJSON(r pitchRequest) map[string]any {
-	side := any(nil)
-	if r.Side != "" {
-		side = r.Side
+	sides := r.Sides
+	if sides == nil {
+		sides = []string{}
 	}
-	return map[string]any{"side": side, "sponsor": r.Sponsor}
+	return map[string]any{"sides": sides}
 }
 
-// requestBody is a ticket's answers as the screens send them: a null side is none.
+// requestBody is a ticket's answers as the screens send them: no sides is an
+// empty or missing list, never null entries.
 type requestBody struct {
-	Side    *string `json:"side"`
-	Sponsor bool    `json:"sponsor"`
+	Sides []string `json:"sides"`
 }
 
 func (b requestBody) request() pitchRequest {
-	r := pitchRequest{Sponsor: b.Sponsor}
-	if b.Side != nil {
-		r.Side = *b.Side
-	}
-	return r
+	return pitchRequest{Sides: b.Sides}
 }
 
 // registerPitch asks for the team's ticket, changes its answers or withdraws
@@ -250,7 +259,7 @@ func registerPitch(re *core.RequestEvent) error {
 		action := "register"
 		switch {
 		case body.Register && existing != nil:
-			requestSame := !rounds || *current == request
+			requestSame := !rounds || sameRequest(*current, request)
 			evalNameSame := newEvalName == currentEvalName
 			if requestSame && evalNameSame {
 				return nil

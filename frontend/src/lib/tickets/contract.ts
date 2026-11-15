@@ -125,12 +125,12 @@ export interface PitchView {
 		by: string | null;
 		/**
 		 * The side rounds are on (PITCH_ROUNDS_ENABLED): the ticket also asks
-		 * for a side challenge and the sponsors' jury. Off, it is a plain sign-up.
+		 * which side challenges to opt for. Off, it is a plain sign-up.
 		 */
 		rounds: boolean;
 		/** The answers, while registered with the rounds on. */
 		request: PitchRequest | null;
-		/** What a team can opt for, one at most. */
+		/** What a team can opt for, up to two. */
 		sides: { id: string; name: string }[];
 		/**
 		 * True for a team on the UPC Sostenible challenge: several people
@@ -325,8 +325,7 @@ export interface PitchScheduleRow {
 	manual: Manual;
 	startedAt: string | null;
 	/** The ticket's answers, with the side rounds on. */
-	side: string | null;
-	sponsor: boolean;
+	sides: string[];
 	/** The turn from the draw, or a second turn. A team can have one of each. */
 	kind: 'main' | ExtraKind;
 	/** Too close to another of the team's turns, as things are running now. */

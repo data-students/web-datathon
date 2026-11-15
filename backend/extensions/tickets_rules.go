@@ -434,19 +434,18 @@ func seededIntN(seed uint32) intN {
 }
 
 // queueBlock is which block of its jury's queue a team goes in: the side
-// challenges first, one group each in the list's order; then the teams that
-// asked for the sponsors' jury; then the rest. Without answers every team is
-// "rest". Mirrors queueBlock in pitch.ts.
+// challenges first, one group each in the list's order (a team that asked for
+// several goes by whichever comes first in that order); then the rest.
+// Without answers every team is "rest". Mirrors queueBlock in pitch.ts.
 func queueBlock(t pitchTeam, sides []sideChallenge) int {
-	if t.Request != nil && t.Request.Side != "" {
-		if i := slices.IndexFunc(sides, func(s sideChallenge) bool { return s.ID == t.Request.Side }); i >= 0 {
-			return i
+	if t.Request != nil {
+		for _, side := range t.Request.Sides {
+			if i := slices.IndexFunc(sides, func(s sideChallenge) bool { return s.ID == side }); i >= 0 {
+				return i
+			}
 		}
 	}
-	if t.Request != nil && t.Request.Sponsor {
-		return len(sides)
-	}
-	return len(sides) + 1
+	return len(sides)
 }
 
 // shuffle is Fisher–Yates in the exact order pitch.ts uses, so one draw gives
@@ -853,19 +852,38 @@ func pitchWindowOpen(manual string, opens, closes, now time.Time) bool {
 }
 
 // pitchRequest is what a team answers when it asks for its ticket, besides its
-// challenge: one side challenge at most ("" for none), and whether it thinks
-// the sponsors' jury should see it — a wish, never binding. Mirrors PitchRequest
-// in pitch.ts.
+// challenge: the side challenges it opts for, zero, one or two, in no
+// particular order. Mirrors PitchRequest in pitch.ts.
 type pitchRequest struct {
-	Side    string `json:"side"`
-	Sponsor bool   `json:"sponsor"`
+	Sides []string `json:"sides"`
 }
 
-// pitchRequestProblem: a side challenge that does not exist. Mirrors
-// requestProblem in pitch.ts.
+// normalizedSides is a request's sides, sorted, so two requests that name the
+// same set in a different order compare equal.
+func normalizedSides(ids []string) []string {
+	out := slices.Clone(ids)
+	sort.Strings(out)
+	return out
+}
+
+// sameRequest: the same set of side challenges, regardless of order. Structs
+// with a slice field are not comparable with ==, so this stands in for it.
+func sameRequest(a, b pitchRequest) bool {
+	return slices.Equal(normalizedSides(a.Sides), normalizedSides(b.Sides))
+}
+
+// pitchRequestProblem: more than two sides, a repeated one, or one that does
+// not exist. Mirrors requestProblem in pitch.ts.
 func pitchRequestProblem(r pitchRequest, sides []sideChallenge) string {
-	if r.Side != "" && !slices.ContainsFunc(sides, func(s sideChallenge) bool { return s.ID == r.Side }) {
+	if len(r.Sides) > 2 {
 		return "unknown-side"
+	}
+	seen := map[string]bool{}
+	for _, id := range r.Sides {
+		if seen[id] || !slices.ContainsFunc(sides, func(s sideChallenge) bool { return s.ID == id }) {
+			return "unknown-side"
+		}
+		seen[id] = true
 	}
 	return ""
 }
@@ -878,7 +896,7 @@ func pitchRequestChanged(seenRegistered bool, seenRequest pitchRequest, current 
 	if seenRegistered != (current != nil) {
 		return true
 	}
-	return current != nil && *current != seenRequest
+	return current != nil && !sameRequest(*current, seenRequest)
 }
 
 // pitchSlotChanged: another staff member changed the turn since the screen

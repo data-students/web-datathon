@@ -575,18 +575,17 @@ func pitchRowJSON(
 		"overdue":     overdue,
 		"manual":      s.Manual,
 		"startedAt":   isoOrNil(s.StartedAt),
-		"side":        sideOrNil(answers[s.Team].Side),
-		"sponsor":     answers[s.Team].Sponsor,
+		"sides":       sidesOrEmpty(answers[s.Team].Sides),
 		"kind":        kind,
 		"conflict":    conflict,
 	}
 }
 
-func sideOrNil(side string) any {
-	if side == "" {
-		return nil
+func sidesOrEmpty(sides []string) []string {
+	if sides == nil {
+		return []string{}
 	}
-	return side
+	return sides
 }
 
 func pitchScheduleRoute(re *core.RequestEvent) error {
