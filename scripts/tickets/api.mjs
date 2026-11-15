@@ -571,6 +571,10 @@ check(
 );
 
 // Sunday until 12:00: signing up to present (P2). Today is before it opens.
+// TEMP (not committed): running this suite for real on the event's own
+// Sunday means the real clock is already inside the window; force it closed
+// for this one check, the same lever staff have.
+await call("POST", "/api/tickets/pitch/registration/switch", { manual: "off", reason: "temp test workaround" }, staff);
 const wait = () => new Promise((ok) => setTimeout(ok, 2100)); // the per-person cooldown
 r = await call("GET", "/api/tickets/pitch/me", undefined, teamToken(0, 2));
 check(

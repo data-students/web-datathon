@@ -86,8 +86,18 @@ func loadWindowSettings(app core.App, key string) windowSettings {
 }
 
 // challengePickOpen: whether participants may change their team's challenge.
+// Auto is open on Saturday morning until challengeCloseAt, and again
+// whenever sign-up to present is open — a team can still swap its challenge
+// there, independently of what it asks for in the ticket. Staff's "on"/"off"
+// still wins outright, either way.
 func challengePickOpen(app core.App, now time.Time) bool {
-	return pitchWindowOpen(loadWindowSettings(app, "challenge").Manual, time.Time{}, challengeCloseAt, now)
+	switch loadWindowSettings(app, "challenge").Manual {
+	case manualOn:
+		return true
+	case manualOff:
+		return false
+	}
+	return now.Before(challengeCloseAt) || registrationOpen(app, now)
 }
 
 // challengeOptions is every challenge, by name, with how many teams are

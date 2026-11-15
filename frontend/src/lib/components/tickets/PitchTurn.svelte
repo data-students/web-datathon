@@ -204,18 +204,22 @@
 		<p class="text-slate">{t.portal.common.loading}</p>
 	</Card>
 {:else}
-	<!-- Saturday's decision, its own card so it does not read as step one of
-	     Sunday's. Stays up all weekend: chosen, it is a fact worth keeping in
-	     view, not a form to tuck away once it is filled in. -->
-	{#if view.challenge}
-		<Card id={challengeId} title={t.portal.tickets.pitch.challenge.heading}>
-			<ChallengePick challenge={view.challenge} onpicked={take} />
-		</Card>
-	{/if}
-
 	<Card {id} title={p.title}>
 		<div class="flex flex-col gap-7">
-			<!-- The turn first: once it exists it is what the team opens this for. -->
+			<!-- The challenge choice lives here too now, not in a card of its own:
+			     it is the first thing "Submissions" asks for, same as the side
+			     challenges and the repo link below it. Stays up all weekend:
+			     chosen, it is a fact worth keeping in view, not a form to tuck
+			     away once it is filled in. -->
+			{#if view.challenge}
+				<section aria-labelledby="pitch-challenge" id={challengeId} class="flex flex-col gap-3">
+					<h3 id="pitch-challenge" class="kicker text-slate">
+						{t.portal.tickets.pitch.challenge.heading}
+					</h3>
+					<ChallengePick challenge={view.challenge} onpicked={take} />
+				</section>
+			{/if}
+			<!-- The turn next: once it exists it is what the team opens this for. -->
 			{#if !view.published}
 				{#if view.registration}
 					<PitchSignup

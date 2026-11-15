@@ -125,12 +125,12 @@ export interface PitchView {
 		by: string | null;
 		/**
 		 * The side rounds are on (PITCH_ROUNDS_ENABLED): the ticket also asks
-		 * for a side challenge and the sponsors' jury. Off, it is a plain sign-up.
+		 * which side challenges to opt for. Off, it is a plain sign-up.
 		 */
 		rounds: boolean;
 		/** The answers, while registered with the rounds on. */
 		request: PitchRequest | null;
-		/** What a team can opt for, one at most. */
+		/** What a team can opt for, up to two. */
 		sides: { id: string; name: string }[];
 		/**
 		 * True for a team on the UPC Sostenible challenge: several people
@@ -140,6 +140,8 @@ export interface PitchView {
 		needsEvaluationName: boolean;
 		/** The exact team/repo name to grade, or "" until given. */
 		evaluationTeamName: string;
+		/** The team's public repo, or "" until given. Not gated by the rounds. */
+		repoUrl: string;
 	} | null;
 	serverNow: string;
 }
@@ -151,8 +153,10 @@ export interface PitchRegisterChange {
 	/** The exact team/repo name to grade. Read whenever `needsEvaluationName`
 	 * says so, whether the side rounds are on or not. */
 	evaluationTeamName?: string;
+	/** The team's public repo. Also not gated by the side rounds. */
+	repoUrl?: string;
 	/** What this member's screen showed. Left out, the change applies as it always did. */
-	expect?: PitchRequestSeen & { evaluationTeamName?: string };
+	expect?: PitchRequestSeen & { evaluationTeamName?: string; repoUrl?: string };
 	/**
 	 * The ticket shows the team's challenge, fixed; the screens never send it.
 	 * Another one than the team's is refused with `challenge-locked`.
@@ -325,8 +329,7 @@ export interface PitchScheduleRow {
 	manual: Manual;
 	startedAt: string | null;
 	/** The ticket's answers, with the side rounds on. */
-	side: string | null;
-	sponsor: boolean;
+	sides: string[];
 	/** The turn from the draw, or a second turn. A team can have one of each. */
 	kind: 'main' | ExtraKind;
 	/** Too close to another of the team's turns, as things are running now. */

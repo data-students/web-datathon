@@ -708,8 +708,9 @@
 											<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted tabular-nums">
 												{[
 													row.challenge,
-													...(row.side ? [p.queue.side(sideName(row.side))] : []),
-													...(row.sponsor ? [p.queue.sponsor] : []),
+													...(row.sides.length
+														? [p.queue.side(row.sides.map(sideName).join(', '))]
+														: []),
 													`${p.queue.planned} ${time(row.scheduledAt)}`,
 													// The estimate only earns a place once it differs from the plan.
 													...(row.status === 'pending' &&

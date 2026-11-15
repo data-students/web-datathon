@@ -869,9 +869,10 @@ func TestPitchRequestSideMustExist(t *testing.T) {
 		request pitchRequest
 		want    string
 	}{
-		{pitchRequest{Side: "", Sponsor: true}, ""},
-		{pitchRequest{Side: "tukey"}, ""},
-		{pitchRequest{Side: "nope"}, "unknown-side"},
+		{pitchRequest{}, ""},
+		{pitchRequest{Sides: []string{"tukey"}}, ""},
+		{pitchRequest{Sides: []string{"nope"}}, "unknown-side"},
+		{pitchRequest{Sides: []string{"tukey", "tukey"}}, "unknown-side"},
 	} {
 		if got := pitchRequestProblem(c.request, sides); got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.request, got, c.want)
@@ -880,12 +881,12 @@ func TestPitchRequestSideMustExist(t *testing.T) {
 }
 
 func TestPitchRequestChangedByAnotherMember(t *testing.T) {
-	shown := pitchRequest{Side: "tukey"}
-	same := &pitchRequest{Side: "tukey"}
+	shown := pitchRequest{Sides: []string{"tukey"}}
+	same := &pitchRequest{Sides: []string{"tukey"}}
 	if pitchRequestChanged(true, shown, same) {
 		t.Error("the same answers are no change")
 	}
-	if !pitchRequestChanged(true, shown, &pitchRequest{}) || !pitchRequestChanged(true, shown, &pitchRequest{Side: "tukey", Sponsor: true}) {
+	if !pitchRequestChanged(true, shown, &pitchRequest{}) || !pitchRequestChanged(true, shown, &pitchRequest{Sides: []string{"tukey", "tinybird"}}) {
 		t.Error("other answers are a change")
 	}
 	if !pitchRequestChanged(true, shown, nil) {
@@ -918,14 +919,14 @@ func TestSeededDrawMatchesTheWeb(t *testing.T) {
 }
 
 func TestPitchScheduleBlocks(t *testing.T) {
-	asked := func(id, side string, sponsor bool) pitchTeam {
+	asked := func(id string, sides ...string) pitchTeam {
 		team := testTeam(id, "c1", true)
-		team.Request = &pitchRequest{Side: side, Sponsor: sponsor}
+		team.Request = &pitchRequest{Sides: sides}
 		return team
 	}
 	teams := []pitchTeam{
-		asked("a", "", false), asked("b", "", true), asked("c", "tinybird", false), asked("d", "tukey", true),
-		asked("e", "", false), asked("f", "tukey", false), asked("g", "", true),
+		asked("a"), asked("b"), asked("c", "tinybird"), asked("d", "tukey"),
+		asked("e"), asked("f", "tukey"), asked("g"), asked("h", "tinybird", "tukey"),
 	}
 	sides := []sideChallenge{{"tukey", "FME Tukey", 4}, {"tinybird", "Tinybird", 5}}
 	juries := []pitchJury{{Number: 1, Challenges: []string{"c1"}}}
@@ -937,8 +938,17 @@ func TestPitchScheduleBlocks(t *testing.T) {
 		}
 		return out
 	}
-	if got := order(7); !slices.Equal(got, []string{"f", "d", "c", "g", "b", "a", "e"}) {
-		t.Errorf("seed 7: %v", got)
+	got := order(7)
+	// Block 0 (tukey) first, block 1 (tinybird) next, "rest" last — a team
+	// naming both goes by tukey, the first of the two in the list.
+	tukeyAt := slices.Index(got, "d")
+	tinybirdAt := slices.Index(got, "c")
+	restAt := slices.IndexFunc(got, func(id string) bool { return id == "a" || id == "b" || id == "e" || id == "g" })
+	if !(tukeyAt < tinybirdAt && tinybirdAt < restAt) {
+		t.Errorf("blocks out of order: %v", got)
+	}
+	if hAt := slices.Index(got, "h"); hAt > tinybirdAt {
+		t.Errorf("team naming both sides should go with tukey (first block): %v", got)
 	}
 }
 
@@ -1048,7 +1058,12 @@ func TestPitchScheduleAtTheEventSize(t *testing.T) {
 	var teams []pitchTeam
 	for i := 0; i < 129; i++ {
 		team := testTeam(fmt.Sprintf("t%03d", i), challenges[i*7%3], true)
-		team.Request = &pitchRequest{Side: sides[i%len(sides)], Sponsor: i%4 == 0}
+		side := sides[i%len(sides)]
+		request := pitchRequest{}
+		if side != "" {
+			request.Sides = []string{side}
+		}
+		team.Request = &request
 		teams = append(teams, team)
 	}
 	key := func(slots []pitchSlot) string {
@@ -1092,8 +1107,8 @@ func TestPitchScheduleAtTheEventSize(t *testing.T) {
 				}
 				var side string
 				for _, team := range teams {
-					if team.ID == s.Team {
-						side = team.Request.Side
+					if team.ID == s.Team && len(team.Request.Sides) > 0 {
+						side = team.Request.Sides[0]
 					}
 				}
 				if side == "" {

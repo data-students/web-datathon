@@ -2,8 +2,8 @@
 // PocketBase test-local.sh starts with PITCH_ROUNDS_ENABLED=true, right after
 // api.mjs: the order is out, juries 1–3 hear challenges A–C.
 //
-//   - The ticket asks for a side challenge and the sponsors' jury; members
-//     racing to change it: one wins, the others are told.
+//   - The ticket asks which side challenges to opt for, zero, one or two;
+//     members racing to change it: one wins, the others are told.
 //   - Staff set the side challenges and their juries (4 and 5).
 //   - Second turns: a side round in jury 4 and a team moved up by the AED to
 //     the end of jury 1; scans per room; clashes refused unless forced.
@@ -40,22 +40,22 @@ const qr = async (token) => (await call('GET', '/api/attendance/qr-token', undef
 let r = await call('GET', '/api/tickets/pitch/me', undefined, teamToken(5));
 check('the ticket asks for the side challenges', r.json.registration?.rounds === true &&
 	j(r.json.registration.sides.map((s) => s.id)) === j(['tukey', 'tinybird']), j(r.json.registration));
-check('a team signed up before the rounds has no answers yet', j(r.json.registration?.request) === j({ side: null, sponsor: false }), j(r.json.registration));
+check('a team signed up before the rounds has no answers yet', j(r.json.registration?.request) === j({ sides: [] }), j(r.json.registration));
 
 await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'on', reason: 'Assaig rondes' }, staff);
-const none = { registered: true, side: null, sponsor: false };
-r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { side: 'nope', sponsor: false }, expect: none }, teamToken(5));
+const none = { registered: true, sides: [] };
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['nope'] }, expect: none }, teamToken(5));
 check('a side challenge that does not exist -> unknown-side', r.json?.code === 'unknown-side', j(r));
-r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { side: 'tukey', sponsor: true }, expect: none }, teamToken(5, 1));
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, expect: none }, teamToken(5, 1));
 check('a member changes the answers, and the card names them',
-	j(r.json?.registration?.request) === j({ side: 'tukey', sponsor: true }) && r.json.registration.by === 'u016@datathon.test', j(r.json?.registration));
+	j(r.json?.registration?.request) === j({ sides: ['tukey', 'tinybird'] }) && r.json.registration.by === 'u016@datathon.test', j(r.json?.registration));
 await sleep(2100); // the per-person cooldown
-r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { side: null, sponsor: false }, expect: none }, teamToken(5, 2));
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: [] }, expect: none }, teamToken(5, 2));
 check('another member, from an older screen -> changed', r.json?.code === 'changed', j(r));
 
 // Three members of team 6 answer at once, each from the same screen.
 const race = await Promise.all([
-	{ side: 'tukey', sponsor: false }, { side: 'tinybird', sponsor: true }, { side: null, sponsor: true }
+	{ sides: ['tukey'] }, { sides: ['tinybird'] }, { sides: [] }
 ].map((request, k) => call('POST', '/api/tickets/pitch/registration', { register: true, request, expect: none }, teamToken(6, k))));
 const won = race.filter((x) => x.status === 200);
 check('three members at once: one wins, two are told it changed',
@@ -71,7 +71,8 @@ r = await call('POST', '/api/tickets/pitch/sides', { sides: [{ id: 'tukey', name
 check('side challenges saved', r.json?.ok === true, j(r));
 let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 check('the panel sees the rounds, the side challenges and each team\'s answers',
-	sched.rounds === true && sched.sides.length === 2 && sched.rows.some((x) => x.team === teamId(5) && x.side === 'tukey' && x.sponsor === true), j(sched.sides));
+	sched.rounds === true && sched.sides.length === 2 &&
+		sched.rows.some((x) => x.team === teamId(5) && j(x.sides) === j(['tukey', 'tinybird'])), j(sched.sides));
 const five = [...sched.juries, { number: 4, label: 'FME Tukey', room: 'A4', challenges: [] }, { number: 5, label: 'Tinybird', room: 'A5', challenges: [] }];
 r = await call('POST', '/api/tickets/pitch/rebalance', { juries: five, reason: 'Jurats de les side challenges' }, staff);
 check('juries 4 and 5, with no challenge of their own', Array.isArray(r.json?.moved) && r.json.moved.length === 0, j(r));
