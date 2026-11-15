@@ -50,6 +50,14 @@
 		sides = registration.request?.sides ?? [];
 	});
 
+	// Checking Tinybird also needs the exact repo to grade — shown the moment
+	// it is ticked, from what is on screen, not only once the server's own
+	// answer says so: otherwise the first save fails with nowhere to fix it.
+	const showEvalName = $derived(
+		registration.needsEvaluationName ||
+			sides.some((id) => registration.sides.find((s) => s.id === id)?.name.toLowerCase().includes('tinybird'))
+	);
+
 	// Free text, so these keep their own explicit save rather than firing on
 	// every keystroke.
 	let evaluationName = $state('');
@@ -59,10 +67,15 @@
 		repoUrl = registration.repoUrl;
 	});
 	const textEdited = $derived(
-		(registration.needsEvaluationName &&
-			evaluationName.trim() !== registration.evaluationTeamName) ||
+		(showEvalName && evaluationName.trim() !== registration.evaluationTeamName) ||
 			repoUrl.trim() !== registration.repoUrl
 	);
+
+	function sidesNeedEvalName(ids: string[]) {
+		return ids.some((id) =>
+			registration.sides.find((s) => s.id === id)?.name.toLowerCase().includes('tinybird')
+		);
+	}
 
 	async function submitRounds(nextRegistered: boolean, nextSides: string[]) {
 		busy = true;
@@ -72,7 +85,7 @@
 				await ticketsSource.registerPitch({
 					register: nextRegistered,
 					request: { sides: nextSides },
-					...(registration.needsEvaluationName
+					...(registration.needsEvaluationName || sidesNeedEvalName(nextSides)
 						? { evaluationTeamName: evaluationName.trim() }
 						: {}),
 					expect: {
@@ -97,6 +110,10 @@
 
 	function toggleSide(id: string, checked: boolean) {
 		const next = checked ? [...sides, id].slice(0, maxSides) : sides.filter((s) => s !== id);
+		// Shown straight away, even before the save comes back: Tinybird
+		// needing the evaluation name has to appear the moment it is ticked,
+		// not only once the server confirms it.
+		sides = next;
 		// Opting for a side challenge is, on its own, asking to present.
 		submitRounds(checked ? true : registration.registered, next);
 	}
@@ -290,7 +307,7 @@
 		<p class="measure text-pretty text-[0.875rem] text-slate">
 			{r.until(when(registration.closesAt))}
 		</p>
-		{#if registration.needsEvaluationName}
+		{#if showEvalName}
 			{@render evaluationNameField(true)}
 		{/if}
 		{#if rounds}
@@ -318,7 +335,7 @@
 				<Pill
 					variant="dark"
 					onclick={() => change(true)}
-					disabled={busy || (registration.needsEvaluationName && !evaluationName.trim())}
+					disabled={busy || (showEvalName && !evaluationName.trim())}
 				>
 					{busy ? t.portal.common.loading : r.register}
 				</Pill>

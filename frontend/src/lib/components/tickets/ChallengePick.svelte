@@ -70,15 +70,6 @@
 		}
 	}
 
-	const lang = $derived(locale.current === 'ca' ? 'ca-ES' : 'en-GB');
-	const closes = $derived(
-		new Date(challenge.closesAt).toLocaleString(lang, {
-			timeZone: 'Europe/Madrid',
-			weekday: 'long',
-			hour: '2-digit',
-			minute: '2-digit'
-		})
-	);
 	// Once chosen, `current` is the challenge's id; the name is what the team
 	// reads. Not found (it would mean a challenge was deleted) falls back to
 	// nothing rather than throwing.
@@ -102,11 +93,8 @@
 {#if challenge.open}
 	<div class="flex flex-col gap-3">
 		<p class="measure text-pretty text-graphite">
-			{challenge.current ? c.chosenNote(closes) : c.intro}
+			{challenge.current ? c.chosenNote() : c.intro}
 		</p>
-		{#if !challenge.current}
-			<p class="measure text-pretty text-[0.875rem] text-slate">{c.until(closes)}</p>
-		{/if}
 		<div aria-live="polite">
 			{#if message}
 				<p class="text-graphite">{message}</p>

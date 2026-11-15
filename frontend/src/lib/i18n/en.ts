@@ -820,12 +820,11 @@ export const en: Dictionary = {
 				challenge: {
 					heading: 'Your challenge',
 					intro:
-						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose or change it, until it closes.",
-					until: (when: string) => `You have until ${when}.`,
+						"Choose the challenge you're taking part in: it decides the jury and the room you present in. Anyone in the team can choose or change it while it's open.",
 					choose: 'Choose',
 					chosen: 'Chosen',
 					full: 'Full',
-					chosenNote: (when: string) => `Anyone in the team can change it until ${when}.`,
+					chosenNote: () => "Anyone in the team can change it while it's open.",
 					finalNote: "It can't be changed any more. If it isn't yours, talk to the organisers.",
 					closedNow: 'It has just closed. Talk to the organisers.',
 					fullNow: 'That challenge is already full. Choose another one.',
