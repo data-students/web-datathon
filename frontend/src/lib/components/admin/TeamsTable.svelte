@@ -21,6 +21,8 @@
 		challengeName,
 		sideChallengeByTeam,
 		evaluationNameByTeam,
+		repoUrlByTeam,
+		registeredTeamIds,
 		currentId = null,
 		busyId = '',
 		onopen,
@@ -30,12 +32,17 @@
 		byId: Map<string, Person>;
 		/** Challenge id → name, for the column and its filter. */
 		challengeName: Map<string, string>;
-		/** Team id → side challenge id, only for a team that signed up to
-		 * present and picked one (extensions/tickets_registration.go). */
-		sideChallengeByTeam: Map<string, string>;
-		/** Team id → the exact team/repo name to grade, for a team on the UPC
-		 * Sostenible challenge once it has signed up to present. */
+		/** Team id → side challenge ids, zero, one or two, only for a team that
+		 * signed up to present (extensions/tickets_registration.go). */
+		sideChallengeByTeam: Map<string, string[]>;
+		/** Team id → the exact team/repo name to grade, for a team whose main
+		 * challenge or side challenge needs it (UPC Sostenible or Tinybird). */
 		evaluationNameByTeam: Map<string, string>;
+		/** Team id → the team's public repo, once it has signed up to present. */
+		repoUrlByTeam: Map<string, string>;
+		/** Every team that asked for the ticket to present at all — "completed
+		 * the form", whether or not every optional question on it is answered. */
+		registeredTeamIds: Set<string>;
 		/** The person open beside the list, marked where they appear. */
 		currentId?: string | null;
 		/** The team being deleted. */
@@ -53,12 +60,20 @@
 	};
 	const sideChallengeName = (id: string) => SIDE_CHALLENGE_NAMES[id] ?? id;
 
-	/** Mirrors tickets_challenge.go's fold/isUpcSostenibleChallenge. */
+	/** Mirrors tickets_challenge.go's fold/isUpcSostenibleChallenge/isTinybirdName. */
 	const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 	const isUpcSostenible = (team: TeamsResponse) =>
 		fold(challengeName.get(team.challenge) ?? '').includes('upcsostenible');
+	const isTinybirdName = (name: string) => fold(name).includes('tinybird');
+	/** Whether this team's ticket would ask for the evaluation name: its main
+	 * challenge, or one of its side challenges, is Tinybird — or its main
+	 * challenge is UPC Sostenible. */
+	const needsEvaluateAs = (team: TeamsResponse) =>
+		isUpcSostenible(team) ||
+		isTinybirdName(challengeName.get(team.challenge) ?? '') ||
+		(sideChallengeByTeam.get(team.id) ?? []).some((id) => isTinybirdName(sideChallengeName(id)));
 
-	type Filter = number | 'OPEN' | 'NO_PLACE' | null;
+	type Filter = number | 'OPEN' | 'NO_PLACE' | 'REGISTERED' | 'NOT_REGISTERED' | null;
 	type SortKey = 'name' | 'size';
 
 	const t = admin.register.teams;
@@ -103,7 +118,9 @@
 		wanted === null ||
 		(typeof wanted === 'number' && row.members.length === wanted) ||
 		(wanted === 'OPEN' && row.members.length < MAX_TEAM_SIZE) ||
-		(wanted === 'NO_PLACE' && row.hasNoPlace);
+		(wanted === 'NO_PLACE' && row.hasNoPlace) ||
+		(wanted === 'REGISTERED' && registeredTeamIds.has(row.team.id)) ||
+		(wanted === 'NOT_REGISTERED' && !registeredTeamIds.has(row.team.id));
 
 	const count = (wanted: Filter) => rows.filter((row) => matches(row, wanted)).length;
 
@@ -192,6 +209,8 @@
 			{/each}
 			{@render filterChip('OPEN', t.open)}
 			{@render filterChip('NO_PLACE', t.noPlace, t.noPlaceHint)}
+			{@render filterChip('REGISTERED', t.registered, t.registeredHint)}
+			{@render filterChip('NOT_REGISTERED', t.notRegistered, t.registeredHint)}
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2.5">
@@ -246,6 +265,7 @@
 						<th class="{th} {heading} hidden lg:table-cell">{t.columns.challenge}</th>
 						<th class="{th} {heading} hidden lg:table-cell">{t.columns.sideChallenge}</th>
 						<th class="{th} {heading} hidden xl:table-cell">{t.columns.evaluateAs}</th>
+						<th class="{th} {heading} hidden xl:table-cell">{t.columns.repoUrl}</th>
 						<th class={th}><span class="sr-only">{t.delete}</span></th>
 					</tr>
 				</thead>
@@ -290,14 +310,17 @@
 								{/if}
 							</td>
 							<td class="hidden px-3.5 py-3 lg:table-cell">
-								{#if sideChallengeByTeam.get(team.id)}
-									{sideChallengeName(sideChallengeByTeam.get(team.id) ?? '')}
+								{#if sideChallengeByTeam.get(team.id)?.length}
+									{sideChallengeByTeam
+										.get(team.id)
+										?.map(sideChallengeName)
+										.join(', ')}
 								{:else}
 									<span class="text-ink-muted">{t.noSideChallenge}</span>
 								{/if}
 							</td>
 							<td class="hidden px-3.5 py-3 xl:table-cell">
-								{#if isUpcSostenible(team)}
+								{#if needsEvaluateAs(team)}
 									{#if evaluationNameByTeam.get(team.id)}
 										<span class="font-mono text-[0.8125rem]">
 											{evaluationNameByTeam.get(team.id)}
@@ -305,6 +328,20 @@
 									{:else}
 										<span class="text-ink-muted">{t.noEvaluateAs}</span>
 									{/if}
+								{/if}
+							</td>
+							<td class="hidden px-3.5 py-3 xl:table-cell">
+								{#if repoUrlByTeam.get(team.id)}
+									<a
+										href={repoUrlByTeam.get(team.id)}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="underline"
+									>
+										{t.hasRepo}
+									</a>
+								{:else if registeredTeamIds.has(team.id)}
+									<span class="text-ink-muted">{t.noRepo}</span>
 								{/if}
 							</td>
 							<td class="px-3.5 py-2.5 text-right">
@@ -320,7 +357,7 @@
 						</tr>
 					{:else}
 						<tr>
-							<td colspan="8" class="px-4 py-12 text-center">
+							<td colspan="9" class="px-4 py-12 text-center">
 								<p class="text-[0.9375rem] text-ink-muted">{t.noMatch}</p>
 								<button
 									type="button"
