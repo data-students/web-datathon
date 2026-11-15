@@ -149,8 +149,9 @@ func scanMission(re *core.RequestEvent) error {
 
 	if prize {
 		done := doneCount(p.Done)
-		outcome := decidePrize(done, attendedTalk(p.Done), !p.PrizeAt.IsZero(), standOpenNow(states, stand, now))
-		tier := missionTier(done)
+		talk := attendedTalk(p.Done)
+		outcome := decidePrize(done, talk, !p.PrizeAt.IsZero(), standOpenNow(states, stand, now))
+		tier := shownTier(done, talk)
 		if outcome == "claimed" {
 			if err := saveMissionScan(re.App, uid, missionPrize, re.Auth.Id); err != nil {
 				// The unique index refused a second stand that got here first.
@@ -207,7 +208,9 @@ func scanMission(re *core.RequestEvent) error {
 		p.Done[body.Mission] = true
 	}
 	done := doneCount(p.Done)
-	return re.JSON(http.StatusOK, scanReply{Outcome: outcome, Who: attendeeName(re.App, uid), Done: done, Tier: missionTier(done)})
+	return re.JSON(http.StatusOK, scanReply{
+		Outcome: outcome, Who: attendeeName(re.App, uid), Done: done, Tier: shownTier(done, attendedTalk(p.Done)),
+	})
 }
 
 func findMissionScan(app core.App, uid, mission string) (*core.Record, error) {
