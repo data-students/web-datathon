@@ -911,12 +911,11 @@ export const ca = {
 				challenge: {
 					heading: 'El vostre challenge',
 					intro:
-						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar o canviar qualsevol de l'equip, fins que es tanqui.",
-					until: (when: string) => `Teniu fins ${when}.`,
+						"Trieu el challenge on participeu: decideix el jurat i la sala on presentareu. El pot triar o canviar qualsevol de l'equip mentre estigui obert.",
 					choose: 'Tria',
 					chosen: 'Triat',
 					full: 'Ple',
-					chosenNote: (when: string) => `Qualsevol de l'equip el pot canviar fins ${when}.`,
+					chosenNote: () => "Qualsevol de l'equip el pot canviar mentre estigui obert.",
 					finalNote: "Ja no es pot canviar. Si no és el vostre, parleu amb l'organització.",
 					closedNow: "Ja s'ha tancat. Parleu amb l'organització.",
 					fullNow: 'Aquest challenge ja és ple. Trieu-ne un altre.',

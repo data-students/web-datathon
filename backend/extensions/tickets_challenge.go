@@ -44,6 +44,13 @@ func isUpcSostenibleChallenge(name string) bool {
 	return strings.Contains(fold(name), "upcsostenible")
 }
 
+// isTinybirdName: whether a challenge, or a side challenge, is (or names)
+// Tinybird — same reason as UPC Sostenible, and asked for the Tinybird side
+// challenge too (Lucía, 2026-11-15).
+func isTinybirdName(name string) bool {
+	return strings.Contains(fold(name), "tinybird")
+}
+
 // challengeNameByID is "" for an empty or unknown id — a team with no
 // challenge yet needs no evaluation name either.
 func challengeNameByID(app core.App, id string) string {

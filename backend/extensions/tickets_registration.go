@@ -117,9 +117,27 @@ func registeredTeams(app core.App) (map[string]bool, error) {
 	return out, nil
 }
 
+// needsEvaluationName: whether the ticket also asks which exact repo/team to
+// grade — UPC Sostenible or Tinybird as the team's main challenge, or
+// Tinybird among its side challenges (several people created their own
+// GitHub team for the same submission, on either).
+func needsEvaluationName(mainChallenge string, sides []string, allSides []sideChallenge) bool {
+	if isUpcSostenibleChallenge(mainChallenge) || isTinybirdName(mainChallenge) {
+		return true
+	}
+	for _, id := range sides {
+		if i := slices.IndexFunc(allSides, func(s sideChallenge) bool { return s.ID == id }); i >= 0 &&
+			isTinybirdName(allSides[i].Name) {
+			return true
+		}
+	}
+	return false
+}
+
 // registrationView is the team's part of pitch/me before the order is out.
 func registrationView(app core.App, team *core.Record, now time.Time) map[string]any {
-	needsEvaluationName := isUpcSostenibleChallenge(challengeNameByID(app, team.GetString("challenge")))
+	mainChallenge := challengeNameByID(app, team.GetString("challenge"))
+	allSides := loadSideChallenges(app)
 	view := map[string]any{
 		"open":                registrationOpen(app, now),
 		"opensAt":             iso(registrationOpensAt),
@@ -129,7 +147,7 @@ func registrationView(app core.App, team *core.Record, now time.Time) map[string
 		"rounds":              false,
 		"request":             nil,
 		"sides":               []map[string]string{},
-		"needsEvaluationName": needsEvaluationName,
+		"needsEvaluationName": needsEvaluationName(mainChallenge, nil, allSides),
 		"evaluationTeamName":  "",
 		"repoUrl":             "",
 	}
@@ -137,7 +155,7 @@ func registrationView(app core.App, team *core.Record, now time.Time) map[string
 	if rounds {
 		view["rounds"] = true
 		sides := []map[string]string{}
-		for _, s := range loadSideChallenges(app) {
+		for _, s := range allSides {
 			sides = append(sides, map[string]string{"id": s.ID, "name": s.Name})
 		}
 		view["sides"] = sides
@@ -151,6 +169,7 @@ func registrationView(app core.App, team *core.Record, now time.Time) map[string
 		}
 		if rounds {
 			view["request"] = requestJSON(answer.pitchRequest)
+			view["needsEvaluationName"] = needsEvaluationName(mainChallenge, answer.Sides, allSides)
 		}
 		view["evaluationTeamName"] = answer.EvaluationTeamName
 		view["repoUrl"] = answer.RepoURL
@@ -224,7 +243,15 @@ func registerPitch(re *core.RequestEvent) error {
 		}
 		existing := findRegistration(tx, team.Id)
 		rounds := pitchRoundsEnabled()
-		needsEvalName := isUpcSostenibleChallenge(challengeNameByID(tx, team.GetString("challenge")))
+		allSides := loadSideChallenges(tx)
+		candidateSides := []string{}
+		if existing != nil {
+			candidateSides = answerOf(existing).Sides
+		}
+		if rounds && body.Request != nil {
+			candidateSides = body.Request.Sides
+		}
+		needsEvalName := needsEvaluationName(challengeNameByID(tx, team.GetString("challenge")), candidateSides, allSides)
 		newEvalName := ""
 		if body.EvaluationTeamName != nil {
 			newEvalName = strings.TrimSpace(*body.EvaluationTeamName)
@@ -269,7 +296,7 @@ func registerPitch(re *core.RequestEvent) error {
 		request := pitchRequest{}
 		if rounds && body.Request != nil {
 			request = body.Request.request()
-			if pitchRequestProblem(request, loadSideChallenges(tx)) != "" {
+			if pitchRequestProblem(request, allSides) != "" {
 				return errUnknownSide
 			}
 		}
