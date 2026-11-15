@@ -50,14 +50,18 @@
 		sides = registration.request?.sides ?? [];
 	});
 
-	// The evaluation name is free text, so it keeps its own explicit save
-	// rather than firing on every keystroke.
+	// Free text, so these keep their own explicit save rather than firing on
+	// every keystroke.
 	let evaluationName = $state('');
+	let repoUrl = $state('');
 	$effect(() => {
 		evaluationName = registration.evaluationTeamName;
+		repoUrl = registration.repoUrl;
 	});
-	const nameEdited = $derived(
-		registration.needsEvaluationName && evaluationName.trim() !== registration.evaluationTeamName
+	const textEdited = $derived(
+		(registration.needsEvaluationName &&
+			evaluationName.trim() !== registration.evaluationTeamName) ||
+			repoUrl.trim() !== registration.repoUrl
 	);
 
 	async function submitRounds(nextRegistered: boolean, nextSides: string[]) {
@@ -74,7 +78,8 @@
 					expect: {
 						registered: registration.registered,
 						sides: registration.request?.sides ?? [],
-						evaluationTeamName: registration.evaluationTeamName
+						evaluationTeamName: registration.evaluationTeamName,
+						repoUrl: registration.repoUrl
 					}
 				})
 			);
@@ -106,10 +111,12 @@
 					...(registration.needsEvaluationName
 						? { evaluationTeamName: evaluationName.trim() }
 						: {}),
+					repoUrl: repoUrl.trim(),
 					expect: {
 						registered: registration.registered,
 						sides: [],
-						evaluationTeamName: registration.evaluationTeamName
+						evaluationTeamName: registration.evaluationTeamName,
+						repoUrl: registration.repoUrl
 					}
 				})
 			);
@@ -122,7 +129,7 @@
 		}
 	}
 
-	async function saveName() {
+	async function saveText() {
 		busy = true;
 		message = '';
 		try {
@@ -131,10 +138,12 @@
 					register: registration.registered,
 					...(rounds ? { request: { sides } } : {}),
 					evaluationTeamName: evaluationName.trim(),
+					repoUrl: repoUrl.trim(),
 					expect: {
 						registered: registration.registered,
 						sides: registration.request?.sides ?? [],
-						evaluationTeamName: registration.evaluationTeamName
+						evaluationTeamName: registration.evaluationTeamName,
+						repoUrl: registration.repoUrl
 					}
 				})
 			);
@@ -232,7 +241,26 @@
 				{option.name}
 			</label>
 		{/each}
+		<p class="text-[0.8125rem] text-slate">{k.sideTinybirdNote}</p>
 	</fieldset>
+{/snippet}
+
+{#snippet repoUrlField(editable: boolean)}
+	<div class="flex flex-col gap-1.5">
+		<label for="pitch-repo-url" class="text-[0.9375rem] font-medium text-graphite">
+			{k.repoUrl}
+		</label>
+		<p id="pitch-repo-url-hint" class="text-[0.875rem] text-slate">{k.repoUrlHint}</p>
+		<input
+			id="pitch-repo-url"
+			type="url"
+			maxlength="300"
+			disabled={!editable || busy}
+			bind:value={repoUrl}
+			aria-describedby="pitch-repo-url-hint"
+			class="input w-full max-w-md"
+		/>
+	</div>
 {/snippet}
 
 <section aria-labelledby="pitch-signup" class="flex flex-col gap-3">
@@ -268,6 +296,7 @@
 		{#if rounds}
 			{@render roundsAnswers(true)}
 		{/if}
+		{@render repoUrlField(true)}
 		<div aria-live="polite">
 			{#if message}
 				<p class="text-graphite">{message}</p>
@@ -275,17 +304,13 @@
 		</div>
 		<div class="flex flex-wrap gap-3">
 			{#if rounds}
-				{#if registration.needsEvaluationName}
-					<Pill variant="dark" onclick={saveName} disabled={busy || !nameEdited}>
-						{busy ? t.portal.common.loading : k.save}
-					</Pill>
-				{/if}
+				<Pill variant="dark" onclick={saveText} disabled={busy || !textEdited}>
+					{busy ? t.portal.common.loading : k.save}
+				</Pill>
 			{:else if registration.registered}
-				{#if registration.needsEvaluationName}
-					<Pill variant="dark" onclick={saveName} disabled={busy || !nameEdited}>
-						{busy ? t.portal.common.loading : k.save}
-					</Pill>
-				{/if}
+				<Pill variant="dark" onclick={saveText} disabled={busy || !textEdited}>
+					{busy ? t.portal.common.loading : k.save}
+				</Pill>
 				<Pill variant="outline" onclick={() => change(false)} disabled={busy}>
 					{busy ? t.portal.common.loading : r.withdraw}
 				</Pill>
@@ -305,24 +330,26 @@
 			{r.opens(when(registration.opensAt))}
 		</p>
 	{:else if registration.registered}
-		{#if rounds || registration.needsEvaluationName}
-			<dl class="grid gap-3 sm:grid-cols-2">
-				{#if registration.needsEvaluationName}
-					<div>
-						<dt class="kicker text-slate">{r.evaluationName}</dt>
-						<dd class="mt-1.5 text-graphite">{registration.evaluationTeamName}</dd>
-					</div>
-				{/if}
-				{#if rounds}
-					<div>
-						<dt class="kicker text-slate">{k.side}</dt>
-						<dd class="mt-1.5 text-graphite">
-							{sideNames.length ? sideNames.join(', ') : k.sideNone}
-						</dd>
-					</div>
-				{/if}
-			</dl>
-		{/if}
+		<dl class="grid gap-3 sm:grid-cols-2">
+			{#if registration.needsEvaluationName}
+				<div>
+					<dt class="kicker text-slate">{r.evaluationName}</dt>
+					<dd class="mt-1.5 text-graphite">{registration.evaluationTeamName}</dd>
+				</div>
+			{/if}
+			{#if rounds}
+				<div>
+					<dt class="kicker text-slate">{k.side}</dt>
+					<dd class="mt-1.5 text-graphite">
+						{sideNames.length ? sideNames.join(', ') : k.sideNone}
+					</dd>
+				</div>
+			{/if}
+			<div>
+				<dt class="kicker text-slate">{k.repoUrl}</dt>
+				<dd class="mt-1.5 text-graphite">{registration.repoUrl || k.sideNone}</dd>
+			</div>
+		</dl>
 		<p class="measure text-pretty text-[0.875rem] text-slate">
 			{rounds ? k.closedIn : r.closedIn}
 		</p>

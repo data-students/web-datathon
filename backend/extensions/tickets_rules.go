@@ -67,8 +67,12 @@ var (
 	// Saturday at lunch: after it only staff change a team's challenge.
 	challengeCloseAt = mustTime("2026-11-14T14:00:00+01:00")
 	// Sunday: teams sign up to present until the last call for submissions.
+	// closesAt is what the screens say and plan around; the real gate is 10
+	// minutes later, so a save already under way when the clock strikes noon
+	// is not refused on a technicality.
 	registrationOpensAt  = mustTime("2026-11-15T09:00:00+01:00")
 	registrationClosesAt = mustTime("2026-11-15T12:00:00+01:00")
+	registrationHardCloseAt = mustTime("2026-11-15T12:10:00+01:00")
 )
 
 // Manual switches: "auto" follows the clock, "on"/"off" is staff overriding it.

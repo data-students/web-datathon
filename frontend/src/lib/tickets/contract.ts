@@ -140,6 +140,8 @@ export interface PitchView {
 		needsEvaluationName: boolean;
 		/** The exact team/repo name to grade, or "" until given. */
 		evaluationTeamName: string;
+		/** The team's public repo, or "" until given. Not gated by the rounds. */
+		repoUrl: string;
 	} | null;
 	serverNow: string;
 }
@@ -151,8 +153,10 @@ export interface PitchRegisterChange {
 	/** The exact team/repo name to grade. Read whenever `needsEvaluationName`
 	 * says so, whether the side rounds are on or not. */
 	evaluationTeamName?: string;
+	/** The team's public repo. Also not gated by the side rounds. */
+	repoUrl?: string;
 	/** What this member's screen showed. Left out, the change applies as it always did. */
-	expect?: PitchRequestSeen & { evaluationTeamName?: string };
+	expect?: PitchRequestSeen & { evaluationTeamName?: string; repoUrl?: string };
 	/**
 	 * The ticket shows the team's challenge, fixed; the screens never send it.
 	 * Another one than the team's is refused with `challenge-locked`.

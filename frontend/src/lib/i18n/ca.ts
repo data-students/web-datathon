@@ -879,7 +879,7 @@ export const ca = {
 				fixed: "El teu torn ja no es pot canviar. Parla amb l'organització."
 			},
 			pitch: {
-				title: 'Presentació final',
+				title: 'Submissions',
 				everyone:
 					'Cadascú que presenti ensenya el seu QR al jurat: així us compta la missió 10 de {missions}.',
 				unpublished:
@@ -952,7 +952,11 @@ export const ca = {
 						presentingCheckbox: 'Voldreu presentar',
 						side: 'Side challenges',
 						sideHint: 'Opcional. Com a molt, dues.',
+						sideTinybirdNote:
+							"Nota: a la side challenge de Tinybird només s'hi pot apuntar qui NO ha fet el challenge de Tinybird.",
 						sideNone: 'Cap',
+						repoUrl: 'Enllaç al repositori',
+						repoUrlHint: "El repositori de GitHub de l'equip, públic.",
 						save: 'Desa els canvis',
 						saved: 'Desat.',
 						registered: (who: string) => (who ? `Marcat per ${who}.` : 'Marcat.'),
