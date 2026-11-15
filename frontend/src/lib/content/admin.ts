@@ -902,8 +902,7 @@ export const admin = {
 				status: { pending: 'Waiting', done: 'Started', skipped: 'Skipped' },
 				unconfirmed: 'Not confirmed: no QR scanned',
 				overdue: (min: number) => `${min} min late and holding the queue`,
-				side: (name: string) => `Side: ${name}`,
-				sponsor: 'Wants the sponsors',
+				side: (names: string) => `Side: ${names}`,
 				start: 'Start presentation',
 				kinds: {
 					main: 'Drawn',

@@ -789,7 +789,7 @@ export const en: Dictionary = {
 				fixed: "Your turn can't be changed any more. Talk to the organisers."
 			},
 			pitch: {
-				title: 'Final presentation',
+				title: 'Submissions',
 				everyone:
 					'Everyone who presents shows their own QR to the jury: that is how {missions} mission 10 counts for you.',
 				unpublished: "The presentation order isn't out yet. You'll see it here when it is.",
@@ -855,21 +855,19 @@ export const en: Dictionary = {
 					ticket: {
 						heading: 'Presentation ticket',
 						intro:
-							"Ask for your ticket to present: teams without one don't present. Anyone in the team can ask for it and change it until it closes.",
-						side: 'Side challenge',
-						sideHint: 'Optional. One at most.',
+							"Tick what you want: a team that ticks nothing doesn't present. Anyone in the team can change it until it closes, and it saves instantly.",
+						presenting: 'Presenting',
+						presentingCheckbox: 'We will present',
+						side: 'Side challenges',
+						sideHint: 'Optional. Two at most.',
+						sideTinybirdNote:
+							'Note: the Tinybird side challenge is only for teams that did NOT take the Tinybird challenge.',
 						sideNone: 'None',
-						sponsor:
-							"Do you think the sponsors' jury should see your presentation? If so, tick it. The AED jury will see you anyway and, if they find it very good, can move you up.",
-						sponsorYes: "Yes, we'd like that",
-						sponsorNo: 'Not for now',
-						sponsorLabel: "Sponsors' jury",
-						request: 'Ask for the ticket',
+						repoUrl: 'Repo link',
+						repoUrlHint: "The team's GitHub repo, public.",
 						save: 'Save changes',
-						withdraw: 'Withdraw the ticket',
 						saved: 'Saved.',
-						registered: (who: string) =>
-							who ? `Ticket asked for by ${who}.` : 'Ticket asked for.',
+						registered: (who: string) => (who ? `Ticked by ${who}.` : 'Ticked.'),
 						changed:
 							'Someone in your team has just changed it. You now see what is there: check it and try again.',
 						unknownSide: 'That side challenge no longer exists. Pick another option.',
