@@ -330,6 +330,10 @@ export interface PitchScheduleRow {
 	startedAt: string | null;
 	/** The ticket's answers, with the side rounds on. */
 	sides: string[];
+	/** The exact repo/team to grade, or "". Not gated by the side rounds. */
+	evaluationTeamName: string;
+	/** The team's public repo, or "". Not gated by the side rounds. */
+	repoUrl: string;
 	/** The turn from the draw, or a second turn. A team can have one of each. */
 	kind: 'main' | ExtraKind;
 	/** Too close to another of the team's turns, as things are running now. */

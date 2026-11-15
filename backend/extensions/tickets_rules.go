@@ -70,8 +70,8 @@ var (
 	// closesAt is what the screens say and plan around; the real gate is 10
 	// minutes later, so a save already under way when the clock strikes noon
 	// is not refused on a technicality.
-	registrationOpensAt  = mustTime("2026-11-15T09:00:00+01:00")
-	registrationClosesAt = mustTime("2026-11-15T12:00:00+01:00")
+	registrationOpensAt     = mustTime("2026-11-15T09:00:00+01:00")
+	registrationClosesAt    = mustTime("2026-11-15T12:00:00+01:00")
 	registrationHardCloseAt = mustTime("2026-11-15T12:10:00+01:00")
 )
 
