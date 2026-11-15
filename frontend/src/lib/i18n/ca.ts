@@ -947,20 +947,15 @@ export const ca = {
 					ticket: {
 						heading: 'Tiquet de presentació',
 						intro:
-							"Demaneu el tiquet per presentar: qui no en té no presenta. El pot demanar i canviar qualsevol de l'equip fins al tancament.",
-						side: 'Side challenge',
-						sideHint: 'Opcional. Com a molt, una.',
+							"Marqueu el que vulgueu: qui no marca res no presenta. Ho pot fer i canviar qualsevol de l'equip fins al tancament, i es desa a l'instant.",
+						presenting: 'Presentació',
+						presentingCheckbox: 'Voldreu presentar',
+						side: 'Side challenges',
+						sideHint: 'Opcional. Com a molt, dues.',
 						sideNone: 'Cap',
-						sponsor:
-							"Creieu que el jurat dels sponsors hauria de veure la vostra presentació? Si és així, marqueu-ho. El jurat de l'AED us veurà igualment i, si la troba molt bona, us pot fer pujar.",
-						sponsorYes: 'Sí, ens agradaria',
-						sponsorNo: 'De moment, no',
-						sponsorLabel: 'Jurat dels sponsors',
-						request: 'Demana el tiquet',
 						save: 'Desa els canvis',
-						withdraw: 'Retira el tiquet',
 						saved: 'Desat.',
-						registered: (who: string) => (who ? `Tiquet demanat per ${who}.` : 'Tiquet demanat.'),
+						registered: (who: string) => (who ? `Marcat per ${who}.` : 'Marcat.'),
 						changed:
 							"Algú de l'equip ho acaba de canviar. Ara veus el que hi ha: revisa-ho i torna-ho a provar.",
 						unknownSide: 'Aquesta side challenge ja no existeix. Tria una altra opció.',

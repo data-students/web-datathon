@@ -147,9 +147,10 @@ const withdrawn = await Promise.all(Array.from({ length: 129 }, (_, t) =>
 check('129 teams withdrawn first', withdrawn.every((x) => x.status === 200 && x.json?.registration?.registered === false), j(count(withdrawn, (a) => a.status)));
 await sleep(2100); // the per-person cooldown
 const sideOf = (i) => (i % 5 === 0 ? 'tukey' : i % 7 === 0 ? 'tinybird' : null);
-const seenNone = { registered: false, side: null, sponsor: false };
+const sidesOf = (i) => (sideOf(i) ? [sideOf(i)] : []);
+const seenNone = { registered: false, sides: [] };
 const tickets = await Promise.all(users.flatMap((token, i) => [
-	call('POST', '/api/tickets/pitch/registration', { register: true, request: { side: sideOf(i), sponsor: i % 3 === 0 }, expect: seenNone }, token, 'POST registration (ticket)'),
+	call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: sidesOf(i) }, expect: seenNone }, token, 'POST registration (ticket)'),
 	call('GET', '/api/tickets/pitch/me', undefined, token)
 ]));
 const asked = tickets.filter((_, k) => k % 2 === 0);
@@ -167,7 +168,7 @@ for (let t = 0; t < 129; t++) {
 }
 check('every member of a team sees the same answers, and they are one member\'s',
 	[...winners].every(([t, seen]) => new Set(seen).size === 1 &&
-		teamMembers(t).some((i) => seen[0] === j({ side: sideOf(i), sponsor: i % 3 === 0 }))), '');
+		teamMembers(t).some((i) => seen[0] === j({ sides: sidesOf(i) }))), '');
 await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'off', reason: 'Tancat' }, staff[0]);
 report('E. ticket rush (450 tickets + 450 reads at once)');
 
@@ -181,11 +182,11 @@ const startAt = new Date(Date.now() - 60_000).toISOString();
 r = await call('POST', '/api/tickets/pitch/generate', { startAt, minutesPerTeam: 6, draft: sched.draft }, staff[0]);
 check('the draw places all 129 teams with a ticket', r.json?.rows?.length === 129 && r.json.excluded.length === 0, j({ rows: r.json?.rows?.length, ex: r.json?.excluded }));
 const blocksInOrder = (rows) => [1, 2, 3].every((n) => {
-	const rank = (x) => (x.side === 'tukey' ? 0 : x.side === 'tinybird' ? 1 : x.sponsor ? 2 : 3);
+	const rank = (x) => (x.sides.includes('tukey') ? 0 : x.sides.includes('tinybird') ? 1 : 2);
 	const ranks = rows.filter((x) => x.jury === n).sort((a, b) => a.position - b.position).map(rank);
 	return ranks.every((v, i) => i === 0 || ranks[i - 1] <= v);
 });
-check('inside each jury: Tukey, then Tinybird, then the sponsors, then the rest', blocksInOrder(r.json.rows), '');
+check('inside each jury: Tukey, then Tinybird, then the rest', blocksInOrder(r.json.rows), '');
 const draft = r.json.draft;
 const rowsF = r.json.rows;
 const edits = await Promise.all([

@@ -40,14 +40,11 @@ export interface PitchJury {
 }
 
 /**
- * What a team answers when it asks for its ticket, besides its challenge
- * (fixed since Saturday). One side challenge at most, or none; and whether it
- * thinks the sponsors' jury should see it — a wish, never binding: the AED
- * jury moves up whoever it finds very good.
+ * What a team answers when it asks for its ticket, besides its challenge:
+ * which side challenges it opts for, zero, one or two.
  */
 export interface PitchRequest {
-	side: string | null;
-	sponsor: boolean;
+	sides: string[];
 }
 
 /** What the team's screen showed of its ticket when somebody changed it. */
