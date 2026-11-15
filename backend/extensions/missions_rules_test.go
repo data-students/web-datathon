@@ -225,6 +225,25 @@ func TestOnlyMissionsOpeningInFiveMinutesOnTheClockAreDue(t *testing.T) {
 	}
 }
 
+func TestShownTierNeedsATalk(t *testing.T) {
+	for _, c := range []struct {
+		done int
+		talk bool
+		want string
+	}{
+		{10, false, ""},
+		{10, true, "master"},
+		{4, false, ""},
+		{4, true, "explorer"},
+		{3, true, ""},
+		{0, false, ""},
+	} {
+		if got := shownTier(c.done, c.talk); got != c.want {
+			t.Errorf("done=%d talk=%v: got %q, want %q", c.done, c.talk, got, c.want)
+		}
+	}
+}
+
 func TestAnyOfTheThreeTalksCounts(t *testing.T) {
 	if len(missionTalks) != 3 {
 		t.Fatalf("want three talks, got %d", len(missionTalks))
