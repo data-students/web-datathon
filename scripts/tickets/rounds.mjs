@@ -46,17 +46,25 @@ await call('POST', '/api/tickets/pitch/registration/switch', { manual: 'on', rea
 const none = { registered: true, sides: [] };
 r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['nope'] }, expect: none }, teamToken(5));
 check('a side challenge that does not exist -> unknown-side', r.json?.code === 'unknown-side', j(r));
+// Tinybird is among the sides: the ticket also needs the exact repo to grade.
 r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, expect: none }, teamToken(5, 1));
+check('a side with Tinybird, no evaluation name -> evaluation-name-required', r.json?.code === 'evaluation-name-required', j(r));
+await sleep(2100); // the per-person cooldown
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, evaluationTeamName: 'Equip 5 real', expect: none }, teamToken(5, 1));
 check('a member changes the answers, and the card names them',
-	j(r.json?.registration?.request) === j({ sides: ['tukey', 'tinybird'] }) && r.json.registration.by === 'u016@datathon.test', j(r.json?.registration));
+	j(r.json?.registration?.request) === j({ sides: ['tukey', 'tinybird'] }) &&
+		r.json.registration.needsEvaluationName === true &&
+		r.json.registration.by === 'u016@datathon.test', j(r.json?.registration));
 await sleep(2100); // the per-person cooldown
 r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: [] }, expect: none }, teamToken(5, 2));
 check('another member, from an older screen -> changed', r.json?.code === 'changed', j(r));
 
 // Three members of team 6 answer at once, each from the same screen.
 const race = await Promise.all([
-	{ sides: ['tukey'] }, { sides: ['tinybird'] }, { sides: [] }
-].map((request, k) => call('POST', '/api/tickets/pitch/registration', { register: true, request, expect: none }, teamToken(6, k))));
+	{ request: { sides: ['tukey'] } },
+	{ request: { sides: ['tinybird'] }, evaluationTeamName: 'Equip 6 real' },
+	{ request: { sides: [] } }
+].map((body, k) => call('POST', '/api/tickets/pitch/registration', { register: true, expect: none, ...body }, teamToken(6, k))));
 const won = race.filter((x) => x.status === 200);
 check('three members at once: one wins, two are told it changed',
 	won.length === 1 && race.filter((x) => x.json?.code === 'changed').length === 2, j(race.map((x) => x.json?.code ?? x.status)));
