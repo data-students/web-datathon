@@ -50,7 +50,7 @@ check('a side challenge that does not exist -> unknown-side', r.json?.code === '
 r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, expect: none }, teamToken(5, 1));
 check('a side with Tinybird, no evaluation name -> evaluation-name-required', r.json?.code === 'evaluation-name-required', j(r));
 await sleep(2100); // the per-person cooldown
-r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, evaluationTeamName: 'Equip 5 real', expect: none }, teamToken(5, 1));
+r = await call('POST', '/api/tickets/pitch/registration', { register: true, request: { sides: ['tukey', 'tinybird'] }, evaluationTeamName: 'Equip 5 real', repoUrl: 'https://github.com/example/equip5', expect: none }, teamToken(5, 1));
 check('a member changes the answers, and the card names them',
 	j(r.json?.registration?.request) === j({ sides: ['tukey', 'tinybird'] }) &&
 		r.json.registration.needsEvaluationName === true &&
@@ -80,7 +80,9 @@ check('side challenges saved', r.json?.ok === true, j(r));
 let sched = (await call('GET', '/api/tickets/pitch/schedule', undefined, staff)).json;
 check('the panel sees the rounds, the side challenges and each team\'s answers',
 	sched.rounds === true && sched.sides.length === 2 &&
-		sched.rows.some((x) => x.team === teamId(5) && j(x.sides) === j(['tukey', 'tinybird'])), j(sched.sides));
+		sched.rows.some((x) => x.team === teamId(5) && j(x.sides) === j(['tukey', 'tinybird']) &&
+			x.evaluationTeamName === 'Equip 5 real' && x.repoUrl === 'https://github.com/example/equip5'),
+	j(sched.rows.find((x) => x.team === teamId(5))));
 const five = [...sched.juries, { number: 4, label: 'FME Tukey', room: 'A4', challenges: [] }, { number: 5, label: 'Tinybird', room: 'A5', challenges: [] }];
 r = await call('POST', '/api/tickets/pitch/rebalance', { juries: five, reason: 'Jurats de les side challenges' }, staff);
 check('juries 4 and 5, with no challenge of their own', Array.isArray(r.json?.moved) && r.json.moved.length === 0, j(r));

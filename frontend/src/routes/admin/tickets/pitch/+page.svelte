@@ -720,6 +720,19 @@
 														: [])
 												].join(' · ')}
 											</p>
+											{#if row.evaluationTeamName || row.repoUrl}
+												<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted">
+													{[
+														...(row.evaluationTeamName ? [p.queue.evaluationName(row.evaluationTeamName)] : [])
+													].join(' · ')}
+													{#if row.repoUrl}
+														{row.evaluationTeamName ? ' · ' : ''}{p.queue.repoUrl}:
+														<a href={row.repoUrl} target="_blank" rel="noopener noreferrer" class="underline"
+															>{row.repoUrl}</a
+														>
+													{/if}
+												</p>
+											{/if}
 											{#if row.status !== 'pending'}
 												<p class="mt-1 pl-9 text-[0.8125rem] text-ink-muted">
 													{p.queue.presented}:

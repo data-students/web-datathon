@@ -468,10 +468,9 @@ func pitchSchedule(app core.App) (map[string]any, error) {
 	}
 
 	rounds := pitchRoundsEnabled()
-	answers := map[string]pitchAnswer{}
-	if rounds {
-		answers = loadPitchAnswers(app)
-	}
+	// The evaluation name and repo link are not gated by the side rounds,
+	// unlike the side answers themselves, so staff see them either way.
+	answers := loadPitchAnswers(app)
 	extra := loadPitchExtra(app)
 	// Each jury's queue as its room runs it: the second turns sent there go
 	// after its own teams. A team with a second turn shows up in both queues.
@@ -562,22 +561,24 @@ func pitchRowJSON(
 	conflict := settings.Published && pitchTurnsClash(
 		pitchTurnTimes(main, extra, s.Team, now, settings.MinutesPerTeam), settings.MinutesPerTeam, pitchTravelMinutes)
 	return map[string]any{
-		"team":        s.Team,
-		"teamName":    name,
-		"challenge":   challenge,
-		"jury":        s.Jury,
-		"position":    s.Position,
-		"scheduledAt": iso(s.ScheduledAt),
-		"estimatedAt": isoOrNil(pitchEstimate(queue, s.Team, now, settings.MinutesPerTeam)),
-		"checkins":    checkins,
-		"status":      s.Status,
-		"confirmed":   s.Confirmed,
-		"overdue":     overdue,
-		"manual":      s.Manual,
-		"startedAt":   isoOrNil(s.StartedAt),
-		"sides":       sidesOrEmpty(answers[s.Team].Sides),
-		"kind":        kind,
-		"conflict":    conflict,
+		"team":               s.Team,
+		"teamName":           name,
+		"challenge":          challenge,
+		"jury":               s.Jury,
+		"position":           s.Position,
+		"scheduledAt":        iso(s.ScheduledAt),
+		"estimatedAt":        isoOrNil(pitchEstimate(queue, s.Team, now, settings.MinutesPerTeam)),
+		"checkins":           checkins,
+		"status":             s.Status,
+		"confirmed":          s.Confirmed,
+		"overdue":            overdue,
+		"manual":             s.Manual,
+		"startedAt":          isoOrNil(s.StartedAt),
+		"sides":              sidesOrEmpty(answers[s.Team].Sides),
+		"evaluationTeamName": answers[s.Team].EvaluationTeamName,
+		"repoUrl":            answers[s.Team].RepoURL,
+		"kind":               kind,
+		"conflict":           conflict,
 	}
 }
 
