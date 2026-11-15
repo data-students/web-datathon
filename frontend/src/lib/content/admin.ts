@@ -443,6 +443,7 @@ export const admin = {
 			noRepo: 'Not given yet',
 			noChallenge: 'Not chosen yet',
 			anyChallenge: 'Any challenge',
+			anySideChallenge: 'Any side challenge',
 			/** A side challenge is only on the ticket signing up to present
 			 * (Sunday), so this reads "none picked" and "not signed up yet" the
 			 * same way — the distinction is in the registration tab, not here. */
