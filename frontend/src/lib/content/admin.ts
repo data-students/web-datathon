@@ -62,6 +62,12 @@ export const admin = {
 			counts: (sent: number, total: number) => `${sent} of ${total} unsent forms have it`,
 			allSent: 'Everyone with an unsent form has had it.'
 		},
+		thanks: {
+			title: 'Thank-you email',
+			body: 'Thanks for coming, the photo album and the feedback form. Goes to everyone who checked in at the door.',
+			counts: (sent: number, total: number) => `${sent} of ${total} who checked in have it`,
+			allSent: 'Everyone who checked in has it.'
+		},
 		send: (n: number) => (n === 1 ? 'Send to 1 person' : `Send to ${n} people`),
 		confirm: (n: number) =>
 			`Email ${n === 1 ? '1 person' : `${n} people`} now? Each one is emailed once; this cannot be undone.`,
@@ -331,13 +337,15 @@ export const admin = {
 				ACCEPTED: 'Sending acceptances',
 				DECLINED: 'Sending refusals',
 				REMINDER: 'Sending the pre-event email',
-				DRAFT: 'Sending the unsent-form note'
+				DRAFT: 'Sending the unsent-form note',
+				THANKS: 'Sending the thank-you email'
 			},
 			done: {
 				ACCEPTED: 'Acceptances sent',
 				DECLINED: 'Refusals sent',
 				REMINDER: 'Pre-event email sent',
-				DRAFT: 'Unsent-form note sent'
+				DRAFT: 'Unsent-form note sent',
+				THANKS: 'Thank-you email sent'
 			},
 			count: (sent: number, total: number) => `${sent} of ${total}`,
 			notSent: (n: number) =>
@@ -427,7 +435,8 @@ export const admin = {
 			noPlaceHint: 'A member turned down, withdrawn or without a form, still holding a seat.',
 			registered: 'Signed up to present',
 			notRegistered: 'Not signed up',
-			registeredHint: 'Whether the team asked for the ticket to present (Submissions), whatever it answered on it.',
+			registeredHint:
+				'Whether the team asked for the ticket to present (Submissions), whatever it answered on it.',
 			noMatch: 'No team matches these filters.',
 			columns: {
 				name: 'Team',

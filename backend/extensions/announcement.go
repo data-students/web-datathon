@@ -31,6 +31,10 @@ type announcement struct {
 	// Who it is for, and the field that says it reached them.
 	Status string
 	Stamp  string
+	// Narrows Status further, as an SQL condition on `users`; empty for nobody
+	// else. It is part of who the message is for everywhere that is decided:
+	// the counts, the list a send starts with, and the check before each mail.
+	Also string
 	// Sends one person their copy.
 	Send func(app core.App, user *core.Record) error
 	// A copy of every version of the message, to read before anybody gets it.
@@ -70,9 +74,8 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 		// Starts the send and answers at once with the job, already sized.
 		// 409 while another send is running.
 		e.Router.POST(route, func(re *core.RequestEvent) error {
-			users, err := re.App.FindRecordsByFilter("users",
-				fmt.Sprintf("status = {:status} && %s = ''", a.Stamp), "created", 0, 0,
-				map[string]any{"status": a.Status})
+			var users []*core.Record
+			err := re.App.RecordQuery("users").AndWhere(a.audience("=")).OrderBy("created").All(&users)
 			if err != nil {
 				return re.InternalServerError("Could not read who it is for", err)
 			}
@@ -109,11 +112,19 @@ func registerAnnouncementAPI(app *pocketbase.PocketBase, a announcement) {
 	})
 }
 
+// audience is who the message is for: in Status, past Also, and with the stamp
+// empty (stamped "=") or set ("!=").
+func (a announcement) audience(stamped string) dbx.Expression {
+	cond := fmt.Sprintf("status = {:status} AND %s %s ''", a.Stamp, stamped)
+	if a.Also != "" {
+		cond += " AND (" + a.Also + ")"
+	}
+	return dbx.NewExp(cond, dbx.Params{"status": a.Status})
+}
+
 func (a announcement) counts(app core.App) (pending, sent int, err error) {
 	count := func(stamped string) (int, error) {
-		n, err := app.CountRecords("users", dbx.NewExp(
-			fmt.Sprintf("status = {:status} AND %s %s ''", a.Stamp, stamped),
-			dbx.Params{"status": a.Status}))
+		n, err := app.CountRecords("users", a.audience(stamped))
 		return int(n), err
 	}
 	if pending, err = count("="); err != nil {
@@ -134,7 +145,7 @@ func (a announcement) deliver(app core.App, id string) (bool, error) {
 		return false, nil
 	}
 	// Moved on, or was reached by an earlier send, since this one started.
-	if user.GetString("status") != a.Status || !user.GetDateTime(a.Stamp).IsZero() {
+	if still, err := app.CountRecords("users", a.audience("="), dbx.HashExp{"id": id}); err != nil || still == 0 {
 		return false, nil
 	}
 	return sendStamped(id,

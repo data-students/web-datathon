@@ -61,6 +61,7 @@ var emailTemplates = map[string]*template.Template{
 	"withdrawal_notice":     parseEmail("withdrawal_notice.html"),
 	"reminder":              parseEmail("reminder.html"),
 	"draft_reminder":        parseEmail("draft_reminder.html"),
+	"thanks":                parseEmail("thanks.html"),
 	"team_member_left":      parseEmail("team_member_left.html"),
 	"pitch_turn":            parseEmail("pitch_turn.html"),
 }

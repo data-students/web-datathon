@@ -136,6 +136,7 @@ func registerApplicationHooks(app *pocketbase.PocketBase) {
 	registerWithdrawAPI(app)
 	registerAnnouncementAPI(app, reminderAnnouncement)
 	registerAnnouncementAPI(app, draftAnnouncement)
+	registerAnnouncementAPI(app, thanksAnnouncement)
 }
 
 // registerSubmitAPI lets a participant move their own application from DRAFT
