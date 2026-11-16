@@ -326,6 +326,7 @@
 			<div class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] gap-4 empty:hidden">
 				<AnnouncementCard kind="draft" />
 				<AnnouncementCard kind="reminder" />
+				<AnnouncementCard kind="thanks" />
 			</div>
 
 			<!-- 3. Who: one control above everything it scopes -->

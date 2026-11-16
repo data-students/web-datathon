@@ -158,7 +158,7 @@ func offerProfileName(app *pocketbase.PocketBase, userID, name string) error {
 // did: who has been mailed and how somebody left. `users.updateRule` is the
 // account's owner and rules have no per-field form, so without this anybody could
 // rewrite their own history, or take themselves off a mailing.
-var serverKeptUserFields = []string{"reminded_at", "draft_nudged_at", "withdrawn_at", "withdrawn_from", "withdrawn_by"}
+var serverKeptUserFields = []string{"reminded_at", "draft_nudged_at", "thanked_at", "withdrawn_at", "withdrawn_from", "withdrawn_by"}
 
 // isStaff reports whether the request was made by an admin or a superuser.
 func isStaff(e *core.RecordRequestEvent) bool {

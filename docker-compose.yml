@@ -37,6 +37,10 @@ services:
       - REMINDER_ENABLED=${REMINDER_ENABLED:-false}
       # `true` once the note to unsent forms is signed off.
       - DRAFT_REMINDER_ENABLED=${DRAFT_REMINDER_ENABLED:-false}
+      # `true` once the thank-you is signed off and the album is out.
+      - THANKS_ENABLED=${THANKS_ENABLED:-false}
+      - THANKS_PHOTOS_URL=${THANKS_PHOTOS_URL:-}
+      - THANKS_FEEDBACK_URL=${THANKS_FEEDBACK_URL:-}
       - CHECKIN_MAP_URL=${CHECKIN_MAP_URL:-}
       - DISCORD_INVITE_URL=${DISCORD_INVITE_URL:-}
       - SMTP_SEND_TIMEOUT_SECONDS=${SMTP_SEND_TIMEOUT_SECONDS:-30}

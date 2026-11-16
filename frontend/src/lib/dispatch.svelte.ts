@@ -14,10 +14,10 @@ import type { Pile } from '$lib/config/review';
 import type { UsersStatusOptions } from '$lib/utils/pocketbase-types';
 
 /** The messages that go to everybody in one status, by their route on the server. */
-export type Announcement = 'reminder' | 'draft';
+export type Announcement = 'reminder' | 'draft' | 'thanks';
 
 /** What a send can be: one pile of decisions, or an announcement. */
-export type SendKind = Pile | 'REMINDER' | 'DRAFT';
+export type SendKind = Pile | 'REMINDER' | 'DRAFT' | 'THANKS';
 
 export interface DispatchJob {
 	pile: SendKind;
