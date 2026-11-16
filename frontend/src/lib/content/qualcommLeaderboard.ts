@@ -283,6 +283,23 @@ export const QUALCOMM_TEAMS: QualcommTeam[] = [
 	},
 	{
 		rank: 8,
+		team: 'Marc',
+		correct: 6,
+		notOk: 1,
+		meanSeconds: 7.8,
+		maxSeconds: 9.8,
+		breakdown: {
+			eng: 5,
+			cat: 1,
+			textOnly: 5,
+			figure: 1,
+			levels03: 5,
+			levels47: 1
+		},
+		outcomes: 'cccwwwwwcwcwcwwwwwwt'
+	},
+	{
+		rank: 8,
 		team: 'towermolins',
 		correct: 6,
 		notOk: 0,
@@ -299,7 +316,7 @@ export const QUALCOMM_TEAMS: QualcommTeam[] = [
 		outcomes: 'cwwcwwccwwwwwwwccwww'
 	},
 	{
-		rank: 9,
+		rank: 10,
 		team: 'vectors_r3',
 		correct: 3,
 		notOk: 0,
@@ -316,7 +333,7 @@ export const QUALCOMM_TEAMS: QualcommTeam[] = [
 		outcomes: 'ccwwwwwwwwcwwwwwwwww'
 	},
 	{
-		rank: 9,
+		rank: 10,
 		team: 'kolmogorov',
 		correct: 3,
 		notOk: 0,
@@ -333,7 +350,7 @@ export const QUALCOMM_TEAMS: QualcommTeam[] = [
 		outcomes: 'cwwwwccwwwwwwwwwwwww'
 	},
 	{
-		rank: 11,
+		rank: 12,
 		team: 'frenisleep',
 		correct: 0,
 		notOk: 0,
