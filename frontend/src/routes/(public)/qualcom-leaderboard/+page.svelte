@@ -7,6 +7,7 @@
 	 * there either: the `noindex` meta below is what keeps it out of search.
 	 * Data is hardcoded in `$lib/content/qualcommLeaderboard`.
 	 */
+	import { onMount } from 'svelte';
 	import { locale } from '$lib/i18n/index.svelte';
 	import SiteNav from '$lib/components/landing/SiteNav.svelte';
 	import SiteFooter from '$lib/components/landing/SiteFooter.svelte';
@@ -79,6 +80,25 @@
 	const levelStarts = QUALCOMM_PROBLEMS.map(
 		(p, i) => i === 0 || QUALCOMM_PROBLEMS[i - 1].level !== p.level
 	);
+
+	/**
+	 * The nav is fixed, and the places banner above it comes and goes: it waits
+	 * for the server, wraps on a phone and can be dismissed. So the slab is
+	 * pushed down by the header's measured height rather than a guess. Until
+	 * this runs (the prerendered HTML) the classes' fallback leaves room for
+	 * the nav plus a one-line banner.
+	 */
+	let headerClear = $state<number | null>(null);
+
+	onMount(() => {
+		const header = document.querySelector('header.fixed');
+		if (!header) return;
+		const measure = () => (headerClear = header.getBoundingClientRect().height + 24);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(header);
+		return () => observer.disconnect();
+	});
 </script>
 
 <svelte:head>
@@ -90,7 +110,10 @@
 
 <main class="flex flex-col gap-[var(--rhythm)] pb-[var(--rhythm)]">
 	<!-- Night slab: the title and the standings, the one thing people come for. -->
-	<section class="px-[clamp(0.75rem,1.6vw,1.5rem)] pt-28 sm:pt-32">
+	<section
+		class="px-[clamp(0.75rem,1.6vw,1.5rem)] pt-40 sm:pt-44"
+		style:padding-top={headerClear === null ? undefined : `${headerClear}px`}
+	>
 		<div
 			class="on-night mx-auto max-w-[var(--shell)] rounded-[clamp(1.25rem,2.6vw,2.5rem)] bg-night px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,5vw,4.5rem)] text-white"
 		>
