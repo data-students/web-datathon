@@ -40,6 +40,19 @@ services:
       timeout: 5s
       retries: 5
 
+  web:
+    # La web (antes en Cloudflare Pages). Build estatico; las PUBLIC_ van al build.
+    build:
+      context: ../frontend
+      args:
+        PUBLIC_POCKETBASE_URL: https://api.datathon.cat
+        PUBLIC_APP_URL: https://www.datathon.cat
+        PUBLIC_REGISTRATION_OPEN: "true"
+        PUBLIC_MISSIONS_ENABLED: "true"
+        PUBLIC_VR_ENABLED: "true"
+        PUBLIC_PITCH_ENABLED: "true"
+    restart: unless-stopped
+
   cloudflared:
     # Pinned, so a `pull` or `up` never swaps the tunnel mid-event. Bump on purpose.
     image: cloudflare/cloudflared:2026.10.7
