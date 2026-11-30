@@ -406,8 +406,8 @@ export const ca = {
 
 		team: {
 			title: 'Equip',
-			// Veure qui ve amb qui ajuda, però no és una promesa: cada sol·licitud
-			// es decideix per separat.
+			// Seeing who applies with whom helps, but it is not a promise: each
+			// application is decided separately.
 			groupsNote:
 				'Intentarem que els equips entrin sencers, però no ho podem garantir: revisem cada sol·licitud per separat.',
 			status: {
@@ -421,8 +421,9 @@ export const ca = {
 			},
 			blocked: {
 				inTeam: "Ja formes part d'un equip. Surt-ne primer si vols una altra opció.",
-				// Per a qui lidera, "sortir" vol dir desfer l'equip i treure'n tothom.
-				// El missatge ho diu, perquè el botó que ho fa és a l'altra targeta.
+				// For whoever leads, "leaving" means disbanding the team and removing
+				// everyone from it. The message says so, because the button that does
+				// it is on the other card.
 				withdrawn: 'Has renunciat a la plaça, així que ja no pots formar part de cap equip.',
 				leading: "Lideres un equip. L'has de desfer abans de triar una altra opció.",
 				solo: "T'has inscrit sense equip. Desfés-ho per triar una altra opció.",
@@ -469,15 +470,15 @@ export const ca = {
 				seats: (taken: number, total: number) => `${taken} de ${total} places ocupades`,
 				you: 'Tu',
 				free: 'Plaça lliure',
-				// Una sol·licitud aprovada però no enviada es llegeix com a pendent:
-				// l'equip no ho sap abans que la persona.
+				// An approved application that has not been submitted reads as
+				// pending: the team does not find out before the person does.
 				states: {
 					verified: 'Plaça confirmada',
 					pending: 'Pendent de revisió',
 					rejected: 'Sense plaça'
 				},
-				// Qui s'ha unit amb el codi però encara no ha omplert el formulari no
-				// té nom que ensenyar. No es cau al correu.
+				// Whoever joined with the code but has not filled in the form yet
+				// has no name to show. We do not fall back to the email.
 				unnamed: 'Membre pendent de registre',
 				leaderNote: "Ets qui ha creat l'equip",
 				leave: "Sortir de l'equip",
