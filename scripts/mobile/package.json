@@ -1,0 +1,7 @@
+{
+	"name": "mobile-checks",
+	"private": true,
+	"type": "module",
+	"description": "Playwright mobile checks. Kept apart so frontend/package.json gains no dependency.",
+	"devDependencies": { "@playwright/test": "1.48.2" }
+}
