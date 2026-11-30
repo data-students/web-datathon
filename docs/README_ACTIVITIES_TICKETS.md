@@ -1,119 +1,179 @@
-# Actividades del fin de semana: Data Missions, VR y presentaciones
+# Weekend activities: Data Missions, VR and presentations
 
-Tres partes, cada una con su propio interruptor y **apagada por defecto**. Subir el código no enciende nada: una parte apagada no tiene pestaña, ni pantalla de staff, ni rutas en el servidor.
+Three parts, each with its own switch and **off by default**. Deploying the
+code doesn't turn anything on: a part that's off has no tab, no staff screen,
+and no server routes.
 
-| Parte | Qué es | Web (Cloudflare Pages) | Servidor (`deploy/.env`) |
+| Part | What it is | Web (Cloudflare Pages) | Server (`deploy/.env`) |
 |---|---|---|---|
-| **Data Missions** | Juego del fin de semana: 11 misiones en el mapa del Eixample, escaneo del QR y premios por nivel | `PUBLIC_MISSIONS_ENABLED` | `MISSIONS_NOTIFY_ENABLED`, `MISSIONS_NOTIFY_DRY_RUN` y `DISCORD_WEBHOOK_URL` (avisos) |
-| **VR** | Turnos del sábado de 16:30 a 19:00, puerta y puntuación | `PUBLIC_VR_ENABLED` | `VR_ENABLED` |
-| **Presentaciones** | Challenge del equipo, inscripción del domingo, sorteo, colas y jurado | `PUBLIC_PITCH_ENABLED` | `PITCH_ENABLED`, `PITCH_ROUNDS_ENABLED`, `PITCH_NOTIFY_ENABLED` y `PITCH_NOTIFY_DRY_RUN` |
+| **Data Missions** | Weekend game: 11 missions on the Eixample map, QR scanning and tier prizes | `PUBLIC_MISSIONS_ENABLED` | `MISSIONS_NOTIFY_ENABLED`, `MISSIONS_NOTIFY_DRY_RUN` and `DISCORD_WEBHOOK_URL` (notifications) |
+| **VR** | Saturday slots from 16:30 to 19:00, door and scoring | `PUBLIC_VR_ENABLED` | `VR_ENABLED` |
+| **Presentations** | Team challenge pick, Sunday sign-up, draw, queues and jury | `PUBLIC_PITCH_ENABLED` | `PITCH_ENABLED`, `PITCH_ROUNDS_ENABLED`, `PITCH_NOTIFY_ENABLED` and `PITCH_NOTIFY_DRY_RUN` |
 
-Cada parte necesita su interruptor en los dos lados.
+Each part needs its switch on both sides.
 
-- **En la web** solo enciende el valor exacto `true`. Se lee al compilar: después de cambiarlo hay que redesplegar (*Deployments → Retry deployment*).
-- **En el servidor** encienden `true`, `1`, `yes` y `on`. Después de cambiarlo, en `/opt/datathon`: `docker compose -f deploy/compose.yaml up -d`.
+- **On the web**, only the exact value `true` turns it on. It's read at
+  build time: after changing it you need to redeploy (*Deployments → Retry
+  deployment*).
+- **On the server**, `true`, `1`, `yes` and `on` all turn it on. After
+  changing it, in `/opt/datathon`: `docker compose -f deploy/compose.yaml up -d`.
 
-## Qué hace cada parte
+## What each part does
 
 ### Data Missions
 
-- **Participante** (`/data-missions`, solo con plaza):
-  - mapa con 11 misiones, que se abren a su hora para todo el mundo;
-  - su progreso y el premio que le toca: 4 misiones = Data Explorer, 7 = Data Runner, 10 = Data Master;
-  - para recoger premio hace falta haber ido como mínimo a una de las tres xerrades.
+- **Participant** (`/data-missions`, requires a confirmed spot):
+  - a map with 11 missions, each opening at its own time for everyone;
+  - their progress and the prize they've earned: 4 missions = Data Explorer,
+    7 = Data Runner, 10 = Data Master;
+  - claiming a prize requires having attended at least one of the three talks.
 - **Staff:**
-  - `/admin/missions`: horas, pausas, puesto de premios y resumen;
-  - `/admin/missions/scan`: escáner por misión. Una visita por persona y misión, y sale el nombre.
-- **Avisos:** un mensaje en el canal de Discord 5 minutos antes de cada misión (`missions_notify.go`). Ninguno por correo: un canal llega a todo el mundo a la vez, y una lista de correos no puede salir en 5 minutos sin que Gmail la frene. La web enlaza al Discord.
+  - `/admin/missions`: timings, pauses, prize desk and summary;
+  - `/admin/missions/scan`: per-mission scanner. One visit per person and
+    mission, and the name shows up.
+- **Notifications:** a Discord channel message 5 minutes before each mission
+  (`missions_notify.go`). None by email: a channel reaches everyone at once,
+  and an email list can't go out in 5 minutes without Gmail throttling it.
+  The web links to Discord.
 
 ### VR
 
-- **Franjas:** de 15 minutos con 16 plazas, de 16:30 a 19:00 (10 franjas, 160 plazas).
-- **Participante:** elige hora o pide "la primera lliure", y puede cambiarla hasta que empiece su franja. Lo encuentra dentro de la misión `vr` si las misiones están encendidas, o en `/vr` si no.
+- **Slots:** 15 minutes each, 16 spots, from 16:30 to 19:00 (10 slots, 160
+  spots).
+- **Participant:** picks a time or asks for "the first free one", and can
+  change it until their slot starts. Found inside the `vr` mission if
+  missions are on, or at `/vr` if not.
 - **Staff** (`/admin/tickets`):
-  - dibujar las franjas, cerrar la cola y cambiar a una persona de turno;
-  - **VR door**: es el escáner de misiones fijado a la VR, y funciona aunque las misiones estén apagadas;
-  - **VR scores**: los puntos de cada franja, desempates y final. Nada se borra: una corrección es una entrada nueva.
-- **Renuncias:** quien renuncia (por el portal o por staff) libera su plaza.
+  - draw up the slots, close the queue and swap a person's turn;
+  - **VR door**: the mission scanner pinned to VR, and it works even if
+    missions are off;
+  - **VR scores**: each slot's points, tie-breaks and final standings.
+    Nothing is deleted: a correction is a new entry.
+- **Withdrawals:** anyone who withdraws (via the portal or by staff) frees up
+  their spot.
 
-### Presentaciones
+### Presentations
 
-- **Elección de challenge:** cualquier miembro, hasta el sábado a las 14:00. Después solo la cambia el staff.
-- **Inscripción para presentar:** el domingo de 9:00 a 12:00. Un equipo que no se inscribe queda fuera del sorteo.
-- **Sorteo con semilla,** en borradores numerados. Se publica el orden y cada equipo ve en `/teams` su jurado, su sala, su hora y cuántos grupos tiene delante.
-- **Colas por aula** desde las 14:00, de 6 minutos por equipo. El escáner del jurado arranca el turno con el primer miembro escaneado.
-- **Rondas side** (`PITCH_ROUNDS_ENABLED`): el ticket pregunta además por una side challenge y por el jurado de sponsors, y hay segundos turnos.
-- **Correos** (`PITCH_NOTIFY_ENABLED`): uno por miembro cuando se publica el orden y otro cuando solo queda un grupo delante, con el mismo estilo que el resto.
-  - **Cuándo publicar:** salen de uno en uno por la cola de correo, y unas 410 personas tardan unos 35 minutos. Publica el orden antes de las 13:00.
-  - **Si Gmail frena:** con una respuesta 4xx la cola entera se para 15 minutos (`holdOffPause` en `mail.go`). El aviso de "queda un grupo delante" puede llegar tarde, así que en sala el staff también llama al siguiente.
+- **Challenge pick:** any team member, until Saturday 14:00. After that only
+  staff can change it.
+- **Sign-up to present:** Sunday from 9:00 to 12:00. A team that doesn't sign
+  up is left out of the draw.
+- **Seeded draw,** in numbered drafts. The order gets published and each team
+  sees their jury, room, time and how many groups are ahead of them at
+  `/teams`.
+- **Per-room queues** from 14:00, 6 minutes per team. The jury's scanner
+  starts the turn once the first member is scanned.
+- **Side rounds** (`PITCH_ROUNDS_ENABLED`): the ticket also asks about a side
+  challenge and the sponsor jury, and there are second turns.
+- **Emails** (`PITCH_NOTIFY_ENABLED`): one per member when the order is
+  published and another when only one group is left ahead, in the same style
+  as the rest.
+  - **When to publish:** they go out one by one through the mail queue, and
+    around 410 people takes about 35 minutes. Publish the order before
+    13:00.
+  - **If Gmail throttles:** a 4xx response pauses the whole queue for 15
+    minutes (`holdOffPause` in `mail.go`). The "one group ahead" notice may
+    arrive late, so staff in the room should also call out the next team.
 
 ## QR
 
-Es el mismo de la puerta y vale **15 minutos**. La página `/qr` lo renueva sola antes de que caduque, así que el que está en pantalla siempre funciona y una captura deja de valer. Todos los escáneres (puerta, misiones, VR y jurado) lo leen con la misma función, `qrTokenUser` en `apis.go`, que comprueba la firma y la caducidad. El servidor comprueba además que la persona siga con plaza.
+It's the same one used at the door, and it's valid for **15 minutes**. The
+`/qr` page renews it on its own before it expires, so whatever is on screen
+always works and a screenshot stops being valid. Every scanner (door,
+missions, VR and jury) reads it with the same function, `qrTokenUser` in
+`apis.go`, which checks the signature and the expiry. The server also checks
+that the person still has a confirmed spot.
 
-## Base de datos
+## Database
 
-Cinco migraciones, todas después de las de `main`. Solo añaden.
+Five migrations, all after the ones from `main`. They only add.
 
-| Migración | Crea |
+| Migration | Creates |
 |---|---|
-| `1790001500_data_missions.js` | `mission_scans`, `mission_settings` y `mission_notifications` (un aviso de Discord por misión) |
-| `1790001600_tickets.js` | `ticket_settings`, `vr_slots`, `vr_tickets`, `pitch_juries`, `pitch_presenters`, `pitch_slots`, `ticket_audit` y `ticket_notifications` |
+| `1790001500_data_missions.js` | `mission_scans`, `mission_settings` and `mission_notifications` (one Discord notification per mission) |
+| `1790001600_tickets.js` | `ticket_settings`, `vr_slots`, `vr_tickets`, `pitch_juries`, `pitch_presenters`, `pitch_slots`, `ticket_audit` and `ticket_notifications` |
 | `1790001700_pitch_registrations.js` | `pitch_registrations` |
-| `1790001800_pitch_rounds.js` | `pitch_extra_slots` y tres campos opcionales en `pitch_registrations` |
+| `1790001800_pitch_rounds.js` | `pitch_extra_slots` and three optional fields on `pitch_registrations` |
 | `1790001900_vr_scores.js` | `vr_scores` |
 
-Todas las escrituras pasan por endpoints en Go: ninguna regla deja crear filas desde el navegador. Los índices únicos son los que garantizan, con 450 personas a la vez, una plaza por franja, un turno por persona y equipo, y una visita por persona y misión.
+Every write goes through Go endpoints: no rule lets rows be created from the
+browser. The unique indexes are what guarantee, with 450 people at once, one
+spot per slot, one turn per person and team, and one visit per person and
+mission.
 
-## Las horas
+## Timings
 
-Están en un solo sitio por lado, y una prueba falla si se separan:
+They live in a single place per side, and a test fails if the two drift
+apart:
 
-- **Horario publicado:** `frontend/src/lib/i18n/ca.ts` y `en.ts`. Los PDF se regeneran con `node frontend/scripts/schedule-pdf.mjs`.
-- **Misiones:** `missions_rules.go` y `frontend/src/lib/missions/missions.ts`. `schedule_sync_test.go` comprueba que las dos digan lo mismo y que cada hora salga en el horario publicado.
-- **VR y presentaciones:** `tickets_rules.go` y `frontend/src/lib/tickets/vr.ts` y `pitch.ts`, comprobados por el mismo test.
+- **Published schedule:** `frontend/src/lib/i18n/ca.ts` and `en.ts`. The PDFs
+  are regenerated with `node frontend/scripts/schedule-pdf.mjs`.
+- **Missions:** `missions_rules.go` and
+  `frontend/src/lib/missions/missions.ts`. `schedule_sync_test.go` checks
+  that the two agree and that every time shows up in the published schedule.
+- **VR and presentations:** `tickets_rules.go` and
+  `frontend/src/lib/tickets/vr.ts` and `pitch.ts`, checked by the same test.
 
-El día del evento, el staff puede mover una misión desde `/admin/missions` sin tocar código.
+On the day of the event, staff can move a mission from `/admin/missions`
+without touching code.
 
-## Probar en local
+## Testing locally
 
-Nada de esto toca producción: cada script crea su base de datos en una carpeta temporal y la borra al terminar.
+None of this touches production: each script creates its own database in a
+temporary folder and deletes it when done.
 
 ```bash
-cd backend && go test ./...                      # reglas, correos, QR y horas
+cd backend && go test ./...                      # rules, emails, QR and timings
 cd frontend && bun test src && bun run check     # web
-./scripts/tickets/test-local.sh                  # 140 comprobaciones de VR y presentaciones contra un servidor real
-./scripts/tickets/test-local.sh --load           # carga: 450 personas a la vez
-./scripts/tickets/test-notify.sh                 # correos de presentaciones, con un buzón falso
-set -a && . ./.env && set +a && ./scripts/smoke.sh   # el resto de la plataforma
+./scripts/tickets/test-local.sh                  # 140 checks for VR and presentations against a real server
+./scripts/tickets/test-local.sh --load           # load: 450 people at once
+./scripts/tickets/test-notify.sh                 # presentation emails, with a fake mailbox
+set -a && . ./.env && set +a && ./scripts/smoke.sh   # the rest of the platform
 ```
 
-Para verlo en el navegador, levanta el backend con los interruptores del servidor en `.env` y la web con los suyos en `frontend/.env`.
+To see it in the browser, run the backend with the server-side switches in
+`.env` and the web with its own in `frontend/.env`.
 
-## Llevarlo a producción
+## Rolling it out to production
 
-1. **Antes:**
-   - Haz una copia de seguridad: panel → *Settings → Backups*.
-   - Cambia el límite por IP: panel → *Settings → Application → Rate limiting*. La wifi del recinto pone a cientos de personas detrás de una IP. Con el valor por defecto (300 cada 10 s) falla el 59 % de las peticiones, y subiendo solo `/api/` a 3000 cada 10 s **sigue fallando el 16 %** (`scripts/k6/results/500vus-2cpu/RESULTS.md`). El único juego que pasó al 0 % es este (`scripts/k6/run.sh`, `signed-in-free`):
+1. **Before:**
+   - Take a backup: panel → *Settings → Backups*.
+   - Change the per-IP limit: panel → *Settings → Application → Rate
+     limiting*. The venue's wifi puts hundreds of people behind a single IP.
+     With the default (300 every 10 s), 59% of requests fail, and raising
+     just `/api/` to 3000 every 10 s **still fails 16%**
+     (`scripts/k6/results/500vus-2cpu/RESULTS.md`). The only rule set that
+     passed at 0% is this one (`scripts/k6/run.sh`, `signed-in-free`):
 
-     | Regla | Máximo | Ventana | Audiencia |
+     | Rule | Max | Window | Audience |
      |---|---:|---:|---|
-     | `*:auth` | 5000 | 10 s | todos |
-     | `*:create` | 5000 | 5 s | todos |
-     | `/api/batch` | 3 | 1 s | todos |
-     | `/api/` | 3000 | 10 s | solo `@guest` |
-2. **Desplegar con todo apagado:** primero el backend, que aplica las migraciones, y después la web. No cambia nada visible.
-3. **El día antes, encender en este orden:**
-   - en el servidor, `VR_ENABLED` y `PITCH_ENABLED`;
-   - en la web, `PUBLIC_MISSIONS_ENABLED`, `PUBLIC_VR_ENABLED` y `PUBLIC_PITCH_ENABLED`.
-   - Dibuja las franjas de la VR en `/admin/tickets` y haz el ensayo con el staff, sus móviles y la wifi del recinto.
-4. **Avisos:**
-   - Misiones: `MISSIONS_NOTIFY_ENABLED=true` y `DISCORD_WEBHOOK_URL` (un webhook del canal de anuncios).
-   - Presentaciones: `PITCH_NOTIFY_ENABLED=true`.
-   - En los dos casos, primero con su `_DRY_RUN=true`. Mira en el log qué haría y después quita el dry run. Comprueba que la hora del mensaje es la de Barcelona: la imagen Docker no trae base de zonas horarias.
-5. **Rondas side:** `PITCH_ROUNDS_ENABLED=true` el domingo antes de las 9:00, solo si las hay.
-6. **Para apagar:** al revés. Los datos se quedan.
+     | `*:auth` | 5000 | 10 s | everyone |
+     | `*:create` | 5000 | 5 s | everyone |
+     | `/api/batch` | 3 | 1 s | everyone |
+     | `/api/` | 3000 | 10 s | `@guest` only |
+2. **Deploy with everything off:** backend first, which applies the
+   migrations, then the web. Nothing visible changes.
+3. **The day before, turn things on in this order:**
+   - on the server, `VR_ENABLED` and `PITCH_ENABLED`;
+   - on the web, `PUBLIC_MISSIONS_ENABLED`, `PUBLIC_VR_ENABLED` and
+     `PUBLIC_PITCH_ENABLED`.
+   - Draw up the VR slots at `/admin/tickets` and run a rehearsal with staff,
+     their phones and the venue's wifi.
+4. **Notifications:**
+   - Missions: `MISSIONS_NOTIFY_ENABLED=true` and `DISCORD_WEBHOOK_URL` (a
+     webhook for the announcements channel).
+   - Presentations: `PITCH_NOTIFY_ENABLED=true`.
+   - In both cases, start with their `_DRY_RUN=true`. Check the log for what
+     it would do, then turn dry run off. Confirm the message's time is
+     Barcelona time: the Docker image ships without a timezone database.
+5. **Side rounds:** `PITCH_ROUNDS_ENABLED=true` on Sunday before 9:00, only
+   if there are any.
+6. **To turn it off:** the reverse. The data stays.
 
-## Pendiente fuera del código
+## Outstanding, outside the code
 
-- **Texto legal de privacidad** para Misiones, VR y presentaciones: redactado el 2026-11-12 y aprobado por AED, en `frontend/src/lib/policies/{ca,en}/privacy.md` (qué se guarda, para qué y con qué base legal). Si cambia lo que guardan las actividades, hay que cambiar también ese texto.
+- **Privacy legal text** for Missions, VR and presentations: drafted on
+  2026-11-12 and approved by AED, in
+  `frontend/src/lib/policies/{ca,en}/privacy.md` (what's stored, what for,
+  and under what legal basis). If what the activities store changes, that
+  text needs to change too.

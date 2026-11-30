@@ -1,35 +1,35 @@
-# Datathon FME — web del evento
+# Datathon FME — event website
 
-Web de inscripciones, revisión de solicitudes, equipos, control de acceso por QR
-y actividades del fin de semana de la Datathon FME, organizada con AED.
+Registration, application review, teams, QR-based door access, and the
+weekend's activities for the Datathon FME, organized together with AED.
 
 ## Stack
 
-| Parte       | Tecnología                                              |
-| ----------- | -------------------------------------------------------- |
-| `frontend/` | SvelteKit 2, Svelte 5, TypeScript, Tailwind 4             |
-| `backend/`  | PocketBase sobre Go, SQLite, migraciones en `backend/pb_migrations/` |
+| Part        | Technology                                                 |
+| ----------- | ----------------------------------------------------------- |
+| `frontend/` | SvelteKit 2, Svelte 5, TypeScript, Tailwind 4                |
+| `backend/`  | PocketBase on Go, SQLite, migrations in `backend/pb_migrations/` |
 
-## Requisitos
+## Requirements
 
 - Go ≥ 1.25
-- [bun](https://bun.sh) (gestor del frontend; no usar `npm`/`package-lock.json`)
-- Docker + Docker Compose (opcional, para levantar todo junto)
+- [bun](https://bun.sh) (the frontend's package manager; don't use `npm`/`package-lock.json`)
+- Docker + Docker Compose (optional, to run everything together)
 
-## Arrancar en local
+## Running locally
 
-Con Docker (backend + frontend + mailpit):
+With Docker (backend + frontend + mailpit):
 
 ```bash
-cp .env.example .env            # rellena lo necesario
+cp .env.example .env            # fill in what's needed
 docker compose up -d --build
 ```
 
 - Backend: `http://127.0.0.1:8090`
-- Frontend: `http://127.0.0.1:3000` (usa `127.0.0.1`, no `localhost`, en WSL2)
-- Mailpit (correos de prueba): `http://localhost:8025`
+- Frontend: `http://127.0.0.1:3000` (use `127.0.0.1`, not `localhost`, on WSL2)
+- Mailpit (test emails): `http://localhost:8025`
 
-O sin Docker:
+Or without Docker:
 
 ```bash
 cd backend && go run main.go serve --dir=/tmp/pb_data
@@ -43,14 +43,14 @@ cd backend && go test ./...
 cd frontend && bun test src && bun run check
 ```
 
-## Despliegue a producción
+## Deploying to production
 
-Ver [deploy/README.md](deploy/README.md).
+See [deploy/README.md](deploy/README.md).
 
-## Estructura
+## Layout
 
-- `frontend/` — SvelteKit; rutas en `src/routes/`, lógica compartida en `src/lib/`
-- `backend/` — PocketBase + extensiones en Go (`extensions/`)
-- `deploy/` — composición de producción y guía de despliegue
-- `docs/` — documentación funcional (actividades y tickets)
-- `scripts/` — pruebas de carga (`k6/`), E2E (`mobile/`) y utilidades de entorno (`tickets/`, `staging/`)
+- `frontend/` — SvelteKit; routes in `src/routes/`, shared code in `src/lib/`
+- `backend/` — PocketBase + Go extensions (`extensions/`)
+- `deploy/` — production compose file and deployment guide
+- `docs/` — functional documentation (activities and tickets)
+- `scripts/` — load tests (`k6/`), E2E tests (`mobile/`) and environment utilities (`tickets/`, `staging/`)
