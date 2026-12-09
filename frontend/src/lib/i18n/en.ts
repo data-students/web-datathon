@@ -177,22 +177,21 @@ export const en: Dictionary = {
 			bodyAfter:
 				' and, with the FME, we run the sixth edition of the Datathon. We want young people in data to meet each other and data science to grow in Catalonia. If you study Data Science and Engineering, or you just like data, come along.',
 			cta: 'Get in touch',
-			imageAlt: 'Participants working through code on a laptop during the event'
+			imageAlt: "Two Datathon organisers in a classroom, next to the lecturer's computer"
 		},
 		contribute: {
 			n: '03',
 			title: 'Want to contribute?',
 			body: 'Want to support young people in data science? Email us to sponsor the event. You can also write if you have questions or ideas for future editions.',
 			cta: 'Get in touch',
-			imageAlt:
-				'An organiser presenting from the lectern at the School of Mathematics and Statistics'
+			imageAlt: 'An organiser on stage presenting the slide with the Datathon sponsors'
 		},
 		volunteer: {
 			n: '04',
 			title: 'Be a volunteer',
 			body: 'Join the team that runs Datathon FME. You see the event from the inside and get to know the whole community.',
 			cta: 'Get in touch',
-			imageAlt: 'Volunteers helping participants at the check-in desk'
+			imageAlt: 'Two volunteers looking at a laptop together and smiling during the event'
 		}
 	},
 
