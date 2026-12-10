@@ -119,7 +119,8 @@ export const en: Dictionary = {
 	video: {
 		accent: 'A recap of the last edition',
 		play: 'Play the recap of the previous edition',
-		posterAlt: 'A full lecture hall during the challenge briefing at the previous edition'
+		posterAlt:
+			'Participants coding on their laptops in a classroom with “Datathon 2026” written on the board'
 	},
 
 	sections: {

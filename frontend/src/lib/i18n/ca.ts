@@ -127,7 +127,8 @@ export const ca = {
 	video: {
 		accent: "Resum de l'última edició",
 		play: "Reprodueix el resum de l'edició anterior",
-		posterAlt: "Sala d'actes plena durant la presentació dels reptes de l'edició anterior"
+		posterAlt:
+			'Participants programant amb els portàtils en una aula amb «Datathon 2026» escrit a la pissarra'
 	},
 
 	sections: {
