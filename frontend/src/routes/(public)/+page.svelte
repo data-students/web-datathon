@@ -28,9 +28,9 @@
 	import Pill from '$lib/components/landing/Pill.svelte';
 	import Icon from '$lib/components/landing/Icon.svelte';
 
-	import equipCodi from '$lib/assets/photos/equip-codi.jpg';
-	import ponentFme from '$lib/assets/photos/ponent-fme.jpg';
-	import voluntaris from '$lib/assets/photos/voluntaris-taula.jpg';
+	import organitzadors from '$lib/assets/photos/organitzadors-aula.jpg';
+	import patrocinadors from '$lib/assets/photos/patrocinadors-escenari.jpg';
+	import voluntaris from '$lib/assets/photos/voluntaris-ajudant.jpg';
 	import MissionsText from '$lib/components/missions/MissionsText.svelte';
 
 	const t = $derived(locale.t);
@@ -113,7 +113,7 @@
 		{/snippet}
 		{#snippet plate()}
 			<img
-				src={equipCodi}
+				src={organitzadors}
 				alt={s.about.imageAlt}
 				loading="lazy"
 				decoding="async"
@@ -132,7 +132,7 @@
 		{/snippet}
 		{#snippet plate()}
 			<img
-				src={ponentFme}
+				src={patrocinadors}
 				alt={s.contribute.imageAlt}
 				loading="lazy"
 				decoding="async"

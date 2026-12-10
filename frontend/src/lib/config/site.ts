@@ -44,8 +44,8 @@ export const EVENT = {
 	/** 0-indexed, as `Date` wants it. */
 	month: 10,
 	days: [14, 15],
-	/** The recap of the fifth edition, as embedded on datathon.cat. */
-	recapVideoId: 'Vg8pNo1d5jg'
+	/** The weekend recap video (YouTube id only; the share link's ?si= tracker is dropped). */
+	recapVideoId: 'h-c-qbnUuRA'
 } as const;
 
 /**

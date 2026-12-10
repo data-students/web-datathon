@@ -127,7 +127,8 @@ export const ca = {
 	video: {
 		accent: "Resum de l'última edició",
 		play: "Reprodueix el resum de l'edició anterior",
-		posterAlt: "Sala d'actes plena durant la presentació dels reptes de l'edició anterior"
+		posterAlt:
+			'Participants programant amb els portàtils en una aula amb «Datathon 2026» escrit a la pissarra'
 	},
 
 	sections: {
@@ -187,7 +188,7 @@ export const ca = {
 			bodyAfter:
 				" i, amb l'FME, organitzem la sisena edició de la Datathon. Volem que el talent jove en dades es conegui i que la ciència de dades creixi a Catalunya. Si estudies Ciència i Enginyeria de Dades, o simplement t'agraden les dades, t'hi esperem.",
 			cta: 'Contactar',
-			imageAlt: "Participants treballant amb codi en un portàtil durant l'esdeveniment"
+			imageAlt: "Dos organitzadors de la Datathon a l'aula, al costat de l'ordinador del professor"
 		},
 		contribute: {
 			n: '03',
@@ -195,14 +196,14 @@ export const ca = {
 			body: "Vols donar suport al talent jove en ciència de dades? Escriu-nos per patrocinar l'esdeveniment. També ens pots escriure si tens dubtes o idees per a properes edicions.",
 			cta: 'Contactar',
 			imageAlt:
-				"Una organitzadora presentant des de l'atril de la Facultat de Matemàtiques i Estadística"
+				"Un organitzador presentant a l'escenari la diapositiva amb els patrocinadors de la Datathon"
 		},
 		volunteer: {
 			n: '04',
 			title: 'Sigues voluntari/a', // FIXED: comp reads "Voluntai/a!"
 			body: "Uneix-te a l'equip que organitza la Datathon FME. Viuràs l'esdeveniment des de dins i coneixeràs tota la comunitat.",
 			cta: 'Contactar',
-			imageAlt: "Equip de voluntaris atenent participants a la taula d'acreditacions"
+			imageAlt: "Dos voluntaris mirant junts un portàtil i somrient durant l'esdeveniment"
 		}
 	},
 
